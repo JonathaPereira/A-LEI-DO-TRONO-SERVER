@@ -323,7 +323,9 @@ export function diagnosticReport({
           }
         : null,
       bwe: {
-        availableOutgoingBps: numOrNull(telemetry?.availableOutgoingBitrate),
+        availableOutgoingBps:
+          numOrNull(telemetry?.screenAvailableOutgoingBitrate) ??
+          numOrNull(telemetry?.availableOutgoingBitrate),
         retransmittedPct: numOrNull(telemetry?.retransmittedPct),
       },
       capture: cap

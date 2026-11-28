@@ -143,6 +143,7 @@ export interface MediaTelemetry {
   readonly retransmittedPackets?: number;
   readonly retransmittedPct?: number;
   readonly availableOutgoingBitrate?: number | null;
+  readonly screenAvailableOutgoingBitrate?: number | null;
   readonly audioLossPct: number;
   readonly audioJitterMs: number;
   readonly concealedPct: number;

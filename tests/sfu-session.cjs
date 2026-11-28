@@ -226,12 +226,14 @@ test('screen publishes 2-layer simulcast with unmodified JSEP local offer, remot
       maxBitrate: 8000000,
       maxFramerate: 60,
       networkPriority: 'high',
+      scalabilityMode: 'L1T1',
     },
     {
       rid: 'h',
       scaleResolutionDownBy: 1.5,
       maxBitrate: 2800000,
       maxFramerate: 30,
+      scalabilityMode: 'L1T1',
     },
   ]);
   assert.equal(h.settings.screen.fps, 60);

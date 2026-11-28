@@ -25,6 +25,8 @@ export function cameraEncodings(q: SfuSettings): RTCRtpEncodingParameters[] {
 export function screenEncodings(q: SfuSettings): RTCRtpEncodingParameters[] {
   const hScale = q.screen.width >= 1920 ? 1.5 : 2;
   const hBitrate = Math.min(3_000_000, Math.max(1_200_000, Math.round(q.screenBitrate * 0.35)));
+  // Explicit L1T1 disables VP9/AV1 K-SVC (L2T3_KEY) collapse so Chromium emits two independent
+  // simulcast streams (f + h) that Cloudflare Realtime routes cleanly and GPU decoders decode in HW.
   return [
     {
       rid: 'f',
@@ -32,13 +34,15 @@ export function screenEncodings(q: SfuSettings): RTCRtpEncodingParameters[] {
       maxBitrate: q.screenBitrate,
       maxFramerate: q.screen.fps,
       networkPriority: 'high',
-    },
+      scalabilityMode: 'L1T1',
+    } as RTCRtpEncodingParameters,
     {
       rid: 'h',
       scaleResolutionDownBy: hScale,
       maxBitrate: hBitrate,
       maxFramerate: Math.min(q.screen.fps, 30),
-    },
+      scalabilityMode: 'L1T1',
+    } as RTCRtpEncodingParameters,
   ];
 }
 // Keep min/start hints conservative so GCC can adapt smoothly without uplink bursts or tail-drop freezes.

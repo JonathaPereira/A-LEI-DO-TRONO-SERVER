@@ -929,10 +929,37 @@ test('classifies all 8 video freeze causes without confusing static images or gu
 
 test('telemetry collects specialized per-layer screen share metrics (rid, codecProfile, targetBitrate, avgQp, limitation durations, pauses and jitter)', async (t) => {
   const h = await setup(t);
+  const audioPc = peer();
   const pubPc = peer();
   const subPc = peer();
+  h.connections.set('sfu-pub:audio', audioPc);
   h.connections.set('sfu-pub:screen', pubPc);
   h.connections.set('sfu-sub:peer-1:screen', subPc);
+
+  const audioReport = (n) =>
+    new Map([
+      [
+        'pair-audio',
+        {
+          id: 'pair-audio',
+          type: 'candidate-pair',
+          state: 'succeeded',
+          nominated: true,
+          currentRoundTripTime: 0.052,
+          availableOutgoingBitrate: 250_000,
+        },
+      ],
+      [
+        'tx-audio',
+        {
+          id: 'tx-audio',
+          type: 'outbound-rtp',
+          kind: 'audio',
+          timestamp: n * 2000,
+          bytesSent: n * 24_000,
+        },
+      ],
+    ]);
 
   const pubReport = (n) =>
     new Map([
@@ -1076,15 +1103,18 @@ test('telemetry collects specialized per-layer screen share metrics (rid, codecP
       ],
     ]);
 
+  audioPc.report = audioReport(1);
   pubPc.report = pubReport(1);
   subPc.report = subReport(1);
   await h.telemetry.collect();
+  audioPc.report = audioReport(2);
   pubPc.report = pubReport(2);
   subPc.report = subReport(2);
   await h.telemetry.collect();
 
   const snap = h.telemetry.getSnapshot().telemetry;
-  assert.equal(snap.availableOutgoingBitrate, 11_500_000);
+  assert.equal(snap.availableOutgoingBitrate, 250_000);
+  assert.equal(snap.screenAvailableOutgoingBitrate, 11_500_000);
   const fLayer = snap.streams.find((s) => s.direction === 'outbound' && s.rid === 'f');
   const hLayer = snap.streams.find((s) => s.direction === 'outbound' && s.rid === 'h');
   const rxLayer = snap.streams.find((s) => s.direction === 'inbound');
@@ -1140,7 +1170,8 @@ test('diagnosticReport adds specialized screenShare telemetry without removing c
         rttMs: 54,
         uploadBps: 10_400_000,
         downloadBps: 2_200_000,
-        availableOutgoingBitrate: 12_000_000,
+        availableOutgoingBitrate: 250_000,
+        screenAvailableOutgoingBitrate: 12_000_000,
         retransmittedPct: 0.12,
         audioLossPct: 0,
         audioJitterMs: 8,

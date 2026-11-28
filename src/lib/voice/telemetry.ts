@@ -728,6 +728,7 @@ export function createVoiceTelemetry(options: Options) {
     let retransmittedTotal = 0;
     let outboundPacketsTotal = 0;
     let availableOutgoingBitrate: number | null = null;
+    let screenAvailableOutgoingBitrate: number | null = null;
     const videoIntervals: Readonly<VideoInterval>[] = [];
     const videoStreams: Readonly<VideoStreamHealth>[] = [];
     const seenVideoStreamKeys = new Set<string>();
@@ -752,6 +753,8 @@ export function createVoiceTelemetry(options: Options) {
       reportsAvailable ||= report.size > 0;
       const voicePlayoutIds = new Set<string>();
       const codecs = new Map<string, { mime: string; profile: string | null }>();
+      const isScreenPc =
+        pcKey === 'sfu-pub:screen' || pcKey === 'sfu:screen' || pcKey.endsWith(':screen');
       let pcRttSum = 0,
         pcRttCount = 0;
       report.forEach((stat) => {
@@ -773,6 +776,12 @@ export function createVoiceTelemetry(options: Options) {
             const avail = number(stat.availableOutgoingBitrate);
             availableOutgoingBitrate =
               availableOutgoingBitrate === null ? avail : Math.min(availableOutgoingBitrate, avail);
+            if (isScreenPc) {
+              screenAvailableOutgoingBitrate =
+                screenAvailableOutgoingBitrate === null
+                  ? avail
+                  : Math.max(screenAvailableOutgoingBitrate, avail);
+            }
           }
         }
         if (stat.type === 'remote-inbound-rtp' && Number.isFinite(stat.roundTripTime)) {
@@ -996,6 +1005,7 @@ export function createVoiceTelemetry(options: Options) {
         ? (retransmittedTotal / outboundPacketsTotal) * 100
         : 0,
       availableOutgoingBitrate,
+      screenAvailableOutgoingBitrate,
       outFpsMeasured,
       audioLossPct: audioTotal ? (audioLost / audioTotal) * 100 : 0,
       audioJitterMs,
