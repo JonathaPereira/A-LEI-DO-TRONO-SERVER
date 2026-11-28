@@ -187,7 +187,7 @@ test('restored accounts are checked against /me and tokens never enter observabl
   assert.equal(f.owner.getSnapshot().user.id, 'account-a');
   assert.equal(await f.owner.getAccessToken(), 'access-account-a');
   assert.equal(JSON.stringify(f.owner.getSnapshot()).includes('access-'), false);
-  assert.equal(f.delay(), 3540000);
+  assert.equal(f.delay(), 3300000);
   f.owner.dispose();
   assert.equal(f.timers.size, 0);
 });
@@ -504,6 +504,99 @@ test('a new login waits for the prior identity media release before publishing i
   await logout;
   await login;
   assert.equal(f.owner.getSnapshot().user.id, 'account-b');
+  assert.equal(f.leaves, 1);
+  f.owner.dispose();
+});
+
+test('start falls back to refresh when /me returns 401 for an expired access token instead of immediately expiring', async () => {
+  const f = fixture({
+    stored: { 'mn-auth-session-v1': JSON.stringify(data('account-a', 'stale')) },
+    api: async (path) => {
+      if (path === 'me') throw new AuthError('expired', 'AUTH_ERROR', 401);
+      if (path === 'refresh') return data('account-a', 'refreshed');
+      return {};
+    },
+  });
+  await f.owner.start();
+  assert.equal(f.owner.getSnapshot().user?.id, 'account-a');
+  assert.equal(await f.owner.getAccessToken(), 'access-refreshed');
+  assert.equal(f.leaves, 0);
+  assert.equal(f.auth.at(-1), 'access-refreshed');
+  f.owner.dispose();
+});
+
+test('refresh awaits native persistence of rotated token and retries transient socket authenticate failures', async () => {
+  let saveResolved = false;
+  let authAttempts = 0;
+  const saveGate = deferred();
+  const f = fixture({
+    native: {
+      saveSession: async () => {
+        if (f.saves.length === 2) {
+          await saveGate.promise;
+          saveResolved = true;
+        }
+        return { saved: true };
+      },
+    },
+    api: async (path) => (path === 'login' ? data('account-a', 'initial') : data('account-a', 'rotated')),
+    authenticate: async (token) => {
+      if (token === 'access-rotated') {
+        authAttempts++;
+        if (authAttempts === 1) throw Object.assign(new Error('offline'), { code: 'NETWORK_OFFLINE' });
+      }
+    },
+  });
+  await f.login();
+  const refreshing = f.owner.refresh();
+  await tick();
+  saveGate.resolve();
+  const token = await refreshing;
+  assert.equal(token, 'access-rotated');
+  assert.equal(saveResolved, true);
+  assert.equal(f.owner.getSnapshot().user?.id, 'account-a');
+  assert.equal(f.leaves, 0);
+  // A bounded retry timer must be scheduled so the WebSocket updates ws.account.expiresAt.
+  const retryTimer = [...f.timers.values()].find((entry) => entry.delay <= 10000);
+  assert.ok(retryTimer, 'expected socket re-authentication retry timer after transient failure');
+  retryTimer.fn();
+  await tick();
+  assert.equal(authAttempts, 2);
+  f.owner.dispose();
+});
+
+test('recoverAuth recovers from transient AUTH_REQUIRED without expiring on network error and expires only on true 401 refresh', async () => {
+  let mode = 'recover';
+  const f = fixture({
+    api: async (path) => {
+      if (path === 'login') return data('account-a', 'initial');
+      if (path === 'refresh') {
+        if (mode === 'offline') throw new AuthError('offline', 'NETWORK_ERROR');
+        if (mode === 'revoked') throw new AuthError('revoked', 'INVALID_CREDENTIALS', 401);
+        return data('account-a', 'recovered');
+      }
+      return {};
+    },
+  });
+  await f.login();
+
+  // 1. Transient network error during recovery must NOT wipe the session.
+  mode = 'offline';
+  await assert.rejects(f.owner.recoverAuth());
+  assert.equal(f.owner.getSnapshot().user?.id, 'account-a');
+  assert.equal(f.leaves, 0);
+
+  // 2. Successful recovery refreshes token and reauthenticates the WebSocket.
+  mode = 'recover';
+  assert.equal(await f.owner.recoverAuth(), true);
+  assert.equal(await f.owner.getAccessToken(), 'access-recovered');
+  assert.equal(f.auth.at(-1), 'access-recovered');
+  assert.equal(f.leaves, 0);
+
+  // 3. True 401 from /refresh expires the session cleanly.
+  mode = 'revoked';
+  await assert.rejects(f.owner.recoverAuth());
+  assert.equal(f.owner.getSnapshot().user, null);
   assert.equal(f.leaves, 1);
   f.owner.dispose();
 });

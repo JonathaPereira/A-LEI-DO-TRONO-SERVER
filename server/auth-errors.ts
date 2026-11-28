@@ -124,10 +124,16 @@ export function providerError(path: string, status: number, value: unknown): nev
       'Não foi possível enviar o e-mail agora. Tente novamente mais tarde.',
       503,
     );
-  if (status >= 500)
+  if (status >= 500 || status === 408 || status === 425)
     throw authError(
       'AUTH_UNAVAILABLE',
       'O acesso às contas está temporariamente indisponível.',
+      503,
+    );
+  if (path.includes('/rest/v1/profiles') && status !== 401 && status !== 403)
+    throw authError(
+      'PROFILE_UNAVAILABLE',
+      'Não foi possível carregar seu perfil. Tente novamente mais tarde.',
       503,
     );
   throw authError('INVALID_CREDENTIALS', 'E-mail ou senha inválidos, ou sessão expirada.', 401);

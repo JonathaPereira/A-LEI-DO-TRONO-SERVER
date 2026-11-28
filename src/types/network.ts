@@ -19,6 +19,7 @@ export interface GuestIdentity {
 export interface NetworkIdentity {
   readonly user: NetworkAccount | null;
   getAccessToken(): Promise<string | null>;
+  refresh?(): Promise<string | null>;
   open(mode: 'login'): void;
   expire(): void;
   ensureGuest(name?: string): Promise<boolean>;

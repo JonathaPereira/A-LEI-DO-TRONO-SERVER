@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '2.3.4';
+export const APP_RELEASE_VERSION = '2.3.5';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -20,21 +20,21 @@ export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
   subtitle:
-    'Correção crítica de congelamentos na transmissão de tela VP9 (fim do colapso L2T3_KEY) e leitura real de banda (BWE) isolada na telemetria de transmissão.',
+    'Transmissão de tela fixa em 1080p60 sem rebaixamento silencioso do SFU, dimensões 100% pares no Chromium (mesmo ao redimensionar janelas) e fim das expirações esporádicas de sessão.',
   items: Object.freeze([
     Object.freeze({
-      id: 'screen-share-vp9-l1t1-simulcast',
+      id: 'screen-share-sfu-fixed-layer-even-dims',
       tag: 'Transmissão',
-      title: 'Fim dos congelamentos e queda para software no VP9 (L1T1 explícito)',
+      title: '1080p60 sem queda para 720p30 + dimensões sempre pares para GPU',
       description:
-        'As camadas de simulcast (f + h) da transmissão de tela agora definem scalabilityMode L1T1 explicitamente, impedindo o Chromium de colapsar o VP9 em K-SVC (L2T3_KEY), restaurando decodificação por hardware no Windows e eliminando travadas receiver-not-decoding.',
+        'O SFU agora respeita a camada escolhida sem rebaixar o PC sozinho para a camada mobile, a camada leve usa divisor inteiro 2 (liberando mais banda para 1080p60) e o realinhamento automático garante largura/altura sempre pares no Chromium mesmo quando janelas mudam de tamanho.',
     }),
     Object.freeze({
-      id: 'screen-share-isolated-bwe',
-      tag: 'Diagnóstico',
-      title: 'Banda estimada (BWE) isolada para a conexão de transmissão de tela',
+      id: 'session-resilience-no-random-logout',
+      tag: 'Conta & Sessão',
+      title: 'Fim das expirações esporádicas de sessão no app',
       description:
-        'A telemetria de Screen Share agora mede availableOutgoingBps diretamente da conexão de vídeo de tela, sem ser distorcida pela estimativa baixa (~250 kbps) da conexão separada de voz.',
+        'Renovação antecipada para 5 minutos antes do vencimento, persistência garantida do token rotacionado, retry de reautenticação do WebSocket e recuperação automática antes de deslogar em oscilações de rede ou reconexões.',
     }),
   ]),
 });

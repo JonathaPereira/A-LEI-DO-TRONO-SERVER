@@ -618,3 +618,13 @@ test('moderation can remove a suspended participant and resume cannot undo the r
   assert.equal((await next.wait(m=>m.requestId==='blocked')).resumed,false);
   assert.equal(f.rooms.get('chat-livre').players.get(id).voiceJoined,false);
 });
+
+test('revoke marks AUTH_REQUIRED error with revoked: true so clients distinguish explicit revocation from socket auth races', async (t) => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const { c } = await voiceClient(f, 'revoked-user');
+  const revokedMsg = c.wait((m) => m.type === 'error' && m.code === 'AUTH_REQUIRED');
+  f.gateway.revoke({ userId: c.server.account.id, all: true });
+  const msg = await revokedMsg;
+  assert.equal(msg.revoked, true);
+});

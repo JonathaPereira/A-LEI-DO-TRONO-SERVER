@@ -601,3 +601,19 @@ test('cachedIdentity deduplicates concurrent reads, expires after TTL, and inval
     await http.close();
   }
 });
+
+test('providerError maps transient 408 timeouts and non-auth profile 4xx errors to 503 instead of expiring sessions with 401', async () => {
+  const { providerError } = await import('../server/auth-errors.ts');
+  assert.throws(
+    () => providerError('/auth/v1/token?grant_type=refresh_token', 408, { message: 'timeout' }),
+    (error) => error.status === 503 && error.code === 'AUTH_UNAVAILABLE',
+  );
+  assert.throws(
+    () => providerError('/rest/v1/profiles?id=eq.123&select=*', 404, { message: 'not found' }),
+    (error) => error.status === 503 && error.code === 'PROFILE_UNAVAILABLE',
+  );
+  assert.throws(
+    () => providerError('/auth/v1/token?grant_type=refresh_token', 400, { error_code: 'invalid_grant' }),
+    (error) => error.status === 401 && error.code === 'INVALID_CREDENTIALS',
+  );
+});

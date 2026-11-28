@@ -23,10 +23,11 @@ export function cameraEncodings(q: SfuSettings): RTCRtpEncodingParameters[] {
   ];
 }
 export function screenEncodings(q: SfuSettings): RTCRtpEncodingParameters[] {
-  const hScale = q.screen.width >= 1920 ? 1.5 : 2;
-  const hBitrate = Math.min(3_000_000, Math.max(1_200_000, Math.round(q.screenBitrate * 0.35)));
+  const hScale = 2;
+  const hBitrate = Math.min(2_000_000, Math.max(900_000, Math.round(q.screenBitrate * 0.25)));
   // Explicit L1T1 disables VP9/AV1 K-SVC (L2T3_KEY) collapse so Chromium emits two independent
   // simulcast streams (f + h) that Cloudflare Realtime routes cleanly and GPU decoders decode in HW.
+  // Integer scaleResolutionDownBy=2 guarantees even dimensions on odd-bordered Windows windows (e.g. 1916x1077 -> 958x538).
   return [
     {
       rid: 'f',

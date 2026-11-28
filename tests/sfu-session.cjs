@@ -230,8 +230,8 @@ test('screen publishes 2-layer simulcast with unmodified JSEP local offer, remot
     },
     {
       rid: 'h',
-      scaleResolutionDownBy: 1.5,
-      maxBitrate: 2800000,
+      scaleResolutionDownBy: 2,
+      maxBitrate: 2000000,
       maxFramerate: 30,
       scalabilityMode: 'L1T1',
     },

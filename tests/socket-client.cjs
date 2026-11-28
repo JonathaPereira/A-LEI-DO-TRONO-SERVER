@@ -445,3 +445,49 @@ test('a leave queued during an expired recovery cannot detach a later call', asy
   assert(h.sent.some(m=>m.type==='voice-state'&&m.joined));
   h.client.disconnect();
 });
+
+test('ensureAuthenticated refreshes once on expired access token before expiring the session', async () => {
+  let expired = 0;
+  let refreshes = 0;
+  const authTokens = [];
+  const h = await setup({
+    getIdentity: () => ({
+      user: { id: 'a' },
+      getAccessToken: async () => 'stale-token',
+      refresh: async () => {
+        refreshes++;
+        return 'fresh-token';
+      },
+      expire: () => {
+        expired++;
+      },
+      open: () => {},
+    }),
+  });
+  h.transport.connect = async () => {
+    h.transport.connected = true;
+    return true;
+  };
+  h.transport.request = async (type, payload) => {
+    if (type !== 'authenticate') return { type: 'ok' };
+    authTokens.push(payload.access_token);
+    if (payload.access_token === 'stale-token') {
+      return {
+        type: 'auth-result',
+        ok: false,
+        error: { code: 'AUTH_EXPIRED', message: 'Sua sessão expirou.' },
+      };
+    }
+    return {
+      type: 'auth-result',
+      ok: true,
+      user: { id: 'a', nickname: 'Ana', role: 'member', permissions: {} },
+    };
+  };
+  const joined = await h.client.joinRoom('chat-livre');
+  assert.equal(joined, true);
+  assert.equal(refreshes, 1);
+  assert.deepEqual(authTokens, ['stale-token', 'fresh-token']);
+  assert.equal(expired, 0);
+  h.client.disconnect();
+});

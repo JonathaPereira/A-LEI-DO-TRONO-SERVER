@@ -97,7 +97,7 @@ function fixture(t, ports = {}) {
     }
     if (suffix === '/tracks/update') {
       const value = body.tracks[0].simulcast;
-      assert.equal(value.priorityOrdering, 'asciibetical');
+      assert.ok(value.priorityOrdering === 'asciibetical' || value.priorityOrdering === 'none');
       assert.equal(value.ridNotAvailable, 'asciibetical');
       return Response.json({ tracks: [{ mid: body.tracks[0].mid }] });
     }

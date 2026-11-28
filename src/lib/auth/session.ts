@@ -37,7 +37,8 @@ interface Options {
   warn?(error: unknown): void;
 }
 const KEY = 'mn-auth-session-v1',
-  GUEST = 'mn-guest-v1';
+  GUEST = 'mn-guest-v1',
+  REFRESH_MARGIN_MS = 300_000;
 const aborted = () => new DOMException('A identidade foi alterada.', 'AbortError');
 const status = (error: unknown) =>
   error instanceof Error && 'status' in error ? error.status : null;
@@ -84,10 +85,12 @@ export function createAccountSession(options: Options) {
     failures = 0;
   let roleRevision = 0;
   let timer: ReturnType<typeof setTimeout> | undefined,
+    socketAuthTimer: ReturnType<typeof setTimeout> | undefined,
     scope = new AbortController();
   let transition = new AbortController(),
     transitionVersion = 0;
   let refreshPending: Promise<string | null> | null = null,
+    recoverPending: Promise<boolean> | null = null,
     persistence = Promise.resolve(),
     persistVersion = 0;
   let leaving: Promise<void> | null = null;
@@ -105,6 +108,10 @@ export function createAccountSession(options: Options) {
     if (timer !== undefined) clearTimer(timer);
     timer = undefined;
   }
+  function stopSocketAuthTimer() {
+    if (socketAuthTimer !== undefined) clearTimer(socketAuthTimer);
+    socketAuthTimer = undefined;
+  }
   function beginTransition() {
     transition.abort(aborted());
     transition = new AbortController();
@@ -115,7 +122,9 @@ export function createAccountSession(options: Options) {
     scope.abort(aborted());
     scope = new AbortController();
     stopTimer();
+    stopSocketAuthTimer();
     refreshPending = null;
+    recoverPending = null;
     update({ epoch: state.epoch + 1 });
   }
   function invalidate() {
@@ -176,13 +185,33 @@ export function createAccountSession(options: Options) {
   function schedule() {
     stopTimer();
     if (!credentials || disposed) return;
-    const delay = Math.max(1000, credentials.expires_at * 1000 - now() - 60000);
+    const delay = Math.max(1000, credentials.expires_at * 1000 - now() - REFRESH_MARGIN_MS);
     timer = setTimer(
       () => {
         void refresh().catch(() => {});
       },
       Math.min(delay, 2147483647),
     );
+  }
+  async function syncSocketAuth(token: string, epoch: number, attempt = 0): Promise<void> {
+    stopSocketAuthTimer();
+    if (disposed || epoch !== state.epoch || credentials?.access_token !== token) return;
+    try {
+      await options.authenticate(token);
+    } catch (error) {
+      if (disposed || epoch !== state.epoch || credentials?.access_token !== token) return;
+      if (attempt < 5) {
+        socketAuthTimer = setTimer(
+          () => {
+            socketAuthTimer = undefined;
+            void syncSocketAuth(token, epoch, attempt + 1);
+          },
+          Math.min(3000 * 2 ** attempt, 30000),
+        );
+      } else {
+        options.warn?.(error);
+      }
+    }
   }
   function apply(data: AuthSessionData, expectedRole?: number) {
     if (disposed) throw aborted();
@@ -246,7 +275,16 @@ export function createAccountSession(options: Options) {
         if (data.user.id !== state.user?.id)
           throw new AuthError('A renovação retornou outra conta.', 'ACCOUNT_MISMATCH', 401);
         apply(data, expectedRole);
-        await options.authenticate(data.session.access_token);
+        // Ensure rotated refresh_token reaches native persistence before returning.
+        await persistence;
+        if (
+          disposed ||
+          signal.aborted ||
+          epoch !== state.epoch ||
+          credentials?.access_token !== data.session.access_token
+        )
+          return null;
+        await syncSocketAuth(data.session.access_token, epoch);
         return !disposed && epoch === state.epoch ? data.session.access_token : null;
       } catch (error) {
         if (
@@ -274,6 +312,21 @@ export function createAccountSession(options: Options) {
     void pending
       .finally(() => {
         if (refreshPending === pending) refreshPending = null;
+      })
+      .catch(() => {});
+    return pending;
+  }
+  function recoverAuth(): Promise<boolean> {
+    if (recoverPending) return recoverPending;
+    if (!credentials || disposed) return Promise.resolve(false);
+    const pending = (async () => {
+      const token = await refresh();
+      return Boolean(token);
+    })();
+    recoverPending = pending;
+    void pending
+      .finally(() => {
+        if (recoverPending === pending) recoverPending = null;
       })
       .catch(() => {});
     return pending;
@@ -325,10 +378,20 @@ export function createAccountSession(options: Options) {
         credentials = data.session;
         update({ user: data.user });
         try {
-          if (data.session.expires_at * 1000 - now() < 60000) await refresh();
+          if (data.session.expires_at * 1000 - now() < REFRESH_MARGIN_MS) await refresh();
           else {
             const expectedRole = roleRevision;
-            const result = await options.api('me', null, data.session.access_token, 'GET', signal);
+            let result: Record<string, unknown>;
+            try {
+              result = await options.api('me', null, data.session.access_token, 'GET', signal);
+            } catch (meError) {
+              if (disposed || signal.aborted || version !== transitionVersion) return;
+              if (status(meError) === 401) {
+                await refresh();
+                return;
+              }
+              throw meError;
+            }
             if (disposed || version !== transitionVersion) return;
             const user = readAuthAccount(result.user);
             if (user.id !== data.user.id)
@@ -377,7 +440,9 @@ export function createAccountSession(options: Options) {
     await ready;
     if (refreshPending) await refreshPending;
     if (!credentials || disposed) return null;
-    return credentials.expires_at * 1000 - now() < 60000 ? refresh() : credentials.access_token;
+    return credentials.expires_at * 1000 - now() < REFRESH_MARGIN_MS
+      ? refresh()
+      : credentials.access_token;
   }
   async function authenticateGuest(name: string) {
     if (disposed || state.user) throw aborted();
@@ -394,8 +459,9 @@ export function createAccountSession(options: Options) {
     ready,
     start,
     refresh,
+    recoverAuth,
     refreshIfNeeded: () =>
-      !disposed && credentials && credentials.expires_at * 1000 - now() < 60000
+      !disposed && credentials && credentials.expires_at * 1000 - now() < REFRESH_MARGIN_MS
         ? refresh()
         : Promise.resolve(null),
     expire,
@@ -535,7 +601,9 @@ export function createAccountSession(options: Options) {
       scope.abort(aborted());
       transition.abort(aborted());
       stopTimer();
+      stopSocketAuthTimer();
       refreshPending = null;
+      recoverPending = null;
       credentials = null;
       state = Object.freeze({ ...state, user: null, guest: null });
       listeners.clear();

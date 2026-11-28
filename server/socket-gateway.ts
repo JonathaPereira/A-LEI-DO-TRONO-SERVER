@@ -702,6 +702,7 @@ export function createSocketGateway({
           send(ws, {
             type: 'error',
             code: 'AUTH_REQUIRED',
+            revoked: true,
             message: 'Sua sessão foi encerrada. Entre novamente.',
           });
           ws.close(4001, 'Sessão encerrada');

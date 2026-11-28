@@ -55,6 +55,7 @@ export function createCallQuality(options: QualityOptions) {
   let revision = 0;
   const queues = new WeakMap<RTCRtpSender, Promise<void>>();
   const initializedScreenSenders = new WeakSet<RTCRtpSender>();
+  const lastScreenDims = new WeakMap<RTCRtpSender, string>();
   const warn = options.warn ?? ((error: unknown) => console.warn('[CallQuality]', error));
   let cached: QualitySnapshot | undefined, cachedPreferences: QualityPreferences | undefined;
   let cachedSfu: boolean | undefined,
@@ -189,37 +190,37 @@ export function createCallQuality(options: QualityOptions) {
             const srcH = source.height || q.screen.height;
             const rawScale = Math.max(1, srcW / q.screen.width, srcH / q.screen.height);
             const ensureEvenScale = (desired: number, maxWidth: number) => {
-              let resolved = desired;
               const validEven = (s: number) => {
                 if (!Number.isFinite(s) || s < 1) return false;
-                const w = Math.floor(srcW / s);
-                const h = Math.floor(srcH / s);
+                const wf = Math.floor(srcW / s);
+                const wr = Math.round(srcW / s);
+                const hf = Math.floor(srcH / s);
+                const hr = Math.round(srcH / s);
                 return (
-                  w >= 2 &&
-                  h >= 2 &&
-                  w % 2 === 0 &&
-                  h % 2 === 0 &&
-                  (resolved === 1 || w <= maxWidth)
+                  wf >= 2 &&
+                  hf >= 2 &&
+                  wf === wr &&
+                  hf === hr &&
+                  wf % 2 === 0 &&
+                  hf % 2 === 0 &&
+                  (s === 1 || wf <= maxWidth)
                 );
               };
-              if (validEven(resolved)) return resolved;
-              const startEvenW = Math.max(2, Math.min(maxWidth, Math.floor(srcW / resolved)) & ~1);
-              for (let evenW = startEvenW; evenW >= Math.max(2, startEvenW - 64); evenW -= 2) {
-                for (const frac of [0, 0.5, 0.2, 0.8]) {
+              if (validEven(desired)) return desired;
+              const startEvenW = Math.max(2, Math.min(maxWidth, Math.floor(srcW / desired)) & ~1);
+              for (let evenW = startEvenW; evenW >= Math.max(2, startEvenW - 96); evenW -= 2) {
+                for (const frac of [0, 0.15, 0.25, 0.35]) {
                   const candidate = Math.max(1, srcW / (evenW + frac));
-                  if (validEven(candidate)) {
-                    resolved = candidate;
-                    return resolved;
-                  }
+                  if (validEven(candidate)) return candidate;
                 }
               }
-              return resolved;
+              return desired;
             };
             const baseScale = Math.abs(rawScale - 1) < 0.08 ? 1 : rawScale;
             const scale = ensureEvenScale(baseScale, q.screen.width);
             const byRid: Record<string, number> = {
               f: q.screenBitrate,
-              h: Math.min(3_000_000, Math.max(1_200_000, Math.round(q.screenBitrate * 0.35))),
+              h: Math.min(2_000_000, Math.max(900_000, Math.round(q.screenBitrate * 0.25))),
               q: Math.max(250000, Math.round(q.screenBitrate * 0.18)),
             };
             let changed =
@@ -228,7 +229,7 @@ export function createCallQuality(options: QualityOptions) {
               parameters.degradationPreference !== targetDegradation;
             parameters.degradationPreference = targetDegradation;
             for (const e of parameters.encodings) {
-              const targetScale = scale * (e.rid === 'h' ? 1.5 : e.rid === 'q' ? 4 : 1);
+              const targetScale = scale * (e.rid === 'h' ? 2 : e.rid === 'q' ? 4 : 1);
               const nextScale =
                 e.rid === 'h' || e.rid === 'q'
                   ? ensureEvenScale(targetScale, Math.floor(srcW / scale))
@@ -277,7 +278,12 @@ export function createCallQuality(options: QualityOptions) {
           }
           if (current()) {
             await sender.setParameters(parameters);
-            if (kind === 'screen') initializedScreenSenders.add(sender);
+            if (kind === 'screen') {
+              initializedScreenSenders.add(sender);
+              const settings = sender.track?.getSettings?.();
+              if (settings?.width && settings?.height)
+                lastScreenDims.set(sender, `${settings.width}x${settings.height}`);
+            }
           }
         } catch (error) {
           if (current()) warn(error);
@@ -324,8 +330,20 @@ export function createCallQuality(options: QualityOptions) {
     applySender,
     applyAll,
     applyLayers,
-    sample: (telemetry: Partial<MediaTelemetry>, stamp: number) =>
-      stability.sample(telemetry, stamp, preferences.adaptiveEnabled),
+    sample: (telemetry: Partial<MediaTelemetry>, stamp: number) => {
+      for (const { sender, kind } of options.senders()) {
+        if (kind !== 'screen' || !sender?.track?.getSettings) continue;
+        const settings = sender.track.getSettings();
+        if (!settings?.width || !settings?.height) continue;
+        const dims = `${settings.width}x${settings.height}`;
+        const prevDims = lastScreenDims.get(sender);
+        if (prevDims && prevDims !== dims) {
+          lastScreenDims.set(sender, dims);
+          void applySender(sender, 'screen');
+        }
+      }
+      return stability.sample(telemetry, stamp, preferences.adaptiveEnabled);
+    },
     reset() {
       revision++;
       stability.reset();

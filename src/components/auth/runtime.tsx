@@ -135,6 +135,7 @@ export function initializeAuth(target: Window) {
     ensureGuest: session.ensureGuest,
     logout: session.logout,
     expire: session.expire,
+    refresh: session.refresh,
     getAccessToken: session.getAccessToken,
     passwordChecks: forms.passwordChecks,
     validPassword: forms.validPassword,
@@ -142,7 +143,10 @@ export function initializeAuth(target: Window) {
   runtime.TronoAuth = facade;
   const unsubscribe = network.onMessage((message) => {
     if (message.type === 'connection' && !message.connected) acknowledgedAccount = null;
-    if (message.type === 'error' && message.code === 'AUTH_REQUIRED') session.expire();
+    if (message.type === 'error' && message.code === 'AUTH_REQUIRED') {
+      if (message.revoked === true) session.expire();
+      else if (session.getSnapshot().user) void session.recoverAuth().catch(warn);
+    }
     if (message.type === 'auth-result' && message.ok) {
       try {
         const user = readAccount(message.user);

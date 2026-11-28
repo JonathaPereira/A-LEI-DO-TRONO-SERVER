@@ -544,3 +544,54 @@ test('_waitPublicationActive accepts an existing local track even if still repor
   f.sessions.delete(pub.sessionId);
   assert.equal(await f.manager._waitPublicationActive(pub, 10), false);
 });
+
+test('screen share subscriptions and set-layer use priorityOrdering none while camera keeps asciibetical', async (t) => {
+  const f = fixture(t);
+  const [a, b] = f.peers;
+  const screenPub = await f.publish(a, 'screen');
+  await f.ready(a, screenPub);
+  const camPub = await f.publish(a, 'camera');
+  await f.ready(a, camPub);
+
+  const screenSub = await f.command(b, 'subscribe-track', {
+    publisherId: a.clientId,
+    kind: 'screen',
+    preferredRid: 'f',
+  });
+  assert.equal(screenSub.ok, true);
+  await f.command(b, 'renegotiate', {
+    sessionId: screenSub.data.sessionId,
+    sessionDescription: sdp('answer'),
+  });
+  const screenNewCall = f.calls.findLast((c) => c.url.endsWith('/tracks/new'));
+  assert.deepEqual(screenNewCall.body.tracks[0].simulcast, {
+    preferredRid: 'f',
+    priorityOrdering: 'none',
+    ridNotAvailable: 'asciibetical',
+  });
+
+  const screenLayer = await f.command(b, 'update-subscription', {
+    sessionId: screenSub.data.sessionId,
+    preferredRid: 'h',
+  });
+  assert.equal(screenLayer.ok, true);
+  const screenUpdateCall = f.calls.findLast((c) => c.url.endsWith('/tracks/update'));
+  assert.deepEqual(screenUpdateCall.body.tracks[0].simulcast, {
+    preferredRid: 'h',
+    priorityOrdering: 'none',
+    ridNotAvailable: 'asciibetical',
+  });
+
+  const camSub = await f.command(b, 'subscribe-track', {
+    publisherId: a.clientId,
+    kind: 'camera',
+    preferredRid: 'f',
+  });
+  assert.equal(camSub.ok, true);
+  const camNewCall = f.calls.findLast((c) => c.url.endsWith('/tracks/new'));
+  assert.deepEqual(camNewCall.body.tracks[0].simulcast, {
+    preferredRid: 'f',
+    priorityOrdering: 'asciibetical',
+    ridNotAvailable: 'asciibetical',
+  });
+});

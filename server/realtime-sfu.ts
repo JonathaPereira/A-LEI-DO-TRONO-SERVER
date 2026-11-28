@@ -49,7 +49,7 @@ interface RemoteTrackRequest {
   trackName: string;
   simulcast?: {
     preferredRid: RealtimeRid;
-    priorityOrdering: 'asciibetical';
+    priorityOrdering: 'asciibetical' | 'none';
     ridNotAvailable: 'asciibetical';
   };
 }
@@ -65,6 +65,16 @@ function readSfuMessage(value: unknown): SfuMessage | null {
     requestId: value.requestId.slice(0, 80),
     action: stringValue(value.action),
     payload: object(value.payload) ? value.payload : {},
+  };
+}
+function simulcastPolicy(
+  kind: RealtimeKind,
+  preferredRid: RealtimeRid,
+): NonNullable<RemoteTrackRequest['simulcast']> {
+  return {
+    preferredRid,
+    priorityOrdering: kind === 'screen' ? 'none' : 'asciibetical',
+    ridNotAvailable: 'asciibetical',
   };
 }
 export class RealtimeSfuManager {
@@ -304,17 +314,13 @@ export class RealtimeSfuManager {
           const pub = this._pubMap(sub.roomId).get(this._pubKey(sub.publisherId, sub.kind));
           if (!pub) continue;
           const desired = this._clampRid(pub, sub.preferredRid, 'balanced');
-          if (desired === sub.preferredRid) continue;
+          if (!desired || desired === sub.preferredRid) continue;
           try {
             await this._cf('PUT', `/sessions/${encodeURIComponent(sub.sessionId)}/tracks/update`, {
               tracks: [
                 {
                   mid: sub.mid,
-                  simulcast: {
-                    preferredRid: desired,
-                    priorityOrdering: 'asciibetical',
-                    ridNotAvailable: 'asciibetical',
-                  },
+                  simulcast: simulcastPolicy(sub.kind, desired),
                 },
               ],
             });
@@ -899,11 +905,7 @@ export class RealtimeSfuManager {
             trackName: pub.trackName,
           };
           if (['camera', 'screen'].includes(kind) && preferredRid && pub.rids?.length)
-            remote.simulcast = {
-              preferredRid,
-              priorityOrdering: 'asciibetical',
-              ridNotAvailable: 'asciibetical',
-            };
+            remote.simulcast = simulcastPolicy(kind, preferredRid);
           const result = await this._cf(
             'POST',
             `/sessions/${encodeURIComponent(sessionId)}/tracks/new`,
@@ -1068,11 +1070,7 @@ export class RealtimeSfuManager {
             tracks: [
               {
                 mid: sub.mid,
-                simulcast: {
-                  preferredRid,
-                  priorityOrdering: 'asciibetical',
-                  ridNotAvailable: 'asciibetical',
-                },
+                simulcast: simulcastPolicy(sub.kind, preferredRid),
               },
             ],
           },

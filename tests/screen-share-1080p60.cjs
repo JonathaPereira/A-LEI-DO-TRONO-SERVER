@@ -674,6 +674,73 @@ test('Slice 4: CallQuality.applySender computes hardware-safe scaleResolutionDow
     );
     assert.ok(outW <= 1920 && outH <= 1080);
   }
+
+  // 2-layer simulcast (f + h) must produce Chromium-safe even dimensions under BOTH floor and round
+  // even for odd-bordered Windows windows (1916x1077).
+  for (const source of [
+    { width: 1920, height: 1080 },
+    { width: 1916, height: 1077 },
+  ]) {
+    const applied = [];
+    const s = {
+      track: { getSettings: () => source },
+      getParameters: () => ({
+        encodings: [
+          { rid: 'f', scaleResolutionDownBy: 1 },
+          { rid: 'h', scaleResolutionDownBy: 2 },
+        ],
+      }),
+      setParameters: async (p) => applied.push(p),
+    };
+    await quality.applySender(s, 'screen');
+    for (const enc of applied[0].encodings) {
+      const wf = Math.floor(source.width / enc.scaleResolutionDownBy);
+      const wr = Math.round(source.width / enc.scaleResolutionDownBy);
+      const hf = Math.floor(source.height / enc.scaleResolutionDownBy);
+      const hr = Math.round(source.height / enc.scaleResolutionDownBy);
+      assert.equal(wf, wr, `${enc.rid} width floor(${wf}) !== round(${wr}) for ${source.width}x${source.height}`);
+      assert.equal(hf, hr, `${enc.rid} height floor(${hf}) !== round(${hr}) for ${source.width}x${source.height}`);
+      assert.equal(wf % 2, 0, `${enc.rid} width ${wf} for ${source.width}x${source.height} must be even`);
+      assert.equal(hf % 2, 0, `${enc.rid} height ${hf} for ${source.width}x${source.height} must be even`);
+    }
+    const hEnc = applied[0].encodings.find((e) => e.rid === 'h');
+    assert.ok(hEnc.scaleResolutionDownBy >= 2, `h scale ${hEnc.scaleResolutionDownBy} should be >= 2`);
+    assert.equal(hEnc.maxBitrate, 2000000);
+  }
+
+  // Mid-stream window resize (1920x1080 -> 1916x1077) must trigger automatic re-alignment during sample().
+  let liveSource = { width: 1920, height: 1080 };
+  const resizeApplied = [];
+  const liveSender = {
+    track: { getSettings: () => liveSource },
+    getParameters: () => ({
+      encodings: [
+        { rid: 'f', scaleResolutionDownBy: 1 },
+        { rid: 'h', scaleResolutionDownBy: 2 },
+      ],
+    }),
+    setParameters: async (p) => resizeApplied.push(p),
+  };
+  const resizeQuality = createCallQuality({
+    storage: { getItem: () => null, setItem: () => {} },
+    policy: () => ({ sfu: true, highAllowed: true }),
+    call: () => ({ generation: 1, joined: true }),
+    refreshCamera: async () => {},
+    refreshScreenHint: () => {},
+    senders: () => [{ sender: liveSender, kind: 'screen' }],
+    subscriptions: () => [],
+    setLayer: async () => {},
+  });
+  await resizeQuality.applySender(liveSender, 'screen');
+  assert.equal(resizeApplied.length, 1);
+  liveSource = { width: 1916, height: 1077 };
+  resizeQuality.sample({}, 1000);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(resizeApplied.length, 2, 'mid-stream window resize must re-apply even screen scales');
+  for (const enc of resizeApplied[1].encodings) {
+    assert.equal(Math.round(1916 / enc.scaleResolutionDownBy) % 2, 0);
+    assert.equal(Math.round(1077 / enc.scaleResolutionDownBy) % 2, 0);
+  }
 });
 
 test('Slice 5: CallAudio uses 0.04 latencyHint on desktop and VoiceReception protects audio with 60-140ms jitter buffer floor', async () => {

@@ -1,3 +1,14 @@
+M&N · A Lei do Trono — Windows & Android 2.3.5
+
+Novidades 2.3.5:
+- Transmissão de tela sem rebaixamento silencioso: o SFU agora respeita a camada escolhida no PC
+  (priorityOrdering: none), a camada leve usa divisor inteiro 2 (liberando mais banda para 1080p60)
+  e o cálculo de escala garante dimensões estritamente pares no Chromium (inclusive em janelas
+  redimensionadas como 1916x1077), protegendo a decodificação por GPU (D3D11).
+- Fim das expirações esporádicas de sessão: renovação antecipada para 5 minutos, persistência
+  garantida do token rotacionado, retry de reautenticação do WebSocket, fallback para /refresh em
+  401 de /me ou reconexão e distinção clara entre revogação explícita e oscilação transitória.
+
 M&N · A Lei do Trono — Windows & Android 2.3.4
 
 Novidades 2.3.4:

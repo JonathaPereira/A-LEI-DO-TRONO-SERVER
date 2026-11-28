@@ -223,8 +223,31 @@ export function createNetworkClient({
       await authenticate(token);
       return true;
     } catch (err) {
-      if (['AUTH_REQUIRED', 'AUTH_EXPIRED', 'INVALID_CREDENTIALS'].includes(errorCode(err)))
+      if (['AUTH_REQUIRED', 'AUTH_EXPIRED', 'INVALID_CREDENTIALS'].includes(errorCode(err))) {
+        if (typeof identity.refresh === 'function') {
+          let refreshed: string | null = null;
+          try {
+            refreshed = await identity.refresh();
+          } catch (refreshErr) {
+            throw refreshErr;
+          }
+          if (refreshed) {
+            try {
+              await authenticate(refreshed);
+              return true;
+            } catch (retryErr) {
+              if (
+                ['AUTH_REQUIRED', 'AUTH_EXPIRED', 'INVALID_CREDENTIALS'].includes(
+                  errorCode(retryErr),
+                )
+              )
+                identity.expire();
+              throw retryErr;
+            }
+          }
+        }
         identity.expire();
+      }
       throw err;
     }
   }
