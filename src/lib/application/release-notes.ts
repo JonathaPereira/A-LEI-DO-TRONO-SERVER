@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '2.3.3';
+export const APP_RELEASE_VERSION = '2.3.4';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -20,28 +20,21 @@ export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
   subtitle:
-    'Transmissão de tela mais estável com Simulcast em 2 camadas (PC + Celular), voz sem picotes, perfis/avatares instantâneos e telemetria dedicada de transmissão.',
+    'Correção crítica de congelamentos na transmissão de tela VP9 (fim do colapso L2T3_KEY) e leitura real de banda (BWE) isolada na telemetria de transmissão.',
   items: Object.freeze([
     Object.freeze({
-      id: 'screen-share-simulcast-2layer',
+      id: 'screen-share-vp9-l1t1-simulcast',
       tag: 'Transmissão',
-      title: 'Simulcast em 2 camadas (1080p60 no PC + 720p30 leve no Celular)',
+      title: 'Fim dos congelamentos e queda para software no VP9 (L1T1 explícito)',
       description:
-        'A transmissão de tela agora publica uma camada principal para PC e uma camada leve automática para celulares/Android, evita queda para 360p/480p em falso-positivo de rede, mantém dimensões sempre pares e blinda o modo automático contra OpenH264 em software.',
+        'As camadas de simulcast (f + h) da transmissão de tela agora definem scalabilityMode L1T1 explicitamente, impedindo o Chromium de colapsar o VP9 em K-SVC (L2T3_KEY), restaurando decodificação por hardware no Windows e eliminando travadas receiver-not-decoding.',
     }),
     Object.freeze({
-      id: 'screen-share-telemetry',
+      id: 'screen-share-isolated-bwe',
       tag: 'Diagnóstico',
-      title: 'Telemetria especializada de Screen Share (sem perder dados da chamada)',
+      title: 'Banda estimada (BWE) isolada para a conexão de transmissão de tela',
       description:
-        'O diagnóstico copiado agora inclui uma seção dedicada de transmissão com BWE estimado, RIDs publicados/negociados, perfil de codec, QP médio, tempos de limitação, trocas de resolução e métricas separadas de envio e recepção.',
-    }),
-    Object.freeze({
-      id: 'voice-stability-and-fast-profiles',
-      tag: 'Voz & Perfis',
-      title: 'Voz estável sem áudio robótico + Perfis, avatares e GIFs instantâneos',
-      description:
-        'Proteção de recepção de voz restaurada para eliminar picotes e robotização no desktop, somada a cache inteligente de perfis e avatares com URLs em cache de disco para abertura imediata.',
+        'A telemetria de Screen Share agora mede availableOutgoingBps diretamente da conexão de vídeo de tela, sem ser distorcida pela estimativa baixa (~250 kbps) da conexão separada de voz.',
     }),
   ]),
 });

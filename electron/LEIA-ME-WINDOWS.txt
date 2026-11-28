@@ -1,3 +1,11 @@
+M&N · A Lei do Trono — Windows & Android 2.3.4
+
+Novidades 2.3.4:
+- Correção crítica de congelamentos na transmissão de tela VP9: camadas de simulcast (f + h) agora
+  declaram scalabilityMode L1T1 explicitamente, impedindo o colapso para VP9 K-SVC (L2T3_KEY) no
+  Chromium, restaurando a decodificação por hardware (D3D11) e eliminando travadas no espectador.
+- Telemetria de Screen Share com BWE isolado da conexão de tela, sem contaminação da banda de voz.
+
 M&N · A Lei do Trono — Windows & Android 2.3.3
 
 Novidades 2.3.3:
