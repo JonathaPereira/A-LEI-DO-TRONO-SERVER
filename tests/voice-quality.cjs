@@ -149,7 +149,7 @@ test('screen encoders preserve 60 FPS at full RID, use balanced degradation when
   assert.equal(s.applied[0].degradationPreference, 'balanced');
   assert.deepEqual(s.applied[0].encodings, [
     { rid: 'f', scaleResolutionDownBy: 2, maxBitrate: 10000000, maxFramerate: 60 },
-    { rid: 'h', scaleResolutionDownBy: 3, maxBitrate: 3000000, maxFramerate: 30 },
+    { rid: 'h', scaleResolutionDownBy: 4, maxBitrate: 2000000, maxFramerate: 30 },
     { rid: 'q', scaleResolutionDownBy: 8, maxBitrate: 1800000, maxFramerate: 20 },
   ]);
 });
@@ -343,8 +343,8 @@ test('screen simulcast h layer always rounds to even width/height (never odd 853
   const s1080 = sender([{ rid: 'f' }, { rid: 'h' }], { width: 1920, height: 1080 });
   await desktop.quality.applySender(s1080, 'screen');
   const h1080 = s1080.applied[0].encodings.find((e) => e.rid === 'h');
-  assert.equal(Math.floor(1920 / h1080.scaleResolutionDownBy), 1280);
-  assert.equal(Math.floor(1080 / h1080.scaleResolutionDownBy), 720);
+  assert.equal(Math.floor(1920 / h1080.scaleResolutionDownBy), 960);
+  assert.equal(Math.floor(1080 / h1080.scaleResolutionDownBy), 540);
   assert.equal(h1080.maxFramerate, 30);
 
   const s720 = sender([{ rid: 'f' }, { rid: 'h' }], { width: 1280, height: 720 });
