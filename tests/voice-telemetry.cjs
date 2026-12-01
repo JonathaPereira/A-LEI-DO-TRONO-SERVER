@@ -511,6 +511,27 @@ test('reset releases native priority even when the caller does not issue another
   assert.deepEqual(calls, [true, false]);
   assert.equal(h.telemetry.getSnapshot().priority.active, false);
 });
+test('native priority stays active during a call even when adaptive reception protection is disabled', async (t) => {
+  const calls = [];
+  const h = await setup(t, {
+    protection: false,
+    setVoiceProtection: async (active) => {
+      calls.push(active);
+      return { active, status: active ? 'managed' : 'idle' };
+    },
+  });
+  await h.telemetry.syncPriority();
+  assert.deepEqual(calls, [true]);
+  assert.equal(h.telemetry.getSnapshot().priority.status, 'managed');
+  h.telemetry.configureProtection(false);
+  await tick();
+  assert.deepEqual(calls, [true, true]);
+  assert.equal(h.telemetry.getSnapshot().priority.status, 'managed');
+  h.settings.joined = false;
+  await h.telemetry.syncPriority();
+  assert.deepEqual(calls, [true, true, false]);
+  assert.equal(h.telemetry.getSnapshot().priority.status, 'idle');
+});
 test('video diagnostics expose interval freezes, dropped frames and encode/decode delays without changing media', async (t) => {
   const h = await setup(t),
     pc = h.attach();

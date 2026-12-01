@@ -189,7 +189,7 @@ export function createVoiceTelemetry(options: Options) {
     return priorityQueue;
   }
   function syncPriority() {
-    return requestPriority(options.getSettings().joined && enabled);
+    return requestPriority(options.getSettings().joined);
   }
   function peerCurrent(key: string, pc: VoicePeerConnection) {
     return (

@@ -183,7 +183,7 @@ export function createCallQuality(options: QualityOptions) {
             parameters.encodings[0].maxBitrate = targetBitrate;
           } else if (kind === 'screen') {
             const targetDegradation =
-              preferences.screenContent === 'detail' ? 'maintain-resolution' : 'balanced';
+              preferences.screenContent === 'detail' ? 'maintain-resolution' : 'maintain-framerate';
             sender.track.contentHint = preferences.screenContent;
             const source = sender.track.getSettings();
             const srcW = source.width || q.screen.width;

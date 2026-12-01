@@ -12,6 +12,7 @@ import {
   advertisedRids,
   cameraEncodings,
   detectHardwareScreenCodec,
+  efficientHardwareScreenCodec,
   prioritizeScreenCodec,
   screenEncodings,
   screenStartupOffer,
@@ -239,7 +240,25 @@ export function createSfuSession(options: SfuOptions) {
     const ensure = () => {
       if (!current()) throw sfuCancelled();
     };
-    for (const simulcast of kind === 'camera' || kind === 'screen' ? [true, false] : [false]) {
+    const initialSettings = options.getSettings();
+    const initialScreenCodec = initialSettings.screenCodec ?? 'auto';
+    const hasMediaCapabilities =
+      typeof navigator !== 'undefined' &&
+      typeof navigator.mediaCapabilities?.encodingInfo === 'function';
+    const probeController = kind === 'screen' && hasMediaCapabilities ? new AbortController() : null;
+    const resolvedAutoCodec =
+      kind === 'screen' && initialScreenCodec === 'auto' && probeController
+        ? await abortable(detectHardwareScreenCodec(), probeController.signal).catch(() => null)
+        : null;
+    ensure();
+    const screenSoftwareOnly =
+      kind === 'screen' &&
+      hasMediaCapabilities &&
+      ((initialScreenCodec === 'auto' && resolvedAutoCodec !== null && !efficientHardwareScreenCodec()) ||
+        (initialScreenCodec !== 'auto' && efficientHardwareScreenCodec() !== initialScreenCodec));
+    const simulcastAttempts =
+      kind === 'camera' || (kind === 'screen' && !screenSoftwareOnly) ? [true, false] : [false];
+    for (const simulcast of simulcastAttempts) {
       ensure();
       const r = resource('publish', kind),
         pc = r.pc;
@@ -247,14 +266,6 @@ export function createSfuSession(options: SfuOptions) {
         const settings = options.getSettings();
         const init: RTCRtpTransceiverInit = { direction: 'sendonly' };
         const screenCodec = settings.screenCodec ?? 'auto';
-        const resolvedAutoCodec =
-          kind === 'screen' &&
-          screenCodec === 'auto' &&
-          typeof navigator !== 'undefined' &&
-          typeof navigator.mediaCapabilities?.encodingInfo === 'function'
-            ? await abortable(detectHardwareScreenCodec(), r.controller.signal).catch(() => null)
-            : null;
-        ensure();
         const effectiveScreenCodec = screenCodec === 'auto' ? resolvedAutoCodec : screenCodec;
         if (simulcast && kind === 'camera') init.sendEncodings = cameraEncodings(settings);
         else if (simulcast && kind === 'screen') init.sendEncodings = screenEncodings(settings);

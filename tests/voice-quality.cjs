@@ -134,7 +134,7 @@ test('only valid preferences are persisted and disabling adaptation restores the
   quality.sample({ limiter: 'cpu' }, 50000);
   assert.equal(quality.getSnapshot().adaptation.level, 0);
 });
-test('screen encoders preserve 60 FPS at full RID, use balanced degradation when content is motion, and keep every layer on even dimensions', async () => {
+test('screen encoders preserve 60 FPS at full RID, use maintain-framerate degradation when content is motion, and keep every layer on even dimensions', async () => {
   const { quality } = await fixture({
     mnScreenFormat: '1080-60',
     mnScreenBitrate: '10',
@@ -146,7 +146,7 @@ test('screen encoders preserve 60 FPS at full RID, use balanced degradation when
   };
   await quality.applySender(s, 'screen');
   assert.equal(s.track.contentHint, 'motion');
-  assert.equal(s.applied[0].degradationPreference, 'balanced');
+  assert.equal(s.applied[0].degradationPreference, 'maintain-framerate');
   assert.deepEqual(s.applied[0].encodings, [
     { rid: 'f', scaleResolutionDownBy: 2, maxBitrate: 10000000, maxFramerate: 60 },
     { rid: 'h', scaleResolutionDownBy: 4, maxBitrate: 2000000, maxFramerate: 30 },
@@ -328,7 +328,7 @@ test('1440p (2K) profiles and clean native scale prevent fractional downscaling'
     height: 1080,
   });
   prefilled.getParameters = () => ({
-    degradationPreference: 'balanced',
+    degradationPreference: 'maintain-framerate',
     encodings: [{ scaleResolutionDownBy: 1, maxBitrate: 8000000, maxFramerate: 30 }],
   });
   await av1Fixture.quality.applySender(prefilled, 'screen');

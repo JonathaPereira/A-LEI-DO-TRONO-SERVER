@@ -267,6 +267,63 @@ test('screen publishes 2-layer simulcast with unmodified JSEP local offer, remot
   ]);
   assert.deepEqual(h.calls.filter((c) => c.action === 'publish-track').at(-1).payload.rids, []);
 });
+test('screen skips dual software simulcast when MediaCapabilities confirms CPU-only encoding', async (t) => {
+  const { resetHardwareScreenCodecCache } = await import('../src/lib/voice/sfu-encoding.ts');
+  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: {
+      mediaCapabilities: {
+        encodingInfo: async () => ({ supported: true, smooth: true, powerEfficient: false }),
+      },
+    },
+  });
+  try {
+    resetHardwareScreenCodecCache();
+    const sw = await setup(t);
+    await sw.session.publish('screen', new Track());
+    assert.deepEqual(sw.pcs[0].init.sendEncodings, [
+      {
+        maxBitrate: 8000000,
+        maxFramerate: 60,
+        networkPriority: 'high',
+        scalabilityMode: 'L1T2',
+      },
+    ]);
+    assert.deepEqual(sw.calls[0].payload.rids, []);
+  } finally {
+    resetHardwareScreenCodecCache();
+    if (originalNavigator) Object.defineProperty(globalThis, 'navigator', originalNavigator);
+    else delete globalThis.navigator;
+  }
+});
+test('screen keeps 2-layer simulcast when MediaCapabilities confirms hardware encoding', async (t) => {
+  const { resetHardwareScreenCodecCache } = await import('../src/lib/voice/sfu-encoding.ts');
+  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: {
+      mediaCapabilities: {
+        encodingInfo: async (cfg) => ({
+          supported: true,
+          smooth: true,
+          powerEfficient: String(cfg.video?.contentType || '').includes('H264'),
+        }),
+      },
+    },
+  });
+  try {
+    resetHardwareScreenCodecCache();
+    const hw = await setup(t);
+    await hw.session.publish('screen', new Track());
+    assert.equal(hw.pcs[0].init.sendEncodings.length, 2);
+    assert.deepEqual(hw.calls[0].payload.rids, ['f', 'h']);
+  } finally {
+    resetHardwareScreenCodecCache();
+    if (originalNavigator) Object.defineProperty(globalThis, 'navigator', originalNavigator);
+    else delete globalThis.navigator;
+  }
+});
 test('unsupported camera simulcast retries one single layer; explicit budget/network blocks do not retry', async (t) => {
   const h = await setup(t);
   let attempted = 0;
