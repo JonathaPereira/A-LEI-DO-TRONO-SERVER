@@ -245,17 +245,19 @@ export function createSfuSession(options: SfuOptions) {
     const hasMediaCapabilities =
       typeof navigator !== 'undefined' &&
       typeof navigator.mediaCapabilities?.encodingInfo === 'function';
-    const probeController = kind === 'screen' && hasMediaCapabilities ? new AbortController() : null;
+    const probeController =
+      kind === 'screen' && hasMediaCapabilities ? new AbortController() : null;
     const resolvedAutoCodec =
       kind === 'screen' && initialScreenCodec === 'auto' && probeController
         ? await abortable(detectHardwareScreenCodec(), probeController.signal).catch(() => null)
         : null;
     ensure();
+    const hwScreenCodec = efficientHardwareScreenCodec();
     const screenSoftwareOnly =
       kind === 'screen' &&
       hasMediaCapabilities &&
-      ((initialScreenCodec === 'auto' && resolvedAutoCodec !== null && !efficientHardwareScreenCodec()) ||
-        (initialScreenCodec !== 'auto' && efficientHardwareScreenCodec() !== initialScreenCodec));
+      ((initialScreenCodec === 'auto' && resolvedAutoCodec !== null && !hwScreenCodec) ||
+        (initialScreenCodec !== 'auto' && hwScreenCodec !== initialScreenCodec));
     const simulcastAttempts =
       kind === 'camera' || (kind === 'screen' && !screenSoftwareOnly) ? [true, false] : [false];
     for (const simulcast of simulcastAttempts) {
