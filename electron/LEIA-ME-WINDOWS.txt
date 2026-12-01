@@ -1,3 +1,14 @@
+M&N · A Lei do Trono — Windows & Android 2.3.6
+
+Novidades 2.3.6:
+- Estabilidade de FPS na transmissão de tela e chamadas: proteção nativa de prioridade dos processos
+  de Áudio, Captura de Vídeo e GPU (e bloqueio de suspensão) agora permanece ativa durante toda a
+  chamada, mesmo com a recepção adaptativa desativada.
+- Transmissão de tela em software sem encoder duplicado: quando a máquina usa codificação por CPU
+  (VP9), o app publica em camada única otimizada (L1T2) em vez de duas instâncias simulcast
+  simultâneas, reduzindo CPU/RAM e micro-drops.
+- Perfil de jogos (movimento) prioriza taxa de quadros (maintain-framerate) para segurar 60 FPS.
+
 M&N · A Lei do Trono — Windows & Android 2.3.5
 
 Novidades 2.3.5:

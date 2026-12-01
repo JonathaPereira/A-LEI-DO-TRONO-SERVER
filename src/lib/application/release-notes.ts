@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '2.3.5';
+export const APP_RELEASE_VERSION = '2.3.6';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -20,21 +20,21 @@ export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
   subtitle:
-    'Transmissão de tela fixa em 1080p60 sem rebaixamento silencioso do SFU, dimensões 100% pares no Chromium (mesmo ao redimensionar janelas) e fim das expirações esporádicas de sessão.',
+    'Mais estabilidade de FPS na transmissão de jogos: proteção nativa de prioridade ativa durante toda a chamada, fim do encoder duplicado em CPU e prioridade para taxa de quadros.',
   items: Object.freeze([
     Object.freeze({
-      id: 'screen-share-sfu-fixed-layer-even-dims',
+      id: 'screen-share-single-sw-encoder-and-fps',
       tag: 'Transmissão',
-      title: '1080p60 sem queda para 720p30 + dimensões sempre pares para GPU',
+      title: 'Menos CPU e menos quedas de FPS ao transmitir jogos',
       description:
-        'O SFU agora respeita a camada escolhida sem rebaixar o PC sozinho para a camada mobile, a camada leve usa divisor inteiro 2 (liberando mais banda para 1080p60) e o realinhamento automático garante largura/altura sempre pares no Chromium mesmo quando janelas mudam de tamanho.',
+        'Quando a transmissão usa codificação por software (VP9), o app agora publica em camada única otimizada (L1T2) em vez de rodar dois encoders simultâneos, e o modo de jogos prioriza manter os 60 FPS estáveis.',
     }),
     Object.freeze({
-      id: 'session-resilience-no-random-logout',
-      tag: 'Conta & Sessão',
-      title: 'Fim das expirações esporádicas de sessão no app',
+      id: 'voice-native-priority-always-on-in-call',
+      tag: 'Desempenho',
+      title: 'Proteção contra o Modo Jogo do Windows sempre ativa na call',
       description:
-        'Renovação antecipada para 5 minutos antes do vencimento, persistência garantida do token rotacionado, retry de reautenticação do WebSocket e recuperação automática antes de deslogar em oscilações de rede ou reconexões.',
+        'A proteção de prioridade dos processos de Áudio, Captura de Vídeo e GPU no Windows agora permanece ativa durante toda a chamada, independente da recepção adaptativa.',
     }),
   ]),
 });
