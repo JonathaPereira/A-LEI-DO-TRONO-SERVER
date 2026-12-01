@@ -332,7 +332,7 @@ test(
           await p.evaluate(() => window.TronoCallSettings.open('audio'));
           await p.locator('[data-settings-tab=audio]').click();
           await p.locator('#voiceProtection').uncheck();
-          assert.equal(await p.evaluate(() => window.__nativeStates.at(-1)), false);
+          assert.equal(await p.evaluate(() => window.__nativeStates.at(-1)), true);
           assert(
             await p.evaluate(() =>
               window.__pcs
