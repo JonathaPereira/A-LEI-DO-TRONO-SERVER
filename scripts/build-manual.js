@@ -25,20 +25,20 @@ const examples = {
 const laws = R.lawOrder
   .map(
     (id) =>
-      `<article class="law" id="lei-${id}"><img src="../${R.laws[id].img}" alt="Ilustração da Lei ${e(R.laws[id].name)}"><div><span class="eyebrow">LEI DA VAZA</span><h3>${e(R.laws[id].name)}</h3><p>${e(R.laws[id].description)}</p><div class="example"><b>Na mesa</b><p>${e(examples[id])}</p></div></div></article>`,
+      `<article class="law" id="lei-${id}"><div class="law-art"><img src="../assets/manual/lei_${id}.webp" alt="Ilustração da Lei ${e(R.laws[id].name)}"></div><div><span class="eyebrow">♛ LEI DA VAZA · 2 USOS POR RODADA</span><h3>${e(R.laws[id].name)}</h3><p>${e(R.laws[id].description)}</p><div class="example"><b>Na mesa</b><p>${e(examples[id])}</p></div></div></article>`,
   )
   .join('\n');
 const decrees = R.decrees
   .map(
     (d) =>
-      `<article class="decree" id="decreto-${d.id}"><span class="sigil" aria-hidden="true">${d.icon}</span><div><h3>${e(d.name)}</h3><p>${e(d.text)}</p></div></article>`,
+      `<article class="decree" id="decreto-${d.id}"><div class="decree-art"><img src="../assets/manual/dec_${d.id}.webp" alt="Ilustração do Decreto ${e(d.name)}"></div><div><h3>${e(d.name)}</h3><p>${e(d.text)}</p></div></article>`,
   )
   .join('\n');
 const html = `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'self' file:; font-src 'self' file:; base-uri 'none'; form-action 'none'"><title>A Lei do Trono · Manual da Corte ${R.version}</title><link rel="stylesheet" href="manual.css"></head><body>
 <a class="skip" href="#inicio">Ir para o manual</a><nav class="reading-bar" aria-label="Manual"><a href="#inicio">♛ A Lei do Trono</a><div><a href="#leis">Leis</a><a href="#decretos">Decretos</a><a class="download" href="${pdf}" download>Baixar PDF</a></div></nav>
 <main id="inicio">
-<header class="cover"><div><span class="eyebrow">O LIVRO DA CORTE · REGRAS ${R.version}</span><h1>A Lei<br>do Trono</h1><p class="tagline">Nem toda vitória nasce da maior carta.</p><p>Quatro Casas disputam Prestígio. A Coroa conduz a mesa. A Sombra muda a Lei. Entre poder e astúcia, o equilíbrio decide quem ocupa o Trono.</p><div class="facts"><span><b>4</b> jogadores</span><span><b>3</b> rodadas</span><span><b>10</b> vazas por rodada</span></div></div><img src="throne.svg" alt="O Trono da corte"></header>
+<header class="cover"><div><span class="eyebrow">O LIVRO DA CORTE · REGRAS ${R.version} · EDIÇÃO ILUSTRADA</span><h1>A Lei<br>do Trono</h1><p class="tagline">Nem toda vitória nasce da maior carta.</p><p>Quatro Casas disputam Prestígio. A Coroa conduz a mesa. A Sombra muda a Lei. Entre poder e astúcia, o equilíbrio decide quem ocupa o Trono.</p><div class="facts"><span><b>4</b> jogadores</span><span><b>3</b> rodadas</span><span><b>10</b> vazas por rodada</span></div></div><div class="cover-art"><img src="../assets/games/throne-cover.webp" alt="O Trono da corte"></div></header>
 <section class="chapter" id="corte"><span class="eyebrow">I · PREPARE SUA CASA</span><h2>A mesa e o objetivo</h2><p>O baralho tem <b>48 cartas</b>: Cetro, Chave, Lâmina e Máscara, cada naipe com valores de 1 a 12. São quatro jogadores; o modo digital pode completar vagas com Casas controladas pelo jogo.</p><div class="suits">${[
   ['cetro', 'Cetro'],
   ['chave', 'Chave'],
