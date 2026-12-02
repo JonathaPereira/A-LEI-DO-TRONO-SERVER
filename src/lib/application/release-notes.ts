@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '2.3.9';
+export const APP_RELEASE_VERSION = '2.3.10';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -20,14 +20,14 @@ export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
   subtitle:
-    'Otimizações no transmissor nativo de GPU (NVENC/AMF/QSV): pool NV12 zero-alloc, pacer exato para monitores 144Hz+, perfil H.264 Main 4.2 e eliminação de dupla captura.',
+    'A Lei do Trono chega à versão 1.0.0 com novas regras de Estandarte, Revolta e Usurpação, além do novo Manual da Corte ilustrado.',
   items: Object.freeze([
     Object.freeze({
-      id: 'screen-share-native-gpu-opt-239',
-      tag: 'Transmissão',
-      title: 'Transmissor nativo de GPU otimizado para 1080p60 sem freezes',
+      id: 'throne-rules-manual-v100',
+      tag: 'A Lei do Trono 1.0.0',
+      title: 'Regras 1.0.0 e Manual da Corte Ilustrado',
       description:
-        'Pool pré-alocado de 8 texturas NV12 na GPU com Flush imediato, pacer com acumulador de deadline (60 FPS exatos em monitores 144/165/240Hz), alinhamento SDP↔NVENC em H.264 Main 4.2, cache de SPS/PPS para espectadores tardios e redução da dupla captura WGC do Chromium.',
+        'Estandarte agora segue a hierarquia Trunfo > Naipe Inicial > Demais, Revolta espelha Ordem no naipe inicial, Usurpação não exige mais 4 cartas por jogador e o Manual da Corte v1.0.0 ganhou novas artes ilustradas e PDF atualizado.',
     }),
     Object.freeze({
       id: 'screen-share-safe-vp9-fallback',

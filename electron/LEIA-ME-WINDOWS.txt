@@ -1,3 +1,12 @@
+M&N · A Lei do Trono — Windows & Android 2.3.10
+
+Novidades 2.3.10:
+- A Lei do Trono v1.0.0:
+  - Novo Manual da Corte v1.0.0 ilustrado (web e PDF) com capa atualizada, novas artes barrocas das 5 Leis e dos 10 Decretos, linguagem de mesa e créditos.
+  - Estandarte com hierarquia explícita Trunfo > Naipe Inicial > Demais (com 1 trunfo, Sombra vai para a menor carta do naipe inicial entre os demais).
+  - Revolta espelhando Ordem (Sombra prioriza a maior carta do naipe inicial entre os demais).
+  - Usurpação sem limite mínimo de 4 cartas por jogador, com troca sempre antes de baixar cartas.
+
 M&N · A Lei do Trono — Windows & Android 2.3.9
 
 Novidades 2.3.9:
