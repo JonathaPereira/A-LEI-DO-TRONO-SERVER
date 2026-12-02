@@ -98,6 +98,7 @@ function main() {
       generator,
       '-A',
       'x64',
+      '-DCMAKE_POLICY_VERSION_MINIMUM=3.5',
       '-DCMAKE_GENERATOR_INSTANCE=' + instance.installationPath,
     ],
     ['--build', build, '--config', 'Release'],
