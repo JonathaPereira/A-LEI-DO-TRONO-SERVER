@@ -9,27 +9,29 @@ async function listRecentReleases(github, context) {
     per_page: 100,
   });
   let releases = restReleases;
-  if (typeof github.graphql === 'function') {
+  if (typeof github.graphql === 'function' && typeof github.rest?.repos?.getRelease === 'function') {
     try {
       const gql = await github.graphql(
         'query($owner:String!,$repo:String!){repository(owner:$owner,name:$repo){' +
-          'releases(first:30,orderBy:{field:CREATED_AT,direction:DESC}){' +
-          'nodes{databaseId tagName isDraft targetCommitish description ' +
-          'releaseAssets(first:30){nodes{name}}}}}}',
+          'releases(first:20,orderBy:{field:CREATED_AT,direction:DESC}){' +
+          'nodes{databaseId tagName}}}}',
         { owner: context.repo.owner, repo: context.repo.repo },
       );
       const seen = new Set(restReleases.map((r) => r.tag_name));
-      const extra = (gql?.repository?.releases?.nodes || [])
-        .filter((n) => n && n.tagName && !seen.has(n.tagName))
-        .map((n) => ({
-          id: n.databaseId,
-          tag_name: n.tagName,
-          draft: Boolean(n.isDraft),
-          target_commitish: n.targetCommitish,
-          body: n.description || '',
-          assets: (n.releaseAssets?.nodes || []).map((a) => ({ name: a.name, state: 'uploaded' })),
-        }));
-      if (extra.length) releases = [...extra, ...restReleases];
+      const missing = (gql?.repository?.releases?.nodes || []).filter(
+        (n) => n && n.databaseId && n.tagName && !seen.has(n.tagName),
+      );
+      const hydrated = [];
+      for (const node of missing) {
+        try {
+          const { data } = await github.rest.repos.getRelease({
+            ...context.repo,
+            release_id: node.databaseId,
+          });
+          if (data) hydrated.push(data);
+        } catch {}
+      }
+      if (hydrated.length) releases = [...hydrated, ...restReleases];
     } catch {}
   }
   return releases;
