@@ -193,7 +193,7 @@ function influenceBlocked(
 const eligible = <C extends RuleCard>(hand: readonly C[]) =>
   hand.filter((c) => c.publicReason !== 'Corte Aberta');
 function reserveExchange<C extends RuleCard>(
-  players: readonly RulePlayer<C>[],
+  _players: readonly RulePlayer<C>[],
   shadow: RulePlayer<C>,
   target: RulePlayer<C>,
   cardId: string | undefined,
