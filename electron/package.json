@@ -19,7 +19,7 @@
     "appId": "com.jonatha.mn.trono",
     "electronVersion": "44.10.1+wvcus",
     "electronDownload": {
-      "mirror": "https://github.com/castlabs/electron-releases/releases/download/v"
+      "mirror": "https://github.com/castlabs/electron-releases/releases/download/"
     },
     "compression": "normal",
     "productName": "MN Trono",
