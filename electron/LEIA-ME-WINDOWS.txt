@@ -1,3 +1,12 @@
+M&N · A Lei do Trono — Windows & Android 2.3.8
+
+Novidades 2.3.8:
+- Transmissor nativo de tela direto na GPU (beta): novo módulo nativo MN-Screen-Publisher.exe
+  (WGC + Direct3D 11 + MediaFoundation H.264 NVENC/AMF/QSV zero-copy + WebRTC nativo) disponível
+  em Configurações → Codec da tela como "Nativo GPU • NVENC / AMF / QSV (zero-copy Windows beta)".
+- Fallback automático preservado: se não houver codificador por hardware ou ocorrer erro, o app
+  retorna automaticamente para a transmissão WebRTC padrão sem interromper a chamada.
+
 M&N · A Lei do Trono — Windows & Android 2.3.7
 
 Novidades 2.3.7:

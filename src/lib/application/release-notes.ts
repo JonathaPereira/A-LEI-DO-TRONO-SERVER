@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '2.3.7';
+export const APP_RELEASE_VERSION = '2.3.8';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -20,19 +20,19 @@ export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
   subtitle:
-    'Transmissão de tela acelerada por placa de vídeo (NVENC / AMF / QSV) no aplicativo Windows, reduzindo quedas de FPS em jogos pesados.',
+    'Novo transmissor de tela nativo em GPU (NVENC / AMF / QSV zero-copy) no Windows para 1080p60 estável em jogos pesados.',
   items: Object.freeze([
     Object.freeze({
-      id: 'screen-share-windows-hw-h264-gpu',
+      id: 'screen-share-native-gpu-publisher',
       tag: 'Transmissão',
-      title: 'Codificação H.264 direto na GPU no aplicativo Windows',
+      title: 'Transmissor nativo de tela direto na GPU (beta)',
       description:
-        'O aplicativo Windows agora habilita codificação H.264 High Profile por hardware (NVENC, AMF e Quick Sync) com captura D3D11 zero-copy no modo Automático, evitando cópia GPU→CPU durante jogos pesados.',
+        'Selecione "Nativo GPU • NVENC / AMF / QSV (zero-copy Windows beta)" em Configurações → Codec da tela para capturar via WGC + Direct3D 11 e codificar H.264 direto na placa de vídeo sem passar pela CPU.',
     }),
     Object.freeze({
       id: 'screen-share-safe-vp9-fallback',
       tag: 'Estabilidade',
-      title: 'Fallback automático seguro para VP9',
+      title: 'Fallback automático seguro para WebRTC',
       description:
         'Se o computador não confirmar codificador H.264 por hardware, o modo Automático continua em VP9 otimizado em camada única (L1T2), sem nunca cair no OpenH264 por software.',
     }),
