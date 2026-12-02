@@ -10,6 +10,7 @@ import { createScreenOptions } from './screen-options';
 import { getMosaicSources } from './mosaic';
 import { createScreenCapture } from './screen-capture';
 import { createScreenPublication } from './screen-publication';
+import { getActiveNativeScreenStats } from './native-screen-publisher';
 import { createCamera } from './camera';
 import { createDevicePublication } from './device-publication';
 import { createP2pPeers } from './p2p-peers';
@@ -1489,6 +1490,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
         capture: captureDiag,
         localTrackId: screenTrack?.id ?? null,
         subscriptions: screenSubDiag,
+        nativePublisher: getActiveNativeScreenStats(),
       },
       processing: noiseState().mode,
       adaptation: qualitySnap.adaptation.level

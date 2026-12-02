@@ -291,7 +291,7 @@ export function prioritizeScreenCodec(
       return matching;
     };
 
-    if (codec === 'auto') {
+    if (codec === 'auto' || codec === 'native-h264') {
       const preferredAuto = resolvedAutoCodec ?? cachedHardwareCodec ?? 'vp9';
       const autoMimeOrder =
         preferredAuto === 'av1'

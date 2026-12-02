@@ -91,6 +91,29 @@ export interface NativeScreenControllerOptions {
   onFatalError?: (reason: string) => void;
 }
 
+let lastCaptureTarget: NativeScreenTarget = { kind: 'monitor', id: 'primary' };
+let activeNativeStats: NativeScreenStats | null = null;
+
+export function parseDesktopCaptureTarget(source: string | null | undefined): NativeScreenTarget {
+  if (typeof source === 'string') {
+    const winMatch = /^window:(\d+):\d+$/.exec(source.trim());
+    if (winMatch) return { kind: 'window', id: winMatch[1] };
+  }
+  return { kind: 'monitor', id: 'primary' };
+}
+
+export function rememberDesktopCaptureTarget(source: string | null | undefined): void {
+  lastCaptureTarget = parseDesktopCaptureTarget(source);
+}
+
+export function getLastDesktopCaptureTarget(): NativeScreenTarget {
+  return { ...lastCaptureTarget };
+}
+
+export function getActiveNativeScreenStats(): NativeScreenStats | null {
+  return activeNativeStats ? { ...activeNativeStats } : null;
+}
+
 export function getDesktopScreenPublisherBridge(): NativeScreenPublisherBridge | null {
   if (typeof window === 'undefined') return null;
   const desktop = (window as { TronoDesktop?: { screenPublisher?: NativeScreenPublisherBridge } })
@@ -105,6 +128,12 @@ export function createNativeScreenPublisher(options: NativeScreenControllerOptio
   let unsubscribe: (() => void) | null = null;
   let cachedProbe: NativeScreenProbeResult | null = null;
   let currentStats: NativeScreenStats | null = null;
+
+  const emitStats = (next: NativeScreenStats | null) => {
+    currentStats = next;
+    activeNativeStats = next ? { ...next } : null;
+    onStats?.(next ? { ...next } : null);
+  };
 
   const clearListeners = () => {
     if (unsubscribe) {
@@ -130,8 +159,7 @@ export function createNativeScreenPublisher(options: NativeScreenControllerOptio
     clearListeners();
     const sessionId = activeSessionId;
     activeSessionId = null;
-    currentStats = null;
-    onStats?.(null);
+    emitStats(null);
     await bridge.stop().catch(() => {});
     if (sessionId) {
       await requestSfu('close-publication', { sessionId }).catch(() => {});
@@ -155,7 +183,7 @@ export function createNativeScreenPublisher(options: NativeScreenControllerOptio
       rejectOffer?.(new Error('Tempo esgotado aguardando SDP do transmissor nativo.'));
     }, timeoutMs);
 
-    currentStats = {
+    emitStats({
       encoder: 'MN-Screen-Publisher',
       hardware: true,
       width: params.width,
@@ -167,26 +195,24 @@ export function createNativeScreenPublisher(options: NativeScreenControllerOptio
       droppedFrames: 0,
       keyFrames: 0,
       state: 'starting',
-    };
+    });
 
     unsubscribe = bridge.onEvent((ev) => {
       if (myGen !== generation) return;
       if (ev.event === 'started' && currentStats) {
-        currentStats = {
+        emitStats({
           ...currentStats,
           encoder: ev.encoder,
           hardware: ev.hardware,
           width: ev.width,
           height: ev.height,
-        };
-        onStats?.({ ...currentStats });
+        });
       } else if (ev.event === 'sdp_offer') {
         clearTimeout(offerTimer);
         resolveOffer?.(ev.sdp);
       } else if (ev.event === 'webrtc_state') {
         if (currentStats) {
-          currentStats = { ...currentStats, state: ev.state };
-          onStats?.({ ...currentStats });
+          emitStats({ ...currentStats, state: ev.state });
         }
         onStateChange?.(ev.state);
         if (ev.state === 'connected' && activeSessionId) {
@@ -195,7 +221,7 @@ export function createNativeScreenPublisher(options: NativeScreenControllerOptio
           onFatalError?.('Falha de conexão WebRTC no transmissor nativo.');
         }
       } else if (ev.event === 'stats' && currentStats) {
-        currentStats = {
+        emitStats({
           ...currentStats,
           fps: ev.fps,
           encodeMs: ev.encodeMs,
@@ -203,8 +229,7 @@ export function createNativeScreenPublisher(options: NativeScreenControllerOptio
           framesEncoded: ev.framesEncoded,
           droppedFrames: ev.droppedFrames,
           keyFrames: ev.keyFrames,
-        };
-        onStats?.({ ...currentStats });
+        });
       } else if (ev.event === 'error') {
         clearTimeout(offerTimer);
         rejectOffer?.(new Error(ev.message || ev.code));

@@ -18,6 +18,11 @@ import {
   screenStartupOffer,
 } from './sfu-encoding.ts';
 import {
+  createNativeScreenPublisher,
+  getDesktopScreenPublisherBridge,
+  getLastDesktopCaptureTarget,
+} from './native-screen-publisher.ts';
+import {
   description,
   errorCode,
   readAccepted,
@@ -88,6 +93,24 @@ interface Resource {
 export function createSfuSession(options: SfuOptions) {
   const publications = new Map<VoiceMediaKind, SfuLocalPublication>();
   const subscriptions = new Map<string, SfuSubscription>();
+  let nativeScreen: ReturnType<typeof createNativeScreenPublisher> | null = null;
+  const ensureNativeScreen = () => {
+    if (nativeScreen) return nativeScreen;
+    const bridge = getDesktopScreenPublisherBridge();
+    if (!bridge) return null;
+    nativeScreen = createNativeScreenPublisher({
+      bridge,
+      requestSfu: async (action, payload) => {
+        const res = await options.request(action, payload);
+        return (res && typeof res === 'object' ? res : {}) as {
+          sessionId?: string;
+          sessionDescription?: { type?: string; sdp?: string };
+        };
+      },
+      onFatalError: (reason) => options.warn?.(new Error(reason)),
+    });
+    return nativeScreen;
+  };
   const publishTokens = new Map<VoiceMediaKind, Token>(),
     subscribeTokens = new Map<string, Token>();
   const resources = new Set<Resource>(),
@@ -202,6 +225,9 @@ export function createSfuSession(options: SfuOptions) {
     const cleanup = [...resources]
       .filter((r) => r.purpose === 'publish' && r.key === kind)
       .map(dispose);
+    if (kind === 'screen' && nativeScreen) {
+      cleanup.push(nativeScreen.stop());
+    }
     return Promise.allSettled(cleanup).then(() => {});
   }
   function clearRetry(key: string) {
@@ -242,6 +268,29 @@ export function createSfuSession(options: SfuOptions) {
     };
     const initialSettings = options.getSettings();
     const initialScreenCodec = initialSettings.screenCodec ?? 'auto';
+    if (kind === 'screen' && initialScreenCodec === 'native-h264') {
+      const nativePub = ensureNativeScreen();
+      if (nativePub) {
+        const res = await nativePub.publish({
+          target: getLastDesktopCaptureTarget(),
+          width: initialSettings.screen.width,
+          height: initialSettings.screen.height,
+          fps: initialSettings.screen.fps,
+          bitrateBps: initialSettings.screenBitrate,
+          quality: initialSettings.quality,
+          iceServers: initialSettings.ice.iceServers,
+        });
+        ensure();
+        if (res.ok) {
+          options.onReady('screen', false);
+          options.onChange();
+          return;
+        }
+        options.warn?.(
+          new Error(`Transmissor nativo indisponível (${res.reason}); usando fallback WebRTC.`),
+        );
+      }
+    }
     const hasMediaCapabilities =
       typeof navigator !== 'undefined' &&
       typeof navigator.mediaCapabilities?.encodingInfo === 'function';
@@ -726,6 +775,7 @@ export function createSfuSession(options: SfuOptions) {
     for (const key of [...retries.keys()]) clearRetry(key);
     retryCounts.clear();
     for (const r of [...resources]) void dispose(r);
+    void nativeScreen?.stop();
   }
   return {
     publications: publications as ReadonlyMap<VoiceMediaKind, SfuLocalPublication>,

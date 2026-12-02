@@ -331,6 +331,9 @@ export function VoiceCaptureSettings({
             <option value="auto">
               Automático • GPU / Hardware (recomendado para 1080p 60 FPS)
             </option>
+            <option value="native-h264">
+              Nativo GPU • NVENC / AMF / QSV (zero-copy Windows beta)
+            </option>
             <option value="h264">H.264 High • hardware (NVENC / AMF / QSV)</option>
             <option value="av1">AV1 • hardware moderno (RTX 40+, RX 7000+, Arc)</option>
             <option value="vp9">VP9 • nitidez para textos e telas estáticas</option>

@@ -19,6 +19,7 @@ export const SCREEN_CODECS: readonly ScreenCodec[] = Object.freeze([
   'vp9',
   'av1',
   'h264',
+  'native-h264',
 ]);
 export const SCREEN_FORMATS: Readonly<Record<ScreenFormatId, VideoProfile['screen']>> =
   Object.freeze({

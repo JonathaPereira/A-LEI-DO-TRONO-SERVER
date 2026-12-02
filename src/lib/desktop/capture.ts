@@ -5,6 +5,7 @@ import type {
   DesktopCaptureSnapshot,
 } from '../../types/desktop-capture';
 import type { ApplicationAudioInfo, ApplicationAudioPipe } from '../../types/application-audio';
+import { rememberDesktopCaptureTarget } from '../voice/native-screen-publisher.ts';
 
 interface Options {
   native: DesktopCaptureNative;
@@ -200,6 +201,7 @@ export function createDesktopCapture(options: Options) {
       audioSource: state.audioSource,
     };
     active.audioAllowed = current.audio && state.audioMode !== 'none';
+    rememberDesktopCaptureTarget(source);
     update({ request: null, source: null, message: '' });
     active.selection = Promise.resolve()
       .then(() => options.native.selectCapture(choice))

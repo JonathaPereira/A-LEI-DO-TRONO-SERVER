@@ -54,6 +54,7 @@ export interface ScreenShareDiagnosticInput {
   /** Internal matcher against outbound stream trackId; never serialized. */
   localTrackId?: unknown;
   subscriptions?: readonly ScreenShareSubscriptionInput[];
+  nativePublisher?: unknown;
 }
 
 /** Only explicitly selected technical fields may leave the application. */
@@ -364,6 +365,9 @@ export function diagnosticReport({
       outbound,
       inbound,
       freezes: screenFreezes,
+      ...(screenShare.nativePublisher && typeof screenShare.nativePublisher === 'object'
+        ? { nativePublisher: screenShare.nativePublisher }
+        : {}),
     };
   })();
 
