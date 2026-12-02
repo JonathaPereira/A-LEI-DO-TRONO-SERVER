@@ -1,6 +1,6 @@
 {
   "name": "mn-trono-desktop",
-  "version": "2.3.6",
+  "version": "2.3.7",
   "description": "M&N e A Lei do Trono — aplicativo Windows",
   "author": "Jonatha Pereira",
   "private": true,
@@ -17,6 +17,10 @@
   },
   "build": {
     "appId": "com.jonatha.mn.trono",
+    "electronVersion": "44.10.1+wvcus",
+    "electronDownload": {
+      "mirror": "https://github.com/castlabs/electron-releases/releases/download/v"
+    },
     "compression": "normal",
     "productName": "MN Trono",
     "artifactName": "MN-Trono-${version}-Windows.${ext}",

@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '2.3.6';
+export const APP_RELEASE_VERSION = '2.3.7';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -20,21 +20,21 @@ export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
   subtitle:
-    'Mais estabilidade de FPS na transmissão de jogos: proteção nativa de prioridade ativa durante toda a chamada, fim do encoder duplicado em CPU e prioridade para taxa de quadros.',
+    'Transmissão de tela acelerada por placa de vídeo (NVENC / AMF / QSV) no aplicativo Windows, reduzindo quedas de FPS em jogos pesados.',
   items: Object.freeze([
     Object.freeze({
-      id: 'screen-share-single-sw-encoder-and-fps',
+      id: 'screen-share-windows-hw-h264-gpu',
       tag: 'Transmissão',
-      title: 'Menos CPU e menos quedas de FPS ao transmitir jogos',
+      title: 'Codificação H.264 direto na GPU no aplicativo Windows',
       description:
-        'Quando a transmissão usa codificação por software (VP9), o app agora publica em camada única otimizada (L1T2) em vez de rodar dois encoders simultâneos, e o modo de jogos prioriza manter os 60 FPS estáveis.',
+        'O aplicativo Windows agora habilita codificação H.264 High Profile por hardware (NVENC, AMF e Quick Sync) com captura D3D11 zero-copy no modo Automático, evitando cópia GPU→CPU durante jogos pesados.',
     }),
     Object.freeze({
-      id: 'voice-native-priority-always-on-in-call',
-      tag: 'Desempenho',
-      title: 'Proteção contra o Modo Jogo do Windows sempre ativa na call',
+      id: 'screen-share-safe-vp9-fallback',
+      tag: 'Estabilidade',
+      title: 'Fallback automático seguro para VP9',
       description:
-        'A proteção de prioridade dos processos de Áudio, Captura de Vídeo e GPU no Windows agora permanece ativa durante toda a chamada, independente da recepção adaptativa.',
+        'Se o computador não confirmar codificador H.264 por hardware, o modo Automático continua em VP9 otimizado em camada única (L1T2), sem nunca cair no OpenH264 por software.',
     }),
   ]),
 });

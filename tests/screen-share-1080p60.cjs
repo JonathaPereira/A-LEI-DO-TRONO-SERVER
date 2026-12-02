@@ -136,6 +136,43 @@ test('Slice 1: detectHardwareScreenCodec selects powerEfficient AV1 first, then 
   }
 });
 
+test('Slice 1: desktop Electron skips H.264 unless TronoDesktop.hardwareH264 is true', async () => {
+  const { detectHardwareScreenCodec, efficientHardwareScreenCodec, resetHardwareScreenCodecCache } =
+    await import('../src/lib/voice/sfu-encoding.ts');
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const h264OnlyProbe = {
+    async encodingInfo(cfg) {
+      const ct = cfg.video?.contentType || '';
+      return {
+        supported: true,
+        smooth: true,
+        powerEfficient: ct.includes('H264'),
+      };
+    },
+  };
+  try {
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { TronoDesktop: { version: '2.3.6', hardwareH264: false } },
+    });
+    resetHardwareScreenCodecCache();
+    assert.equal(await detectHardwareScreenCodec(h264OnlyProbe), 'vp9');
+    assert.equal(efficientHardwareScreenCodec(), null);
+
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { TronoDesktop: { version: '2.3.7', hardwareH264: true } },
+    });
+    resetHardwareScreenCodecCache();
+    assert.equal(await detectHardwareScreenCodec(h264OnlyProbe), 'h264');
+    assert.equal(efficientHardwareScreenCodec(), 'h264');
+  } finally {
+    resetHardwareScreenCodecCache();
+    if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+    else delete globalThis.window;
+  }
+});
+
 test('Slice 2: remoteMedia leaves screen & screen-audio jitterBufferTarget native (null) and keeps static screen tracks usable past 5.2s without SFU teardown', async () => {
   const { createRemoteMedia } = await import('../src/lib/voice/remote-media.ts');
   let clock = 1000;

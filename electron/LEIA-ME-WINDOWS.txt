@@ -1,3 +1,13 @@
+M&N · A Lei do Trono — Windows & Android 2.3.7
+
+Novidades 2.3.7:
+- Codificação de tela por hardware (GPU) no Windows: o pacote desktop agora utiliza Electron com
+  suporte a codecs proprietários (44.10.1+wvcus), habilitando H.264 High Profile via MediaFoundation
+  (NVENC / AMF / QSV) com zero-copy D3D11 quando confirmado pela GPU — eliminando a cópia GPU→CPU
+  e reduzindo quedas de FPS em jogos pesados.
+- Fallback seguro preservado: em máquinas sem codificador H.264 por hardware confirmado, o modo
+  Automático continua usando VP9 em camada única otimizada (L1T2), sem cair em OpenH264.
+
 M&N · A Lei do Trono — Windows & Android 2.3.6
 
 Novidades 2.3.6:

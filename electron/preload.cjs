@@ -8,6 +8,7 @@ const listen = (channel, fn) => {
 contextBridge.exposeInMainWorld('TronoDesktop', {
   version:
     process.argv.find((value) => value.startsWith('--mn-desktop-version='))?.split('=')[1] || '',
+  hardwareH264: process.argv.includes('--mn-desktop-hw-h264=1'),
   remoteCapability: () => ipcRenderer.invoke('mn:remote-capability'),
   prepareRemoteCapture: (name) => ipcRenderer.invoke('mn:remote-prepare', name),
   allowRemoteControl: (mode = 'desktop') => ipcRenderer.invoke('mn:remote-allow', mode),

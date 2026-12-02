@@ -298,7 +298,12 @@ async function start() {
     webPreferences: {
       session: browserSession,
       preload: path.join(__dirname, 'preload.cjs'),
-      additionalArguments: ['--mn-desktop-version=' + app.getVersion()],
+      additionalArguments: [
+        '--mn-desktop-version=' + app.getVersion(),
+        ...(String(process.versions.electron || '').includes('wvcus')
+          ? ['--mn-desktop-hw-h264=1']
+          : []),
+      ],
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
