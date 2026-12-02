@@ -56,16 +56,12 @@ class ScreenPublisher {
         const parsed = parseEventLine(line);
         if (parsed.ok && parsed.value.event === 'ready') {
           clearTimeout(timer);
+          const encoders = Array.isArray(parsed.value.encoders) ? parsed.value.encoders : [];
           done({
-            available: Boolean(
-              parsed.value.d3d11 &&
-                parsed.value.wgc &&
-                Array.isArray(parsed.value.encoders) &&
-                parsed.value.encoders.length > 0,
-            ),
+            available: Boolean(parsed.value.d3d11 && parsed.value.wgc && encoders.length > 0),
             d3d11: Boolean(parsed.value.d3d11),
             wgc: Boolean(parsed.value.wgc),
-            encoders: Array.isArray(parsed.value.encoders) ? parsed.value.encoders : [],
+            encoders,
           });
         }
       });
@@ -201,7 +197,4 @@ class ScreenPublisher {
   }
 }
 
-module.exports = {
-  ScreenPublisher,
-  screenPublisherPath,
-};
+module.exports = { ScreenPublisher, screenPublisherPath };
