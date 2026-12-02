@@ -16,6 +16,7 @@ function isGameAsset(relativePath) {
     normalized.startsWith('assets/ticket-to-ride/') ||
     normalized.startsWith('assets/splendor/') ||
     normalized.startsWith('assets/love-letter/') ||
+    normalized.startsWith('assets/manual/') ||
     normalized.startsWith('manual/')
   );
 }

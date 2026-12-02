@@ -11,6 +11,7 @@ test('isGameAsset correctly flags games assets and protects communication assets
   assert.equal(isGameAsset('roguelite/assets/creatures.webp'), true);
   assert.equal(isGameAsset('assets/azul/board.webp'), true);
   assert.equal(isGameAsset('assets/cards/cetro_1.webp'), true);
+  assert.equal(isGameAsset('assets/manual/dec_conselho.webp'), true);
   assert.equal(isGameAsset('manual/manual.pdf'), true);
 
   // Communication assets must NOT be flagged as game assets
