@@ -365,7 +365,7 @@ test(
       );
       assert(
         await handbook
-          .locator('.law>img')
+          .locator('.law img')
           .first()
           .evaluate((image) => image.complete && image.naturalWidth > 0),
       );
