@@ -8,6 +8,7 @@ const ALLOWED_EVENTS = new Set([
   'stats',
   'sdp_offer',
   'ice_candidate',
+  'webrtc_state',
   'error',
   'stopped',
 ]);
@@ -44,6 +45,25 @@ function normalizeStartCommand(input) {
       ? input.codec.toLowerCase()
       : 'h264';
 
+  const iceServers = Array.isArray(input.iceServers)
+    ? input.iceServers
+        .filter(
+          (s) =>
+            s && typeof s === 'object' && (typeof s.urls === 'string' || Array.isArray(s.urls)),
+        )
+        .slice(0, 8)
+        .map((s) => {
+          const urls = (Array.isArray(s.urls) ? s.urls : [s.urls])
+            .filter((u) => typeof u === 'string' && u.trim())
+            .slice(0, 4);
+          const entry = { urls };
+          if (typeof s.username === 'string' && s.username) entry.username = s.username;
+          if (typeof s.credential === 'string' && s.credential) entry.credential = s.credential;
+          return entry;
+        })
+        .filter((s) => s.urls.length > 0)
+    : [];
+
   return {
     cmd: 'start',
     target: { kind: target.kind, id: target.id.trim() },
@@ -52,6 +72,7 @@ function normalizeStartCommand(input) {
     fps: clampInt(input.fps, 10, 120, 60),
     bitrateBps: clampInt(input.bitrateBps, 250_000, 25_000_000, 8_000_000),
     codec,
+    ...(iceServers.length ? { iceServers } : {}),
   };
 }
 

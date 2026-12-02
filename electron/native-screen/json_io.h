@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdio>
+#include <cstdlib>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -60,6 +61,51 @@ inline std::string formatStringArray(const std::vector<std::string>& items) {
   }
   out += "]";
   return out;
+}
+
+inline bool extractJsonString(const std::string& json, const std::string& key, std::string& out) {
+  const std::string needle = "\"" + key + "\"";
+  size_t pos = json.find(needle);
+  if (pos == std::string::npos) return false;
+  pos = json.find(':', pos + needle.size());
+  if (pos == std::string::npos) return false;
+  pos = json.find('"', pos + 1);
+  if (pos == std::string::npos) return false;
+  ++pos;
+  std::string result;
+  while (pos < json.size()) {
+    char c = json[pos++];
+    if (c == '\\' && pos < json.size()) {
+      char esc = json[pos++];
+      switch (esc) {
+        case '"': result.push_back('"'); break;
+        case '\\': result.push_back('\\'); break;
+        case 'n': result.push_back('\n'); break;
+        case 'r': result.push_back('\r'); break;
+        case 't': result.push_back('\t'); break;
+        default: result.push_back(esc); break;
+      }
+    } else if (c == '"') {
+      out = std::move(result);
+      return true;
+    } else {
+      result.push_back(c);
+    }
+  }
+  return false;
+}
+
+inline bool extractJsonUint32(const std::string& json, const std::string& key, uint32_t& out) {
+  const std::string needle = "\"" + key + "\"";
+  size_t pos = json.find(needle);
+  if (pos == std::string::npos) return false;
+  pos = json.find(':', pos + needle.size());
+  if (pos == std::string::npos) return false;
+  ++pos;
+  while (pos < json.size() && (json[pos] == ' ' || json[pos] == '\t')) ++pos;
+  if (pos >= json.size() || json[pos] < '0' || json[pos] > '9') return false;
+  out = static_cast<uint32_t>(std::strtoul(json.c_str() + pos, nullptr, 10));
+  return true;
 }
 
 }  // namespace mn_screen

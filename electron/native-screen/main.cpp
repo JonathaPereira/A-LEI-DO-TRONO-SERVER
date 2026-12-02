@@ -12,6 +12,7 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -19,6 +20,7 @@
 
 #include "json_io.h"
 #include "mf_h264_encoder.h"
+#include "webrtc_publisher.h"
 #include "wgc_capture.h"
 
 namespace {
@@ -77,6 +79,52 @@ void emitStopped(const std::string& reason) {
   emitJsonLine("{\"event\":\"stopped\",\"reason\":\"" + escapeJson(reason) + "\"}");
 }
 
+void emitSdpOffer(const std::string& sdp) {
+  emitJsonLine("{\"event\":\"sdp_offer\",\"sdp\":\"" + escapeJson(sdp) + "\"}");
+}
+
+void emitWebRtcState(const std::string& state) {
+  emitJsonLine("{\"event\":\"webrtc_state\",\"state\":\"" + escapeJson(state) + "\"}");
+}
+
+std::vector<IceServerConfig> parseIceServers(const std::string& line) {
+  std::vector<IceServerConfig> servers;
+  size_t pos = line.find("\"iceServers\"");
+  if (pos == std::string::npos) return servers;
+  size_t arrStart = line.find('[', pos);
+  if (arrStart == std::string::npos) return servers;
+  size_t cursor = arrStart;
+  while (servers.size() < 16) {
+    size_t objStart = line.find('{', cursor);
+    if (objStart == std::string::npos) break;
+    size_t objEnd = line.find('}', objStart);
+    if (objEnd == std::string::npos) break;
+    std::string obj = line.substr(objStart, objEnd - objStart + 1);
+    std::string user, cred;
+    extractJsonString(obj, "username", user);
+    extractJsonString(obj, "credential", cred);
+    size_t urlsPos = obj.find("\"urls\"");
+    if (urlsPos != std::string::npos) {
+      size_t uStart = obj.find('[', urlsPos);
+      size_t uEnd = uStart != std::string::npos ? obj.find(']', uStart) : std::string::npos;
+      if (uStart != std::string::npos && uEnd != std::string::npos) {
+        size_t q = uStart;
+        while (true) {
+          size_t q1 = obj.find('"', q + 1);
+          if (q1 == std::string::npos || q1 >= uEnd) break;
+          size_t q2 = obj.find('"', q1 + 1);
+          if (q2 == std::string::npos || q2 >= uEnd) break;
+          std::string url = obj.substr(q1 + 1, q2 - q1 - 1);
+          if (!url.empty()) servers.push_back({url, user, cred});
+          q = q2;
+        }
+      }
+    }
+    cursor = objEnd + 1;
+  }
+  return servers;
+}
+
 struct StatsAccumulator {
   std::mutex mutex;
   uint64_t frames = 0;
@@ -85,141 +133,240 @@ struct StatsAccumulator {
   double encodeMsSum = 0.0;
 };
 
-int runCaptureSession(
-    const CaptureTarget& target,
-    const EncoderConfig& config,
-    int durationSeconds,
-    const std::string& outputPath,
-    std::atomic<bool>& stopFlag) {
+struct ActiveSession {
   ComPtr<ID3D11Device> device;
   ComPtr<ID3D11DeviceContext> context;
-  if (!createD3D11Device(device, context)) {
-    emitError("D3D11_INIT_FAILED", "Falha ao inicializar D3D11 com suporte de vídeo.", true);
-    return 1;
-  }
-
-  std::ofstream outFile;
-  if (!outputPath.empty()) {
-    outFile.open(outputPath, std::ios::binary | std::ios::trunc);
-    if (!outFile.is_open()) {
-      emitError("OUTPUT_OPEN_FAILED", "Não foi possível abrir o arquivo .h264 de saída.", true);
-      return 1;
-    }
-  }
-
-  StatsAccumulator stats;
   HardwareH264Encoder encoder;
-  std::string error;
-
-  bool encOk = encoder.initialize(
-      device.Get(),
-      context.Get(),
-      config,
-      [&](const EncodedPacket& pkt) {
-        if (outFile.is_open() && pkt.data && pkt.size > 0) {
-          outFile.write(reinterpret_cast<const char*>(pkt.data), static_cast<std::streamsize>(pkt.size));
-        }
-        std::lock_guard<std::mutex> lock(stats.mutex);
-        stats.frames += 1;
-        stats.bytes += pkt.size;
-        if (pkt.isKeyFrame) stats.keyFrames += 1;
-        stats.encodeMsSum += pkt.encodeMs;
-      },
-      error);
-  if (!encOk) {
-    emitError("NO_HW_ENCODER", error, true);
-    return 1;
-  }
-
-  std::atomic<bool> captureClosed{false};
   WgcCapturer capturer;
-  bool capOk = capturer.start(
-      device.Get(),
-      target,
-      [&](ID3D11Texture2D* tex, int64_t tsHns) { encoder.encodeBgraTexture(tex, tsHns); },
-      [&]() {
-        captureClosed.store(true);
-        stopFlag.store(true);
-      },
-      error);
-  if (!capOk) {
-    encoder.shutdown();
-    emitError("CAPTURE_INIT_FAILED", error, true);
-    return 1;
-  }
+  WebRtcH264Publisher webrtc;
+  StatsAccumulator stats;
+  std::ofstream outFile;
+  std::atomic<bool> running{false};
+  std::atomic<bool> captureClosed{false};
+  std::thread statsThread;
 
-  {
-    char buf[512];
-    std::snprintf(
-        buf,
-        sizeof(buf),
-        "{\"event\":\"started\",\"encoder\":\"%s\",\"hardware\":true,\"width\":%u,\"height\":%u,\"fps\":%u}",
-        escapeJson(encoder.encoderName()).c_str(),
-        config.width,
-        config.height,
-        config.fps);
-    emitJsonLine(buf);
-  }
+  ~ActiveSession() { stop("requested"); }
 
-  auto startedAt = std::chrono::steady_clock::now();
-  auto lastTick = startedAt;
-  uint64_t lastDropped = 0;
+  bool start(
+      const CaptureTarget& target,
+      const EncoderConfig& config,
+      const std::vector<IceServerConfig>& iceServers,
+      bool enableWebRtc,
+      const std::string& outputPath) {
+    if (!createD3D11Device(device, context)) {
+      emitError("D3D11_INIT_FAILED", "Falha ao inicializar D3D11 com suporte de vídeo.", true);
+      return false;
+    }
 
-  while (!stopFlag.load()) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    auto now = std::chrono::steady_clock::now();
-    double dtSec = std::chrono::duration<double>(now - lastTick).count();
-    if (dtSec >= 1.0) {
-      uint64_t frames = 0;
-      uint64_t bytes = 0;
-      uint64_t keyFrames = 0;
-      double encodeSum = 0.0;
-      {
-        std::lock_guard<std::mutex> lock(stats.mutex);
-        frames = stats.frames;
-        bytes = stats.bytes;
-        keyFrames = stats.keyFrames;
-        encodeSum = stats.encodeMsSum;
-        stats.frames = 0;
-        stats.bytes = 0;
-        stats.keyFrames = 0;
-        stats.encodeMsSum = 0.0;
+    if (!outputPath.empty()) {
+      outFile.open(outputPath, std::ios::binary | std::ios::trunc);
+      if (!outFile.is_open()) {
+        emitError("OUTPUT_OPEN_FAILED", "Não foi possível abrir o arquivo .h264 de saída.", true);
+        return false;
       }
-      uint64_t totalDropped = encoder.droppedFrames();
-      uint64_t droppedDelta = totalDropped - lastDropped;
-      lastDropped = totalDropped;
+    }
 
-      double fps = dtSec > 0.0 ? static_cast<double>(frames) / dtSec : 0.0;
-      double bitrateBps = dtSec > 0.0 ? (static_cast<double>(bytes) * 8.0) / dtSec : 0.0;
-      double avgEncodeMs = frames > 0 ? encodeSum / static_cast<double>(frames) : 0.0;
+    std::string error;
+    if (!encoder.initialize(
+            device.Get(),
+            context.Get(),
+            config,
+            [this, enableWebRtc](const EncodedPacket& pkt) {
+              if (enableWebRtc) {
+                webrtc.sendH264Frame(pkt.data, pkt.size, pkt.timestampHns);
+              }
+              if (outFile.is_open() && pkt.data && pkt.size > 0) {
+                outFile.write(
+                    reinterpret_cast<const char*>(pkt.data),
+                    static_cast<std::streamsize>(pkt.size));
+              }
+              std::lock_guard<std::mutex> lock(stats.mutex);
+              stats.frames += 1;
+              stats.bytes += pkt.size;
+              if (pkt.isKeyFrame) stats.keyFrames += 1;
+              stats.encodeMsSum += pkt.encodeMs;
+            },
+            error)) {
+      emitError("NO_HW_ENCODER", error, true);
+      return false;
+    }
 
+    if (enableWebRtc) {
+      if (!webrtc.start(
+              iceServers,
+              [](const std::string& sdp) { emitSdpOffer(sdp); },
+              [](const std::string& state) { emitWebRtcState(state); },
+              [this]() { encoder.requestKeyFrame(); },
+              error)) {
+        encoder.shutdown();
+        emitError("WEBRTC_INIT_FAILED", error, true);
+        return false;
+      }
+    }
+
+    if (!capturer.start(
+            device.Get(),
+            target,
+            [this](ID3D11Texture2D* tex, int64_t tsHns) { encoder.encodeBgraTexture(tex, tsHns); },
+            [this]() {
+              captureClosed.store(true);
+              running.store(false);
+            },
+            error)) {
+      webrtc.close();
+      encoder.shutdown();
+      emitError("CAPTURE_INIT_FAILED", error, true);
+      return false;
+    }
+
+    {
       char buf[512];
       std::snprintf(
           buf,
           sizeof(buf),
-          "{\"event\":\"stats\",\"fps\":%.2f,\"encodeMs\":%.2f,\"bitrateBps\":%.0f,\"framesEncoded\":%llu,\"droppedFrames\":%llu,\"keyFrames\":%llu}",
-          fps,
-          avgEncodeMs,
-          bitrateBps,
-          static_cast<unsigned long long>(frames),
-          static_cast<unsigned long long>(droppedDelta),
-          static_cast<unsigned long long>(keyFrames));
+          "{\"event\":\"started\",\"encoder\":\"%s\",\"hardware\":true,\"width\":%u,\"height\":%u,\"fps\":%u}",
+          escapeJson(encoder.encoderName()).c_str(),
+          config.width,
+          config.height,
+          config.fps);
       emitJsonLine(buf);
-      lastTick = now;
     }
 
-    if (durationSeconds > 0) {
-      double totalSec = std::chrono::duration<double>(now - startedAt).count();
-      if (totalSec >= static_cast<double>(durationSeconds)) {
-        break;
+    running.store(true);
+    statsThread = std::thread([this]() {
+      auto lastTick = std::chrono::steady_clock::now();
+      uint64_t lastDropped = 0;
+      while (running.load()) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        auto now = std::chrono::steady_clock::now();
+        double dtSec = std::chrono::duration<double>(now - lastTick).count();
+        if (dtSec < 1.0) continue;
+
+        uint64_t frames = 0;
+        uint64_t bytes = 0;
+        uint64_t keyFrames = 0;
+        double encodeSum = 0.0;
+        {
+          std::lock_guard<std::mutex> lock(stats.mutex);
+          frames = stats.frames;
+          bytes = stats.bytes;
+          keyFrames = stats.keyFrames;
+          encodeSum = stats.encodeMsSum;
+          stats.frames = 0;
+          stats.bytes = 0;
+          stats.keyFrames = 0;
+          stats.encodeMsSum = 0.0;
+        }
+        uint64_t totalDropped = encoder.droppedFrames();
+        uint64_t droppedDelta = totalDropped - lastDropped;
+        lastDropped = totalDropped;
+
+        double fps = dtSec > 0.0 ? static_cast<double>(frames) / dtSec : 0.0;
+        double bitrateBps = dtSec > 0.0 ? (static_cast<double>(bytes) * 8.0) / dtSec : 0.0;
+        double avgEncodeMs = frames > 0 ? encodeSum / static_cast<double>(frames) : 0.0;
+
+        char buf[512];
+        std::snprintf(
+            buf,
+            sizeof(buf),
+            "{\"event\":\"stats\",\"fps\":%.2f,\"encodeMs\":%.2f,\"bitrateBps\":%.0f,\"framesEncoded\":%llu,\"droppedFrames\":%llu,\"keyFrames\":%llu}",
+            fps,
+            avgEncodeMs,
+            bitrateBps,
+            static_cast<unsigned long long>(frames),
+            static_cast<unsigned long long>(droppedDelta),
+            static_cast<unsigned long long>(keyFrames));
+        emitJsonLine(buf);
+        lastTick = now;
+      }
+    });
+    return true;
+  }
+
+  void stop(const std::string& reason) {
+    bool wasRunning = running.exchange(false);
+    if (statsThread.joinable()) statsThread.join();
+    capturer.stop();
+    webrtc.close();
+    encoder.shutdown();
+    if (outFile.is_open()) outFile.close();
+    if (wasRunning) {
+      emitStopped(captureClosed.load() ? "capture_closed" : reason);
+    }
+  }
+};
+
+int runIpcLoop() {
+  ComPtr<ID3D11Device> probeDev;
+  ComPtr<ID3D11DeviceContext> probeCtx;
+  bool d3d11Ok = createD3D11Device(probeDev, probeCtx);
+  bool wgcOk = isWgcSupported();
+  auto encoders = probeHardwareH264Encoders();
+  emitReady(d3d11Ok, wgcOk, encoders);
+
+  std::unique_ptr<ActiveSession> active;
+  std::string line;
+  while (std::getline(std::cin, line)) {
+    if (line.empty()) continue;
+    std::string cmd;
+    if (!extractJsonString(line, "cmd", cmd)) continue;
+
+    if (cmd == "probe") {
+      emitReady(d3d11Ok, wgcOk, probeHardwareH264Encoders());
+    } else if (cmd == "start") {
+      if (active) {
+        active->stop("restarted");
+        active.reset();
+      }
+      CaptureTarget target;
+      std::string kind, id;
+      extractJsonString(line, "kind", kind);
+      extractJsonString(line, "id", id);
+      if (kind == "window" && !id.empty()) {
+        unsigned long long raw = std::strtoull(id.c_str(), nullptr, 0);
+        if (raw != 0) {
+          target.isWindow = true;
+          target.hwnd = reinterpret_cast<HWND>(static_cast<uintptr_t>(raw));
+        }
+      }
+      EncoderConfig cfg;
+      extractJsonUint32(line, "width", cfg.width);
+      extractJsonUint32(line, "height", cfg.height);
+      extractJsonUint32(line, "fps", cfg.fps);
+      extractJsonUint32(line, "bitrateBps", cfg.bitrateBps);
+      auto iceServers = parseIceServers(line);
+
+      auto session = std::make_unique<ActiveSession>();
+      if (session->start(target, cfg, iceServers, true, "")) {
+        active = std::move(session);
+      }
+    } else if (cmd == "sdp_answer") {
+      std::string sdp;
+      if (active && extractJsonString(line, "sdp", sdp)) {
+        std::string err;
+        if (!active->webrtc.setRemoteAnswer(sdp, err)) {
+          emitError("SDP_ANSWER_FAILED", err, false);
+        }
+      }
+    } else if (cmd == "keyframe") {
+      if (active) active->encoder.requestKeyFrame();
+    } else if (cmd == "bitrate") {
+      uint32_t bps = 0;
+      if (active && extractJsonUint32(line, "bitrateBps", bps)) {
+        active->encoder.setBitrate(bps);
+      }
+    } else if (cmd == "stop") {
+      if (active) {
+        active->stop("requested");
+        active.reset();
       }
     }
   }
 
-  capturer.stop();
-  encoder.shutdown();
-  if (outFile.is_open()) outFile.close();
-  emitStopped(captureClosed.load() ? "capture_closed" : "requested");
+  if (active) {
+    active->stop("stdin_closed");
+    active.reset();
+  }
   return 0;
 }
 
@@ -235,6 +382,7 @@ int main(int argc, char** argv) {
 
   bool probeMode = false;
   bool benchmarkMode = false;
+  bool ipcMode = false;
   int seconds = 5;
   EncoderConfig config;
   CaptureTarget target;
@@ -246,6 +394,8 @@ int main(int argc, char** argv) {
       probeMode = true;
     } else if (arg == "--benchmark") {
       benchmarkMode = true;
+    } else if (arg == "--ipc") {
+      ipcMode = true;
     } else if (arg == "--seconds" && i + 1 < argc) {
       seconds = std::max(1, std::atoi(argv[++i]));
     } else if (arg == "--width" && i + 1 < argc) {
@@ -271,16 +421,23 @@ int main(int argc, char** argv) {
   if (FAILED(mfHr)) {
     emitError("MF_STARTUP_FAILED", "Falha ao inicializar Media Foundation.", true);
     exitCode = 1;
-  } else if (probeMode || !benchmarkMode) {
+  } else if (ipcMode) {
+    exitCode = runIpcLoop();
+  } else if (benchmarkMode) {
+    ActiveSession session;
+    if (session.start(target, config, {}, false, outputPath)) {
+      std::this_thread::sleep_for(std::chrono::seconds(seconds));
+      session.stop("requested");
+    } else {
+      exitCode = 1;
+    }
+  } else if (probeMode || true) {
     ComPtr<ID3D11Device> device;
     ComPtr<ID3D11DeviceContext> context;
     bool d3d11Ok = createD3D11Device(device, context);
     bool wgcOk = isWgcSupported();
     auto encoders = probeHardwareH264Encoders();
     emitReady(d3d11Ok, wgcOk, encoders);
-  } else {
-    std::atomic<bool> stopFlag{false};
-    exitCode = runCaptureSession(target, config, seconds, outputPath, stopFlag);
   }
 
   if (SUCCEEDED(mfHr)) MFShutdown();

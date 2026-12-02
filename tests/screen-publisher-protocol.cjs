@@ -76,6 +76,16 @@ test('parseEventLine parses valid helper events and rejects malformed or unknown
   assert.equal(stats.ok, true);
   assert.equal(stats.value.fps, 59.8);
 
+  const stateEv = parseEventLine('{"event":"webrtc_state","state":"connected"}');
+  assert.equal(stateEv.ok, true);
+  assert.equal(stateEv.value.state, 'connected');
+
+  const withIce = normalizeStartCommand({
+    target: { kind: 'monitor', id: 'primary' },
+    iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }],
+  });
+  assert.deepEqual(withIce.iceServers, [{ urls: ['stun:stun.cloudflare.com:3478'] }]);
+
   const badJson = parseEventLine('not-json');
   assert.equal(badJson.ok, false);
 
