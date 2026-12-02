@@ -83,7 +83,8 @@ class WebRtcH264Publisher {
       uint32_t ssrc = (rd() & 0x7FFFFFFFu) | 0x10000000u;
 
       rtc::Description::Video media("0", rtc::Description::Direction::SendOnly);
-      media.addH264Codec(96);
+      media.addH264Codec(
+          96, "profile-level-id=4d002a;level-asymmetry-allowed=1;packetization-mode=1");
       media.addSSRC(ssrc, "mn-screen");
 
       track_ = pc_->addTrack(media);
@@ -135,9 +136,70 @@ class WebRtcH264Publisher {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!track_ || !track_->isOpen() || !rtpConfig_) return false;
     try {
-      // Convert 100ns units to 90kHz RTP clock: (tsHns * 9) / 1000.
-      rtpConfig_->timestamp = static_cast<uint32_t>((timestampHns * 9LL) / 1000LL);
-      track_->send(reinterpret_cast<const std::byte*>(data), size);
+      if (!hasFirstTimestamp_) {
+        firstTimestampHns_ = timestampHns;
+        hasFirstTimestamp_ = true;
+      }
+      int64_t relHns = timestampHns >= firstTimestampHns_ ? (timestampHns - firstTimestampHns_) : 0;
+      // Convert relative 100ns units to 90kHz RTP clock: (relHns * 9) / 1000.
+      rtpConfig_->timestamp = static_cast<uint32_t>((relHns * 9LL) / 1000LL);
+
+      // Scan Annex-B NALUs to cache SPS (7) / PPS (8) and ensure every IDR (5) carries them.
+      bool hasSps = false;
+      bool hasPps = false;
+      bool hasIdr = false;
+      std::vector<uint8_t> spsNal, ppsNal;
+      size_t i = 0;
+      auto findStart = [&](size_t from, size_t& scLen) -> size_t {
+        for (size_t p = from; p + 3 < size; ++p) {
+          if (data[p] == 0 && data[p + 1] == 0 && data[p + 2] == 1) {
+            scLen = 3;
+            return p;
+          }
+          if (p + 4 < size && data[p] == 0 && data[p + 1] == 0 && data[p + 2] == 0 &&
+              data[p + 3] == 1) {
+            scLen = 4;
+            return p;
+          }
+        }
+        return size;
+      };
+      size_t scLen = 0;
+      size_t nalStart = findStart(0, scLen);
+      while (nalStart < size) {
+        size_t payloadStart = nalStart + scLen;
+        size_t nextScLen = 0;
+        size_t nextStart = findStart(payloadStart, nextScLen);
+        if (payloadStart < nextStart) {
+          uint8_t nalType = data[payloadStart] & 0x1F;
+          if (nalType == 7) {
+            hasSps = true;
+            spsNal.assign(data + nalStart, data + nextStart);
+          } else if (nalType == 8) {
+            hasPps = true;
+            ppsNal.assign(data + nalStart, data + nextStart);
+          } else if (nalType == 5) {
+            hasIdr = true;
+          }
+        }
+        nalStart = nextStart;
+        scLen = nextScLen;
+        i = nalStart;
+        (void)i;
+      }
+      if (!spsNal.empty()) cachedSps_ = std::move(spsNal);
+      if (!ppsNal.empty()) cachedPps_ = std::move(ppsNal);
+
+      if (hasIdr && (!hasSps || !hasPps) && !cachedSps_.empty() && !cachedPps_.empty()) {
+        std::vector<uint8_t> combined;
+        combined.reserve(cachedSps_.size() + cachedPps_.size() + size);
+        if (!hasSps) combined.insert(combined.end(), cachedSps_.begin(), cachedSps_.end());
+        if (!hasPps) combined.insert(combined.end(), cachedPps_.begin(), cachedPps_.end());
+        combined.insert(combined.end(), data, data + size);
+        track_->send(reinterpret_cast<const std::byte*>(combined.data()), combined.size());
+      } else {
+        track_->send(reinterpret_cast<const std::byte*>(data), size);
+      }
       return true;
     } catch (...) {
       return false;
@@ -147,6 +209,10 @@ class WebRtcH264Publisher {
   void close() {
     connected_.store(false);
     std::lock_guard<std::mutex> lock(mutex_);
+    hasFirstTimestamp_ = false;
+    firstTimestampHns_ = 0;
+    cachedSps_.clear();
+    cachedPps_.clear();
     if (track_) {
       try {
         track_->close();
@@ -172,6 +238,10 @@ class WebRtcH264Publisher {
   PliCallback onPli_;
   std::atomic<bool> offerEmitted_{false};
   std::atomic<bool> connected_{false};
+  bool hasFirstTimestamp_ = false;
+  int64_t firstTimestampHns_ = 0;
+  std::vector<uint8_t> cachedSps_;
+  std::vector<uint8_t> cachedPps_;
 };
 
 }  // namespace mn_screen

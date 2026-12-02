@@ -282,6 +282,16 @@ export function createSfuSession(options: SfuOptions) {
         });
         ensure();
         if (res.ok) {
+          // Avoid duplicate 1080p60 WGC capture inside Chromium while native NVENC owns the stream.
+          if (typeof track.applyConstraints === 'function') {
+            void track
+              .applyConstraints({
+                width: { ideal: 320, max: 320 },
+                height: { ideal: 180, max: 180 },
+                frameRate: { ideal: 2, max: 2 },
+              })
+              .catch(() => {});
+          }
           options.onReady('screen', false);
           options.onChange();
           return null;

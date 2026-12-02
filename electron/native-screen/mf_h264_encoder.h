@@ -109,34 +109,31 @@ class HardwareH264Encoder {
   bool encodeBgraTexture(ID3D11Texture2D* bgraTexture, int64_t timestampHns) {
     if (!running_.load() || !bgraTexture) return false;
 
-    ComPtr<ID3D11Texture2D> nv12;
-    {
-      D3D11_TEXTURE2D_DESC dstDesc = {};
-      dstDesc.Width = config_.width;
-      dstDesc.Height = config_.height;
-      dstDesc.MipLevels = 1;
-      dstDesc.ArraySize = 1;
-      dstDesc.Format = DXGI_FORMAT_NV12;
-      dstDesc.SampleDesc.Count = 1;
-      dstDesc.Usage = D3D11_USAGE_DEFAULT;
-      dstDesc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-      if (FAILED(device_->CreateTexture2D(&dstDesc, nullptr, &nv12))) {
-        return false;
-      }
+    // Deadline-accumulator frame pacer: hits exact targetFps on 60/144/165/240Hz monitors
+    // without locking 144Hz monitors to 48 FPS (144 / 3).
+    const int64_t targetIntervalHns = 10000000LL / static_cast<int64_t>(config_.fps);
+    if (nextFrameDeadlineHns_ == 0) {
+      nextFrameDeadlineHns_ = timestampHns;
+    }
+    if (timestampHns + 15000LL < nextFrameDeadlineHns_) {
+      return true;
+    }
+    nextFrameDeadlineHns_ += targetIntervalHns;
+    if (timestampHns - nextFrameDeadlineHns_ > targetIntervalHns * 2) {
+      nextFrameDeadlineHns_ = timestampHns + targetIntervalHns;
+    }
 
+    const size_t slot = poolCursor_++ % kNv12PoolSize;
+    ID3D11Texture2D* nv12 = nv12Pool_[slot].Get();
+    ID3D11VideoProcessorOutputView* outView = nv12Views_[slot].Get();
+    if (!nv12 || !outView) return false;
+
+    {
       D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC inViewDesc = {};
       inViewDesc.ViewDimension = D3D11_VPIV_DIMENSION_TEXTURE2D;
       ComPtr<ID3D11VideoProcessorInputView> inView;
       if (FAILED(videoDevice_->CreateVideoProcessorInputView(
               bgraTexture, vpEnum_.Get(), &inViewDesc, &inView))) {
-        return false;
-      }
-
-      D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC outViewDesc = {};
-      outViewDesc.ViewDimension = D3D11_VPOV_DIMENSION_TEXTURE2D;
-      ComPtr<ID3D11VideoProcessorOutputView> outView;
-      if (FAILED(videoDevice_->CreateVideoProcessorOutputView(
-              nv12.Get(), vpEnum_.Get(), &outViewDesc, &outView))) {
         return false;
       }
 
@@ -152,20 +149,22 @@ class HardwareH264Encoder {
       stream.Enable = TRUE;
       stream.pInputSurface = inView.Get();
 
-      if (FAILED(videoContext_->VideoProcessorBlt(vp_.Get(), outView.Get(), 0, 1, &stream))) {
+      if (FAILED(videoContext_->VideoProcessorBlt(vp_.Get(), outView, 0, 1, &stream))) {
         return false;
       }
+      // Submit GPU BGRA->NV12 work immediately so NVENC does not wait on deferred D3D11 batching.
+      context_->Flush();
     }
 
     ComPtr<IMFMediaBuffer> dxgiBuffer;
-    if (FAILED(MFCreateDXGISurfaceBuffer(__uuidof(ID3D11Texture2D), nv12.Get(), 0, FALSE, &dxgiBuffer))) {
+    if (FAILED(MFCreateDXGISurfaceBuffer(__uuidof(ID3D11Texture2D), nv12, 0, FALSE, &dxgiBuffer))) {
       return false;
     }
     ComPtr<IMFSample> sample;
     if (FAILED(MFCreateSample(&sample))) return false;
     if (FAILED(sample->AddBuffer(dxgiBuffer.Get()))) return false;
     sample->SetSampleTime(timestampHns);
-    sample->SetSampleDuration(10000000LL / static_cast<int64_t>(config_.fps));
+    sample->SetSampleDuration(targetIntervalHns);
 
     auto nowSteady = std::chrono::steady_clock::now();
     {
@@ -222,6 +221,12 @@ class HardwareH264Encoder {
     codecApi_.Reset();
     mft_.Reset();
     dxgiManager_.Reset();
+    for (size_t i = 0; i < kNv12PoolSize; ++i) {
+      nv12Views_[i].Reset();
+      nv12Pool_[i].Reset();
+    }
+    nextFrameDeadlineHns_ = 0;
+    poolCursor_ = 0;
     vp_.Reset();
     vpEnum_.Reset();
     videoContext_.Reset();
@@ -231,6 +236,8 @@ class HardwareH264Encoder {
   }
 
  private:
+  static constexpr size_t kNv12PoolSize = 8;
+
   struct QueuedFrame {
     ComPtr<IMFSample> sample;
     std::chrono::steady_clock::time_point submittedAt;
@@ -256,6 +263,28 @@ class HardwareH264Encoder {
     if (FAILED(videoDevice_->CreateVideoProcessor(vpEnum_.Get(), 0, &vp_))) {
       errorOut = "Falha ao criar VideoProcessor BGRA->NV12.";
       return false;
+    }
+
+    D3D11_TEXTURE2D_DESC dstDesc = {};
+    dstDesc.Width = config_.width;
+    dstDesc.Height = config_.height;
+    dstDesc.MipLevels = 1;
+    dstDesc.ArraySize = 1;
+    dstDesc.Format = DXGI_FORMAT_NV12;
+    dstDesc.SampleDesc.Count = 1;
+    dstDesc.Usage = D3D11_USAGE_DEFAULT;
+    dstDesc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+
+    D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC outViewDesc = {};
+    outViewDesc.ViewDimension = D3D11_VPOV_DIMENSION_TEXTURE2D;
+
+    for (size_t i = 0; i < kNv12PoolSize; ++i) {
+      if (FAILED(device_->CreateTexture2D(&dstDesc, nullptr, &nv12Pool_[i])) ||
+          FAILED(videoDevice_->CreateVideoProcessorOutputView(
+              nv12Pool_[i].Get(), vpEnum_.Get(), &outViewDesc, &nv12Views_[i]))) {
+        errorOut = "Falha ao pré-alocar pool de texturas NV12 na GPU.";
+        return false;
+      }
     }
     return true;
   }
@@ -353,6 +382,7 @@ class HardwareH264Encoder {
     outType->SetUINT32(MF_MT_AVG_BITRATE, config_.bitrateBps);
     outType->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
     outType->SetUINT32(MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_Main);
+    outType->SetUINT32(MF_MT_MPEG2_LEVEL, eAVEncH264VLevel4_2);
     MFSetAttributeSize(outType.Get(), MF_MT_FRAME_SIZE, config_.width, config_.height);
     MFSetAttributeRatio(outType.Get(), MF_MT_FRAME_RATE, config_.fps, 1);
     MFSetAttributeRatio(outType.Get(), MF_MT_PIXEL_ASPECT_RATIO, 1, 1);
@@ -479,6 +509,10 @@ class HardwareH264Encoder {
   ComPtr<ID3D11VideoContext> videoContext_;
   ComPtr<ID3D11VideoProcessorEnumerator> vpEnum_;
   ComPtr<ID3D11VideoProcessor> vp_;
+  ComPtr<ID3D11Texture2D> nv12Pool_[kNv12PoolSize];
+  ComPtr<ID3D11VideoProcessorOutputView> nv12Views_[kNv12PoolSize];
+  size_t poolCursor_ = 0;
+  int64_t nextFrameDeadlineHns_ = 0;
   ComPtr<IMFDXGIDeviceManager> dxgiManager_;
   ComPtr<IMFTransform> mft_;
   ComPtr<ICodecAPI> codecApi_;
