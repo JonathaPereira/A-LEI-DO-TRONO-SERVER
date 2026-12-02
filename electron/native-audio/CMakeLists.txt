@@ -19,6 +19,8 @@ target_link_libraries(MN-Remote-Input PRIVATE user32 setupapi xinput MN-ViGEmCli
 
 include(FetchContent)
 list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../native-screen/cmake")
+include_directories("${CMAKE_CURRENT_SOURCE_DIR}/../native-screen/cmake")
+add_compile_definitions(MBEDTLS_USER_CONFIG_FILE=<mbedtls_user_config.h>)
 
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(ENABLE_TESTING OFF CACHE BOOL "" FORCE)
