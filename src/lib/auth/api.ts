@@ -23,7 +23,7 @@ export interface AuthRequest {
 export function createAuthApi({
   base,
   fetch: request,
-  timeoutMs = 20000,
+  timeoutMs = 55000,
 }: {
   base: string;
   fetch: typeof fetch;
