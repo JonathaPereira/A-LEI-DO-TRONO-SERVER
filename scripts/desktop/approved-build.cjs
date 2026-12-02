@@ -9,7 +9,10 @@ async function listRecentReleases(github, context) {
     per_page: 100,
   });
   let releases = restReleases;
-  if (typeof github.graphql === 'function' && typeof github.rest?.repos?.getRelease === 'function') {
+  if (
+    typeof github.graphql === 'function' &&
+    typeof github.rest?.repos?.getRelease === 'function'
+  ) {
     try {
       const gql = await github.graphql(
         'query($owner:String!,$repo:String!){repository(owner:$owner,name:$repo){' +
