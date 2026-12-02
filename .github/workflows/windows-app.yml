@@ -150,7 +150,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: artifacts/native-audio/Release
-          key: native-audio-win64-${{ hashFiles('electron/native-audio/**', 'scripts/desktop/build-native.cjs') }}
+          key: native-audio-win64-${{ hashFiles('electron/native-audio/**', 'electron/native-screen/**', 'scripts/desktop/build-native.cjs') }}
       - name: Cache Next.js build cache
         uses: actions/cache@v4
         with:
@@ -197,7 +197,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (!(Test-Path 'artifacts/native-audio/Release/MN-Application-Audio.exe') -or !(Test-Path 'artifacts/native-audio/Release/MN-Remote-Input.exe')) {
+          if (!(Test-Path 'artifacts/native-audio/Release/MN-Application-Audio.exe') -or !(Test-Path 'artifacts/native-audio/Release/MN-Remote-Input.exe') -or !(Test-Path 'artifacts/native-audio/Release/MN-Screen-Publisher.exe')) {
             npm --prefix electron run build:native 2>&1 | Tee-Object artifacts/windows-native-build.log
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } else {

@@ -114,7 +114,9 @@ function main() {
     throw Error('A compilação terminou sem gerar o helper esperado: ' + executable);
   const input = path.join(build, 'Release/MN-Remote-Input.exe');
   if (!fs.existsSync(input)) throw Error('Helper de controle remoto não foi gerado.');
-  console.log('Helpers prontos: ' + executable + ', ' + input);
+  const screen = path.join(build, 'Release/MN-Screen-Publisher.exe');
+  if (!fs.existsSync(screen)) throw Error('Helper de transmissão nativa de tela não foi gerado.');
+  console.log('Helpers prontos: ' + executable + ', ' + input + ', ' + screen);
 }
 
 try {
