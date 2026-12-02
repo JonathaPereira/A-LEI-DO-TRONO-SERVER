@@ -51,10 +51,10 @@ jobs:
           REQUESTED_TAG: ${{ inputs.release_tag }}
         with:
           script: |
-            const {findApprovedBuild}=require('./scripts/desktop/approved-build.cjs');
+            const {findApprovedBuild,listRecentReleases}=require('./scripts/desktop/approved-build.cjs');
             const {version}=require('./electron/package.json');
             const approved=await findApprovedBuild({github,context,version,requested:process.env.REQUESTED_TAG});
-            const releases=await github.paginate(github.rest.repos.listReleases,{...context.repo,per_page:100});
+            const releases=await listRecentReleases(github,context);
             const found=releases.find(r=>r.tag_name===approved.tag);
             const names=new Set((found?.assets||[]).map(a=>a.name));
             core.setOutput('tag',approved.tag);

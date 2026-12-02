@@ -3,6 +3,37 @@ const { MARKER } = require('./publish-build.cjs');
 const REQUIRED_JOBS = ['Validate and package Windows'];
 // Approval belongs to the exact artifact-producing attempt's completed validation job. The parent
 // run is still in progress while its final, reusable Surge job is executing.
+async function listRecentReleases(github, context) {
+  const restReleases = await github.paginate(github.rest.repos.listReleases, {
+    ...context.repo,
+    per_page: 100,
+  });
+  let releases = restReleases;
+  if (typeof github.graphql === 'function') {
+    try {
+      const gql = await github.graphql(
+        'query($owner:String!,$repo:String!){repository(owner:$owner,name:$repo){' +
+          'releases(first:30,orderBy:{field:CREATED_AT,direction:DESC}){' +
+          'nodes{databaseId tagName isDraft targetCommitish description ' +
+          'releaseAssets(first:30){nodes{name}}}}}}',
+        { owner: context.repo.owner, repo: context.repo.repo },
+      );
+      const seen = new Set(restReleases.map((r) => r.tag_name));
+      const extra = (gql?.repository?.releases?.nodes || [])
+        .filter((n) => n && n.tagName && !seen.has(n.tagName))
+        .map((n) => ({
+          id: n.databaseId,
+          tag_name: n.tagName,
+          draft: Boolean(n.isDraft),
+          target_commitish: n.targetCommitish,
+          body: n.description || '',
+          assets: (n.releaseAssets?.nodes || []).map((a) => ({ name: a.name, state: 'uploaded' })),
+        }));
+      if (extra.length) releases = [...extra, ...restReleases];
+    } catch {}
+  }
+  return releases;
+}
 async function findApprovedBuild({
   github,
   context,
@@ -15,10 +46,7 @@ async function findApprovedBuild({
     throw Error('Identidade do checkout inválida.');
   if (requested && (!pattern.test(requested) || pattern.exec(requested)[1] !== version))
     throw Error('Tag inválida para a versão deste checkout.');
-  const releases = await github.paginate(github.rest.repos.listReleases, {
-    ...context.repo,
-    per_page: 100,
-  });
+  const releases = await listRecentReleases(github, context);
   const required = [
     `MN-Trono-Frontend-${version}.zip`,
     `MN-Trono-${version}-Windows.exe`,
@@ -70,4 +98,4 @@ async function findApprovedBuild({
   }
   throw Error('Nenhuma entrega Windows aprovada corresponde a este commit.');
 }
-module.exports = { findApprovedBuild };
+module.exports = { findApprovedBuild, listRecentReleases };
