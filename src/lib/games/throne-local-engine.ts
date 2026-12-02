@@ -552,10 +552,11 @@ function createLocalExecution(
     const run = game.localSession;
     run.assert();
     const shadow = game.lastShadow == null ? null : game.players[game.lastShadow];
-    if (!shadow) return;
+    if (!shadow || !throneRules.eligible(shadow.hand).length) return;
     const targets = game.players.filter(
       (p) => p.id !== shadow.id && throneRules.eligible(p.hand).length,
     );
+    if (!targets.length) return;
     const targetId = shadow.ai
       ? targets[rand(targets.length)].id
       : run.check(

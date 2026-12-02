@@ -604,12 +604,11 @@ export function createThroneService({
   function usurpacaoGiveStage(room: ThroneRoom) {
     const g = room.game!,
       shadow = g.lastShadow === null ? undefined : g.players[g.lastShadow];
-    if (!shadow) return startTurns(room);
-    if (g.players.some((p) => p.hand.length < 4))
-      throw new Error('Usurpação exige ao menos quatro cartas por Casa.');
+    if (!shadow || !Rules.eligible(shadow.hand).length) return startTurns(room);
     const options = g.players
       .filter((p) => p.seat !== shadow.seat && Rules.eligible(p.hand).length)
       .map((p) => p.seat);
+    if (!options.length) return startTurns(room);
     g.phase = 'usurp-target';
     g.pending = { kind: 'usurp-target', seat: shadow.seat, options };
     broadcastGameState(room);
