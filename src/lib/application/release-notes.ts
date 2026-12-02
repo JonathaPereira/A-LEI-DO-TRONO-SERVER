@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '2.3.8';
+export const APP_RELEASE_VERSION = '2.3.9';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -20,14 +20,14 @@ export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
   subtitle:
-    'Novo transmissor de tela nativo em GPU (NVENC / AMF / QSV zero-copy) no Windows para 1080p60 estável em jogos pesados.',
+    'Otimizações no transmissor nativo de GPU (NVENC/AMF/QSV): pool NV12 zero-alloc, pacer exato para monitores 144Hz+, perfil H.264 Main 4.2 e eliminação de dupla captura.',
   items: Object.freeze([
     Object.freeze({
-      id: 'screen-share-native-gpu-publisher',
+      id: 'screen-share-native-gpu-opt-239',
       tag: 'Transmissão',
-      title: 'Transmissor nativo de tela direto na GPU (beta)',
+      title: 'Transmissor nativo de GPU otimizado para 1080p60 sem freezes',
       description:
-        'Selecione "Nativo GPU • NVENC / AMF / QSV (zero-copy Windows beta)" em Configurações → Codec da tela para capturar via WGC + Direct3D 11 e codificar H.264 direto na placa de vídeo sem passar pela CPU.',
+        'Pool pré-alocado de 8 texturas NV12 na GPU com Flush imediato, pacer com acumulador de deadline (60 FPS exatos em monitores 144/165/240Hz), alinhamento SDP↔NVENC em H.264 Main 4.2, cache de SPS/PPS para espectadores tardios e redução da dupla captura WGC do Chromium.',
     }),
     Object.freeze({
       id: 'screen-share-safe-vp9-fallback',

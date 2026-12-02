@@ -1,3 +1,13 @@
+M&N · A Lei do Trono — Windows & Android 2.3.9
+
+Novidades 2.3.9:
+- Otimizações no transmissor nativo MN-Screen-Publisher.exe:
+  - Pool pré-alocado de 8 texturas NV12 na GPU + Flush imediato (zero alocação por frame).
+  - Frame pacer com acumulador de deadline: 60,0 FPS exatos em monitores 60/144/165/240 Hz.
+  - Alinhamento SDP↔MFT em H.264 Main Profile Level 4.2 (4d002a) + cache/injeção de SPS/PPS
+    em todo IDR + timestamps RTP relativos (evita tela preta e presentation-frozen).
+  - Redução da dupla captura WGC no Chromium (320x180@2fps) enquanto o nativo transmite.
+
 M&N · A Lei do Trono — Windows & Android 2.3.8
 
 Novidades 2.3.8:
