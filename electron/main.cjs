@@ -32,6 +32,7 @@ const { createNexusLauncher, nexusConfig } = require('./nexus.cjs');
 const { AudioPriority } = require('./audio-priority.cjs');
 const { RemoteInput } = require('./remote-input.cjs');
 const { ApplicationAudio } = require('./application-audio.cjs'),
+  { ScreenPublisher } = require('./screen-publisher.cjs'),
   { createUpdates, RELEASE_PAGE_URL } = require('./updates.cjs');
 const { contentSecurityPolicy } = require('./content-security.cjs');
 const { developmentOrigin } = require('./development.cjs');
@@ -56,6 +57,7 @@ let window,
   quitting = false,
   capture = null,
   applicationAudio,
+  screenPublisher,
   updates,
   installingUpdate = false,
   preferences,
@@ -149,6 +151,7 @@ else {
     overlay?.dispose();
     globalShortcut.unregisterAll();
     applicationAudio?.stopAll();
+    screenPublisher?.dispose();
     activity?.dispose();
   });
   app.on('window-all-closed', () => app.quit());
@@ -451,6 +454,9 @@ async function start() {
   applicationAudio = new ApplicationAudio(app, (data) => {
     if (window && !window.isDestroyed()) window.webContents.send('mn:application-audio', data);
   });
+  screenPublisher = new ScreenPublisher(app, (data) => {
+    if (window && !window.isDestroyed()) window.webContents.send('mn:screen-publisher', data);
+  });
   remoteInput = new RemoteInput({
     app,
     displays: () => screen.getAllDisplays(),
@@ -545,6 +551,30 @@ async function start() {
   ipcMain.handle('mn:application-audio-stop', (event, id) => {
     trusted(event);
     applicationAudio.stop(id);
+  });
+  ipcMain.handle('mn:screen-publisher-probe', (event) => {
+    trusted(event);
+    return screenPublisher.probe();
+  });
+  ipcMain.handle('mn:screen-publisher-start', (event, options) => {
+    trusted(event);
+    return screenPublisher.start(options);
+  });
+  ipcMain.handle('mn:screen-publisher-answer', (event, sdp) => {
+    trusted(event);
+    return screenPublisher.setAnswer(sdp);
+  });
+  ipcMain.handle('mn:screen-publisher-bitrate', (event, bitrateBps) => {
+    trusted(event);
+    return screenPublisher.setBitrate(bitrateBps);
+  });
+  ipcMain.handle('mn:screen-publisher-keyframe', (event) => {
+    trusted(event);
+    return screenPublisher.requestKeyFrame();
+  });
+  ipcMain.handle('mn:screen-publisher-stop', (event) => {
+    trusted(event);
+    return screenPublisher.stop();
   });
   await fs
     .rm(path.join(app.getPath('userData'), 'replay-temporary'), { recursive: true, force: true })
@@ -686,6 +716,7 @@ async function start() {
     overlay?.dispose();
     cancelCapture();
     applicationAudio.stopAll();
+    screenPublisher.dispose();
     activity.dispose();
   });
   window.webContents.on('did-start-navigation', (_, _url, isInPlace, isMainFrame) => {
@@ -699,6 +730,7 @@ async function start() {
   window.webContents.on('did-navigate', () => {
     stopRemote();
     applicationAudio.stopAll();
+    screenPublisher.dispose();
   });
   window.webContents.on('will-navigate', (event, url) => {
     if (!isTrustedAppURL(url)) {

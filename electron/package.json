@@ -52,6 +52,10 @@
         "to": "native/MN-Remote-Input.exe"
       },
       {
+        "from": "../artifacts/native-audio/Release/MN-Screen-Publisher.exe",
+        "to": "native/MN-Screen-Publisher.exe"
+      },
+      {
         "from": "native-audio/vendor/ViGEmClient/LICENSE",
         "to": "native/ViGEmClient-LICENSE.txt"
       }
