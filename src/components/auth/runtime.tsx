@@ -33,6 +33,17 @@ export function initializeAuth(target: Window) {
     doc = target.document,
     network = runtime.TronoNetwork;
   const api = createAuthApi({ base: network.BACKEND_HTTP, fetch: target.fetch.bind(target) });
+  if (network.BACKEND_HTTP && typeof target.fetch === 'function') {
+    void target
+      .fetch(`${network.BACKEND_HTTP}/health`, {
+        method: 'GET',
+        mode: 'no-cors',
+        cache: 'no-store',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+      })
+      .catch(() => {});
+  }
   let forms!: AuthForms,
     prior: SessionSnapshot | undefined,
     acknowledgedAccount: string | null = null,
