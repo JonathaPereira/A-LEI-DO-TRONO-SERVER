@@ -43,7 +43,7 @@ async function fixture() {
   await fs.writeFile(path.join(root, 'out/LEIA_ME_v0.7.9.txt'), 'old instructions');
   await fs.writeFile(path.join(root, 'out/.surgeignore'), '*.exe\n*.zip\n');
   await fs.writeFile(
-    path.join(root, 'out/manual/A_Lei_do_Trono_Manual_v0.9.0.pdf'),
+    path.join(root, 'out/manual/A_Lei_do_Trono_Manual_v1.0.0.pdf'),
     'current manual',
   );
   await fs.writeFile(
@@ -119,7 +119,7 @@ test('Surge package contains the entire frontend and exactly the latest installe
     );
     assert.equal(
       await fs.readFile(
-        path.join(result.frontend, 'manual/A_Lei_do_Trono_Manual_v0.9.0.pdf'),
+        path.join(result.frontend, 'manual/A_Lei_do_Trono_Manual_v1.0.0.pdf'),
         'utf8',
       ),
       'current manual',

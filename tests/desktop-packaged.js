@@ -103,7 +103,7 @@ test(
           path.join(resourceRoot, 'renderer/manual/A_Lei_do_Trono_Manual_v0.4_Edicao_Visual.pdf'),
         ),
       );
-      await fs.access(path.join(resourceRoot, 'renderer/manual/A_Lei_do_Trono_Manual_v0.9.0.pdf'));
+      await fs.access(path.join(resourceRoot, 'renderer/manual/A_Lei_do_Trono_Manual_v1.0.0.pdf'));
       await fs.access(path.join(resourceRoot, 'native/MN-Remote-Input.exe'));
       phase = 'installed interface';
       page = await firstAppWindow(app, { timeout: 60000 });
@@ -177,7 +177,7 @@ test(
               '/manual/index.html',
               '/manual/manual.css',
               '/manual/throne.svg',
-              '/manual/A_Lei_do_Trono_Manual_v0.9.0.pdf',
+              '/manual/A_Lei_do_Trono_Manual_v1.0.0.pdf',
               '/assets/laws/ordem.svg',
               '/assets/portal_realms.png',
               '/vendor/rnnoise/rnnoise.wasm',

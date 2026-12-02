@@ -30,8 +30,8 @@ const info = {
     '#41668b',
     [
       'A Sombra anterior declara o trunfo.',
-      'Dois ou mais: maior / menor trunfo.',
-      'Um: Coroa; Sombra é menor dos demais.',
+      '2+ trunfos: maior / menor trunfo.',
+      '1 trunfo: Coroa; Sombra no naipe inicial.',
       'Nenhum trunfo: aplica-se Ordem.',
     ],
   ],
@@ -41,8 +41,8 @@ const info = {
     [
       'Siga o naipe inicial.',
       'Coroa: menor desse naipe.',
-      'Sombra: maior carta dos demais.',
-      'O poder muda de lado.',
+      'Sombra: maior dos demais desse naipe.',
+      'Sem outro: maior carta dos demais.',
     ],
   ],
   anarquia: [
@@ -59,14 +59,14 @@ const info = {
     'USURPAÇÃO',
     '#495e63',
     [
-      'A Sombra escolhe qualquer adversário.',
-      'Separa uma carta e escolhe às cegas.',
+      'Antes de jogar, a Sombra escolhe um alvo.',
+      'Separa 1 carta e puxa 1 fechada dele.',
       'A própria carta nunca retorna.',
       'Depois, joga-se como Ordem.',
     ],
   ],
 };
 for (const [id, [name, color, lines]] of Object.entries(info)) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="504" viewBox="0 0 360 504" role="img" aria-labelledby="title desc"><title id="title">${name} · A Lei do Trono</title><desc id="desc">${lines.join(' ')}</desc><defs><linearGradient id="paper" x2=".8" y2="1"><stop stop-color="#faf0d5"/><stop offset="1" stop-color="#e6cfa0"/></linearGradient><radialGradient id="seal"><stop stop-color="#fff7df"/><stop offset="1" stop-color="#dac18d"/></radialGradient></defs><rect x="2" y="2" width="356" height="500" rx="22" fill="url(#paper)" stroke="#785b2f" stroke-width="4"/><rect x="14" y="14" width="332" height="476" rx="15" fill="none" stroke="#b79754" stroke-width="1.5"/><path d="M28 73V28h45M287 28h45v45M28 431v45h45M287 476h45v-45" fill="none" stroke="${color}" stroke-width="2"/><path d="m32 36 9 0-4 8-5-8Zm296 0-9 0 4 8 5-8Zm-296 432 9 0-4-8-5 8Zm296 0-9 0 4-8 5 8Z" fill="${color}"/><text x="180" y="44" text-anchor="middle" font-family="Georgia,serif" font-size="9" letter-spacing="3" fill="#73592c">A LEI DO TRONO</text><text x="180" y="82" text-anchor="middle" font-family="Georgia,serif" font-weight="bold" font-size="25" letter-spacing="1" fill="${color}">${name}</text><path d="M60 100h240" stroke="#b79754"/><circle cx="180" cy="236" r="91" fill="url(#seal)" stroke="${color}" stroke-width="1.5"/><circle cx="180" cy="236" r="84" fill="none" stroke="${color}" stroke-dasharray="2 8" opacity=".7"/><g transform="translate(109 165) scale(1.48)" stroke="${color}" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round">${shapes[id]}</g><path d="M60 355h240" stroke="#b79754"/>${lines.map((line, i) => `<text x="180" y="${382 + i * 20}" text-anchor="middle" font-family="Georgia,serif" font-size="12" fill="#3c3528">${line}</text>`).join('')}<text x="180" y="471" text-anchor="middle" font-family="Georgia,serif" font-size="8" letter-spacing="2" fill="#826832">REGRAS 0.9.0 · LEI DA VAZA</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="504" viewBox="0 0 360 504" role="img" aria-labelledby="title desc"><title id="title">${name} · A Lei do Trono</title><desc id="desc">${lines.join(' ')}</desc><defs><linearGradient id="paper" x2=".8" y2="1"><stop stop-color="#faf0d5"/><stop offset="1" stop-color="#e6cfa0"/></linearGradient><radialGradient id="seal"><stop stop-color="#fff7df"/><stop offset="1" stop-color="#dac18d"/></radialGradient></defs><rect x="2" y="2" width="356" height="500" rx="22" fill="url(#paper)" stroke="#785b2f" stroke-width="4"/><rect x="14" y="14" width="332" height="476" rx="15" fill="none" stroke="#b79754" stroke-width="1.5"/><path d="M28 73V28h45M287 28h45v45M28 431v45h45M287 476h45v-45" fill="none" stroke="${color}" stroke-width="2"/><path d="m32 36 9 0-4 8-5-8Zm296 0-9 0 4 8 5-8Zm-296 432 9 0-4-8-5 8Zm296 0-9 0 4-8 5 8Z" fill="${color}"/><text x="180" y="44" text-anchor="middle" font-family="Georgia,serif" font-size="9" letter-spacing="3" fill="#73592c">A LEI DO TRONO</text><text x="180" y="82" text-anchor="middle" font-family="Georgia,serif" font-weight="bold" font-size="25" letter-spacing="1" fill="${color}">${name}</text><path d="M60 100h240" stroke="#b79754"/><circle cx="180" cy="236" r="91" fill="url(#seal)" stroke="${color}" stroke-width="1.5"/><circle cx="180" cy="236" r="84" fill="none" stroke="${color}" stroke-dasharray="2 8" opacity=".7"/><g transform="translate(109 165) scale(1.48)" stroke="${color}" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round">${shapes[id]}</g><path d="M60 355h240" stroke="#b79754"/>${lines.map((line, i) => `<text x="180" y="${382 + i * 20}" text-anchor="middle" font-family="Georgia,serif" font-size="12" fill="#3c3528">${line}</text>`).join('')}<text x="180" y="471" text-anchor="middle" font-family="Georgia,serif" font-size="8" letter-spacing="2" fill="#826832">REGRAS 1.0.0 · LEI DA VAZA</text></svg>`;
   fs.writeFileSync(path.resolve(__dirname, `../public/assets/laws/${id}.svg`), svg);
 }

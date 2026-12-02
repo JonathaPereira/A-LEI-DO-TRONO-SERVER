@@ -15,9 +15,7 @@ function histories(reserve) {
     const record = states.get(key);
     let complete = false;
     for (const law of laws) {
-      // Reserva is absent for tricks 1–9; Usurpação needs four cards before play.
-      const available = 11 - trick - (reserve && trick !== 10 ? 1 : 0);
-      if (counts[law] === 2 || law === last || (law === 'usurpacao' && available < 4)) continue;
+      if (counts[law] === 2 || law === last) continue;
       counts[law]++;
       if (visit(law, trick + 1)) {
         record.choices.add(law);
