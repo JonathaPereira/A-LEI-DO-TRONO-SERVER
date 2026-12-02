@@ -284,7 +284,7 @@ export function createSfuSession(options: SfuOptions) {
         if (res.ok) {
           options.onReady('screen', false);
           options.onChange();
-          return;
+          return null;
         }
         options.warn?.(
           new Error(`Transmissor nativo indisponível (${res.reason}); usando fallback WebRTC.`),
