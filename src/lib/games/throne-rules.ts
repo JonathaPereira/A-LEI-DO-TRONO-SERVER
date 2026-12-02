@@ -32,7 +32,7 @@ export interface RuleExchange<C extends RuleCard> {
   pickableIds: string[];
 }
 
-const version = '0.9.0';
+const version = '1.0.0';
 const laws: ThroneChoiceRules['laws'] = {
   ordem: {
     name: 'Ordem',
@@ -44,13 +44,13 @@ const laws: ThroneChoiceRules['laws'] = {
     name: 'Estandarte',
     img: 'assets/laws/estandarte.svg',
     description:
-      'A Sombra anterior declara o trunfo. Você pode jogar trunfo mesmo tendo o naipe inicial; fora isso, siga o naipe se puder. Com dois ou mais trunfos: maior trunfo recebe a Coroa e menor dos demais trunfos recebe a Sombra. Com um trunfo: ele recebe a Coroa e a menor carta dos demais recebe a Sombra. Sem trunfos, aplica-se Ordem.',
+      'A Sombra anterior declara o trunfo. Você pode jogar trunfo mesmo tendo o naipe inicial; fora isso, siga o naipe se puder. Hierarquia: Trunfo > Naipe Inicial > Demais. Com dois ou mais trunfos: maior trunfo recebe a Coroa e menor dos demais trunfos recebe a Sombra. Com um trunfo: ele recebe a Coroa e a menor carta do naipe inicial entre os demais recebe a Sombra (se ninguém além da Coroa jogou o naipe inicial, a menor carta dos demais). Sem trunfos, aplica-se Ordem.',
   },
   revolta: {
     name: 'Revolta',
     img: 'assets/laws/revolta.svg',
     description:
-      'Siga o naipe inicial se puder. A menor carta desse naipe recebe a Coroa; a maior carta entre os demais jogadores recebe a Sombra, independentemente do naipe.',
+      'Siga o naipe inicial se puder. A menor carta desse naipe recebe a Coroa; a maior carta do mesmo naipe, entre os demais, recebe a Sombra. Se ninguém além da Coroa seguiu o naipe, a maior carta dos demais recebe a Sombra.',
   },
   anarquia: {
     name: 'Anarquia',
@@ -62,7 +62,7 @@ const laws: ThroneChoiceRules['laws'] = {
     name: 'Usurpação',
     img: 'assets/laws/usurpacao.svg',
     description:
-      'Com pelo menos 4 cartas por jogador, a Sombra anterior escolhe qualquer adversário e separa uma carta para entregar. Escolhe uma carta fechada da mão desse adversário antes de entregar a sua, garantindo que nunca receba a própria carta de volta. Corte Aberta permanece protegida. Depois, joga-se como Ordem.',
+      'Antes de qualquer carta ser jogada na vaza, a Sombra anterior escolhe qualquer adversário e separa uma carta para entregar. Escolhe uma carta fechada da mão desse adversário antes de entregar a sua, garantindo que nunca receba a própria carta de volta. Corte Aberta permanece protegida. Depois, joga-se como Ordem.',
   },
 };
 const lawOrder = [...throneLaws];
@@ -158,10 +158,13 @@ function evaluate<P extends RulePlay>(
   if (!crown) throw Error('A vaza não possui carta elegível para a Coroa.');
   const others = plays.filter((p) => p.playerId !== crown.playerId);
   const same = decisive.filter((p) => p.playerId !== crown.playerId);
+  const ledOthers = led.filter((p) => p.playerId !== crown.playerId);
   const shadow =
     law === 'revolta'
-      ? pick(others, 'max')
-      : pick(law === 'anarquia' ? others : same.length ? same : others, 'min');
+      ? pick(ledOthers.length ? ledOthers : others, 'max')
+      : law === 'anarquia'
+        ? pick(others, 'min')
+        : pick(same.length ? same : ledOthers.length ? ledOthers : others, 'min');
   if (!shadow || crown.playerId === shadow.playerId)
     throw Error('Coroa e Sombra precisam ser jogadores diferentes.');
   return { crown, shadow };
@@ -198,8 +201,6 @@ function reserveExchange<C extends RuleCard>(
 ): RuleExchange<C> {
   if (!shadow || !target || shadow === target || playerId(shadow) === playerId(target))
     throw Error('Escolha outro jogador para a Usurpação.');
-  if (players.some((p) => p.hand.length < 4))
-    throw Error('Todos precisam de pelo menos 4 cartas para a Usurpação.');
   const given = eligible(shadow.hand).find((c) => c.id === cardId);
   if (!given || !eligible(target.hand).length) throw Error('Carta protegida ou indisponível.');
   const state: RuleExchange<C> = {

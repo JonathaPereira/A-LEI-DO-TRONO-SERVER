@@ -579,7 +579,7 @@ test(
           assert(
             !(await manual.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)),
           );
-          const response = await fetch(origin + '/manual/A_Lei_do_Trono_Manual_v0.9.0.pdf');
+          const response = await fetch(origin + '/manual/A_Lei_do_Trono_Manual_v1.0.0.pdf');
           assert.equal(response.status, 200);
           assert.equal(
             Buffer.from(await response.arrayBuffer())

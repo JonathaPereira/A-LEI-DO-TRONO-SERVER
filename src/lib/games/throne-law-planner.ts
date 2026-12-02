@@ -22,11 +22,9 @@ export function safeThroneLawChoices(game: LawPlan, nextTrick: number): ThroneLa
   const remaining = Object.fromEntries(
     throneLaws.map((law) => [law, 2 - game.lawUsage[law]]),
   ) as Record<ThroneLaw, number>;
-  const reserve = game.decree?.id === 'reserva';
   const memo = new Map<string, boolean>();
-  function eligible(law: ThroneLaw, trick: number) {
-    const hand = reserve ? (trick === 10 ? 1 : 10 - trick) : 11 - trick;
-    return law !== 'usurpacao' || hand >= 4;
+  function eligible(_law: ThroneLaw, _trick: number) {
+    return true;
   }
   function canFinish(last: ThroneLaw, trick: number): boolean {
     if (trick > 10) return throneLaws.every((law) => remaining[law] === 0);
