@@ -1,5 +1,6 @@
 #pragma once
 
+#include <strmif.h>
 #include <codecapi.h>
 #include <d3d11.h>
 #include <d3d11_4.h>

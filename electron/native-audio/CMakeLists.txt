@@ -15,7 +15,7 @@ target_compile_definitions(MN-ViGEmClient PRIVATE UNICODE _UNICODE WIN32_LEAN_AN
 set_property(TARGET MN-ViGEmClient PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 target_link_libraries(MN-Remote-Input PRIVATE user32 setupapi xinput MN-ViGEmClient)
 add_executable(MN-Screen-Publisher ../native-screen/main.cpp)
-target_compile_features(MN-Screen-Publisher PRIVATE cxx_std_17)
+target_compile_features(MN-Screen-Publisher PRIVATE cxx_std_20)
 target_compile_definitions(MN-Screen-Publisher PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 set_property(TARGET MN-Screen-Publisher PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 target_link_libraries(MN-Screen-Publisher PRIVATE d3d11 dxgi mfplat mfuuid mf strmiids ole32 oleaut32 windowsapp user32 avrt)
