@@ -238,6 +238,7 @@ struct ActiveSession {
       uint64_t lastDropped = 0;
       while (running.load()) {
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        encoder.pumpStaticKeepalive();
         auto now = std::chrono::steady_clock::now();
         double dtSec = std::chrono::duration<double>(now - lastTick).count();
         if (dtSec < 1.0) continue;

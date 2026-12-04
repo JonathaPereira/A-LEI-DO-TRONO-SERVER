@@ -284,9 +284,19 @@ test('C++ bottleneck invariants: NV12 pool >= 8, Flush, Main 4.2 SDP<->MFT align
     'utf8',
   );
 
+  const mainSrc = fs.readFileSync(
+    path.join(root, 'electron/native-screen/main.cpp'),
+    'utf8',
+  );
+
   const poolMatch = /kNv12PoolSize\s*=\s*(\d+)/.exec(encoderSrc);
   assert.ok(poolMatch && Number(poolMatch[1]) >= 8, 'NV12 pool must have >= 8 slots for NVENC in-flight safety');
   assert.match(encoderSrc, /context_->Flush\(\)/, 'Must flush D3D11 BGRA->NV12 before handing surface to NVENC');
+  assert.match(encoderSrc, /CODECAPI_AVEncCommonQualityVsSpeed/, 'MFT must set QualityVsSpeed low-latency preset');
+  assert.match(encoderSrc, /CODECAPI_AVEncCommonMaxBitRate/, 'MFT must cap MaxBitRate to avoid AMF/NVENC overshoot');
+  assert.match(encoderSrc, /CODECAPI_AVEncCommonBufferSize/, 'MFT must set tight VBV BufferSize');
+  assert.match(encoderSrc, /pumpStaticKeepalive/, 'Encoder must re-emit last NV12 frame during static menus');
+  assert.match(mainSrc, /encoder\.pumpStaticKeepalive\(\)/, 'statsThread must pump static keepalive');
   assert.match(encoderSrc, /eAVEncH264VProfile_Main/, 'MFT must configure H.264 Main Profile');
   assert.match(encoderSrc, /eAVEncH264VLevel4_2/, 'MFT must configure H.264 Level 4.2 for 1080p60');
   assert.match(
@@ -294,6 +304,8 @@ test('C++ bottleneck invariants: NV12 pool >= 8, Flush, Main 4.2 SDP<->MFT align
     /profile-level-id=4d002a/,
     'SDP must advertise Main 4.2 (4d002a) matching MFT output to avoid receiver-not-decoding',
   );
+  assert.match(webrtcSrc, /setNeedsToReport\(\)/, 'WebRTC publisher must trigger periodic RTCP Sender Reports');
+  assert.match(webrtcSrc, /RtcpNackResponder>\(2048\)/, 'NACK cache must hold 2048 packets for 8+ Mbps bursts');
   assert.match(webrtcSrc, /cachedSps_/, 'WebRTC publisher must cache SPS/PPS for late-joining viewers');
   assert.match(webrtcSrc, /firstTimestampHns_/, 'WebRTC publisher must use relative 90kHz RTP timestamps');
 });

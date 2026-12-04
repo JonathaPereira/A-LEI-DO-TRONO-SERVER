@@ -3,6 +3,7 @@
 #include <rtc/rtc.hpp>
 
 #include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -93,9 +94,9 @@ class WebRtcH264Publisher {
           ssrc, "mn-screen", 96, rtc::H264RtpPacketizer::defaultClockRate);
       auto packetizer = std::make_shared<rtc::H264RtpPacketizer>(
           rtc::NalUnit::Separator::StartSequence, rtpConfig_);
-      auto srReporter = std::make_shared<rtc::RtcpSrReporter>(rtpConfig_);
-      packetizer->addToChain(srReporter);
-      auto nackResponder = std::make_shared<rtc::RtcpNackResponder>();
+      srReporter_ = std::make_shared<rtc::RtcpSrReporter>(rtpConfig_);
+      packetizer->addToChain(srReporter_);
+      auto nackResponder = std::make_shared<rtc::RtcpNackResponder>(2048);
       packetizer->addToChain(nackResponder);
       auto pliHandler = std::make_shared<rtc::PliHandler>([this]() {
         if (onPli_) onPli_();
@@ -143,6 +144,18 @@ class WebRtcH264Publisher {
       int64_t relHns = timestampHns >= firstTimestampHns_ ? (timestampHns - firstTimestampHns_) : 0;
       // Convert relative 100ns units to 90kHz RTP clock: (relHns * 9) / 1000.
       rtpConfig_->timestamp = static_cast<uint32_t>((relHns * 9LL) / 1000LL);
+
+      // Emit periodic RTCP Sender Reports (~1 Hz) so viewer jitter buffers stay smoothly paced.
+      if (srReporter_) {
+        auto now = std::chrono::steady_clock::now();
+        if (!hasSrTime_ ||
+            std::chrono::duration_cast<std::chrono::milliseconds>(now - lastSrAt_).count() >=
+                1000) {
+          srReporter_->setNeedsToReport();
+          lastSrAt_ = now;
+          hasSrTime_ = true;
+        }
+      }
 
       // Scan Annex-B NALUs to cache SPS (7) / PPS (8) and ensure every IDR (5) carries them.
       bool hasSps = false;
@@ -211,8 +224,10 @@ class WebRtcH264Publisher {
     std::lock_guard<std::mutex> lock(mutex_);
     hasFirstTimestamp_ = false;
     firstTimestampHns_ = 0;
+    hasSrTime_ = false;
     cachedSps_.clear();
     cachedPps_.clear();
+    srReporter_.reset();
     if (track_) {
       try {
         track_->close();
@@ -233,6 +248,7 @@ class WebRtcH264Publisher {
   std::shared_ptr<rtc::PeerConnection> pc_;
   std::shared_ptr<rtc::Track> track_;
   std::shared_ptr<rtc::RtpPacketizationConfig> rtpConfig_;
+  std::shared_ptr<rtc::RtcpSrReporter> srReporter_;
   OfferCallback onOffer_;
   StateCallback onState_;
   PliCallback onPli_;
@@ -240,6 +256,8 @@ class WebRtcH264Publisher {
   std::atomic<bool> connected_{false};
   bool hasFirstTimestamp_ = false;
   int64_t firstTimestampHns_ = 0;
+  bool hasSrTime_ = false;
+  std::chrono::steady_clock::time_point lastSrAt_{};
   std::vector<uint8_t> cachedSps_;
   std::vector<uint8_t> cachedPps_;
 };

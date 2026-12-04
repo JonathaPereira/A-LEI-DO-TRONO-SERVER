@@ -108,6 +108,8 @@ class HardwareH264Encoder {
 
   bool encodeBgraTexture(ID3D11Texture2D* bgraTexture, int64_t timestampHns) {
     if (!running_.load() || !bgraTexture) return false;
+    std::lock_guard<std::mutex> encodeLock(encodeMutex_);
+    if (!running_.load()) return false;
 
     // Deadline-accumulator frame pacer: hits exact targetFps on 60/144/165/240Hz monitors
     // without locking 144Hz monitors to 48 FPS (144 / 3).
@@ -152,32 +154,37 @@ class HardwareH264Encoder {
       if (FAILED(videoContext_->VideoProcessorBlt(vp_.Get(), outView, 0, 1, &stream))) {
         return false;
       }
-      // Submit GPU BGRA->NV12 work immediately so NVENC does not wait on deferred D3D11 batching.
+      // Submit GPU BGRA->NV12 work immediately so NVENC/AMF does not wait on deferred D3D11 batching.
       context_->Flush();
     }
 
-    ComPtr<IMFMediaBuffer> dxgiBuffer;
-    if (FAILED(MFCreateDXGISurfaceBuffer(__uuidof(ID3D11Texture2D), nv12, 0, FALSE, &dxgiBuffer))) {
-      return false;
-    }
-    ComPtr<IMFSample> sample;
-    if (FAILED(MFCreateSample(&sample))) return false;
-    if (FAILED(sample->AddBuffer(dxgiBuffer.Get()))) return false;
-    sample->SetSampleTime(timestampHns);
-    sample->SetSampleDuration(targetIntervalHns);
-
-    auto nowSteady = std::chrono::steady_clock::now();
-    {
-      std::lock_guard<std::mutex> lock(queueMutex_);
-      // Keep latency bounded: drop oldest queued frame if encoder falls behind.
-      if (inputQueue_.size() >= 3) {
-        inputQueue_.pop_front();
-        droppedFrames_.fetch_add(1);
-      }
-      inputQueue_.push_back({sample, nowSteady});
-    }
-    queueCv_.notify_one();
+    if (!submitNv12Slot(nv12, timestampHns, targetIntervalHns)) return false;
+    lastNv12Slot_ = slot;
+    lastTimestampHns_ = timestampHns;
+    lastSubmittedAt_ = std::chrono::steady_clock::now();
+    hasLastFrame_ = true;
     return true;
+  }
+
+  // Re-emit the last GPU NV12 frame at ~4 FPS when WGC is idle (static menus/pauses)
+  // so viewers never trigger 2s/10s presentation-frozen alarms.
+  void pumpStaticKeepalive() {
+    if (!running_.load()) return;
+    std::lock_guard<std::mutex> encodeLock(encodeMutex_);
+    if (!running_.load() || !hasLastFrame_) return;
+    auto now = std::chrono::steady_clock::now();
+    auto idleMs =
+        std::chrono::duration_cast<std::chrono::milliseconds>(now - lastSubmittedAt_).count();
+    if (idleMs < 250) return;
+
+    ID3D11Texture2D* nv12 = nv12Pool_[lastNv12Slot_].Get();
+    if (!nv12) return;
+    const int64_t targetIntervalHns = 10000000LL / static_cast<int64_t>(config_.fps);
+    const int64_t nextTsHns = lastTimestampHns_ + idleMs * 10000LL;
+    if (submitNv12Slot(nv12, nextTsHns, targetIntervalHns)) {
+      lastTimestampHns_ = nextTsHns;
+      lastSubmittedAt_ = now;
+    }
   }
 
   void requestKeyFrame() {
@@ -191,11 +198,7 @@ class HardwareH264Encoder {
 
   void setBitrate(uint32_t bitrateBps) {
     if (!codecApi_ || bitrateBps < 250000) return;
-    VARIANT var;
-    VariantInit(&var);
-    var.vt = VT_UI4;
-    var.ulVal = bitrateBps;
-    codecApi_->SetValue(&CODECAPI_AVEncCommonMeanBitRate, &var);
+    applyRateControlLimits(bitrateBps);
     config_.bitrateBps = bitrateBps;
   }
 
@@ -204,6 +207,7 @@ class HardwareH264Encoder {
 
   void shutdown() {
     if (!running_.exchange(false)) return;
+    std::lock_guard<std::mutex> encodeLock(encodeMutex_);
     queueCv_.notify_all();
     if (mft_) {
       mft_->ProcessMessage(MFT_MESSAGE_NOTIFY_END_OF_STREAM, 0);
@@ -225,6 +229,9 @@ class HardwareH264Encoder {
       nv12Views_[i].Reset();
       nv12Pool_[i].Reset();
     }
+    hasLastFrame_ = false;
+    lastNv12Slot_ = 0;
+    lastTimestampHns_ = 0;
     nextFrameDeadlineHns_ = 0;
     poolCursor_ = 0;
     vp_.Reset();
@@ -359,13 +366,16 @@ class HardwareH264Encoder {
 
       VariantInit(&v);
       v.vt = VT_UI4;
+      v.ulVal = 0;  // 0 = max speed / lowest latency preset (critical on AMD AMF & NVENC).
+      codecApi_->SetValue(&CODECAPI_AVEncCommonQualityVsSpeed, &v);
+
       v.ulVal = eAVEncCommonRateControlMode_CBR;
       codecApi_->SetValue(&CODECAPI_AVEncCommonRateControlMode, &v);
 
-      v.ulVal = config_.bitrateBps;
-      codecApi_->SetValue(&CODECAPI_AVEncCommonMeanBitRate, &v);
+      applyRateControlLimits(config_.bitrateBps);
 
-      v.ulVal = config_.fps * 2;
+      // 4s GOP reduces periodic IDR burst spikes; PLI still triggers instant keyframes.
+      v.ulVal = config_.fps * 4;
       codecApi_->SetValue(&CODECAPI_AVEncMPVGOPSize, &v);
 
       v.ulVal = 0;
@@ -503,6 +513,48 @@ class HardwareH264Encoder {
     }
   }
 
+  bool submitNv12Slot(ID3D11Texture2D* nv12, int64_t timestampHns, int64_t durationHns) {
+    ComPtr<IMFMediaBuffer> dxgiBuffer;
+    if (FAILED(MFCreateDXGISurfaceBuffer(__uuidof(ID3D11Texture2D), nv12, 0, FALSE, &dxgiBuffer))) {
+      return false;
+    }
+    ComPtr<IMFSample> sample;
+    if (FAILED(MFCreateSample(&sample))) return false;
+    if (FAILED(sample->AddBuffer(dxgiBuffer.Get()))) return false;
+    sample->SetSampleTime(timestampHns);
+    sample->SetSampleDuration(durationHns);
+
+    auto nowSteady = std::chrono::steady_clock::now();
+    {
+      std::lock_guard<std::mutex> lock(queueMutex_);
+      // Keep latency bounded: drop oldest queued frame if encoder falls behind.
+      if (inputQueue_.size() >= 3) {
+        inputQueue_.pop_front();
+        droppedFrames_.fetch_add(1);
+      }
+      inputQueue_.push_back({sample, nowSteady});
+    }
+    queueCv_.notify_one();
+    return true;
+  }
+
+  void applyRateControlLimits(uint32_t bitrateBps) {
+    if (!codecApi_) return;
+    VARIANT v;
+    VariantInit(&v);
+    v.vt = VT_UI4;
+    v.ulVal = bitrateBps;
+    codecApi_->SetValue(&CODECAPI_AVEncCommonMeanBitRate, &v);
+
+    // Cap peak burst at 1.1x target bitrate and keep VBV buffer tight (~0.5s in bytes)
+    // so AMD AMF / NVENC never overshoot SFU uplink on keyframes.
+    v.ulVal = bitrateBps + bitrateBps / 10;
+    codecApi_->SetValue(&CODECAPI_AVEncCommonMaxBitRate, &v);
+
+    v.ulVal = bitrateBps / 16;
+    codecApi_->SetValue(&CODECAPI_AVEncCommonBufferSize, &v);
+  }
+
   ComPtr<ID3D11Device> device_;
   ComPtr<ID3D11DeviceContext> context_;
   ComPtr<ID3D11VideoDevice> videoDevice_;
@@ -512,6 +564,10 @@ class HardwareH264Encoder {
   ComPtr<ID3D11Texture2D> nv12Pool_[kNv12PoolSize];
   ComPtr<ID3D11VideoProcessorOutputView> nv12Views_[kNv12PoolSize];
   size_t poolCursor_ = 0;
+  size_t lastNv12Slot_ = 0;
+  int64_t lastTimestampHns_ = 0;
+  std::chrono::steady_clock::time_point lastSubmittedAt_{};
+  bool hasLastFrame_ = false;
   int64_t nextFrameDeadlineHns_ = 0;
   ComPtr<IMFDXGIDeviceManager> dxgiManager_;
   ComPtr<IMFTransform> mft_;
@@ -524,6 +580,7 @@ class HardwareH264Encoder {
 
   std::atomic<bool> running_{false};
   std::atomic<uint64_t> droppedFrames_{0};
+  std::mutex encodeMutex_;
   std::mutex queueMutex_;
   std::condition_variable queueCv_;
   std::deque<QueuedFrame> inputQueue_;
