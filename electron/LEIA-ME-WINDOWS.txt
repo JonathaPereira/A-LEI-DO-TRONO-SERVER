@@ -1,3 +1,13 @@
+M&N · A Lei do Trono — Windows & Android 2.3.11
+
+Novidades 2.3.11:
+- Refinamento do transmissor nativo MN-Screen-Publisher.exe (GPU NVENC / AMF / QSV):
+  - Preset de baixa latência (QualityVsSpeed=0) + teto VBV (1,1x / 0,5 s) + GOP de 4 s para reduzir
+    o tempo de codificação no AMD AMF e no NVIDIA NVENC sem estourar o bitrate no SFU.
+  - Pacer com tolerância de 1/4 de quadro (~4,1 ms) ao jitter do DWM para cravar 60 FPS reais.
+  - RTCP Sender Reports periódicos (1 Hz) + cache NACK de 2048 pacotes para suavizar o jitter buffer.
+  - Keepalive leve (~4 FPS) na GPU em cenas estáticas para evitar falsos freezes em menus/pausas.
+
 M&N · A Lei do Trono — Windows & Android 2.3.10
 
 Novidades 2.3.10:

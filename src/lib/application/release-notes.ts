@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '2.3.10';
+export const APP_RELEASE_VERSION = '2.3.11';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -20,14 +20,14 @@ export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
   subtitle:
-    'A Lei do Trono chega à versão 1.0.0 com novas regras de Estandarte, Revolta e Usurpação, além do novo Manual da Corte ilustrado.',
+    'Refinamento do transmissor nativo de GPU (NVENC/AMF/QSV) para eliminar freezes no espectador e estabilizar 60 FPS reais.',
   items: Object.freeze([
     Object.freeze({
-      id: 'throne-rules-manual-v100',
-      tag: 'A Lei do Trono 1.0.0',
-      title: 'Regras 1.0.0 e Manual da Corte Ilustrado',
+      id: 'screen-share-native-gpu-refine-2311',
+      tag: 'Transmissão',
+      title: 'Fluidez aprimorada no transmissor nativo de GPU',
       description:
-        'Estandarte agora segue a hierarquia Trunfo > Naipe Inicial > Demais, Revolta espelha Ordem no naipe inicial, Usurpação não exige mais 4 cartas por jogador e o Manual da Corte v1.0.0 ganhou novas artes ilustradas e PDF atualizado.',
+        'Preset de baixa latência (QualityVsSpeed=0) e teto VBV para AMD AMF e NVIDIA NVENC, pacer tolerante ao jitter do DWM para cravar 60 FPS, RTCP Sender Reports periódicos (1 Hz), cache NACK de 2048 pacotes e keepalive leve para cenas estáticas.',
     }),
     Object.freeze({
       id: 'screen-share-safe-vp9-fallback',
