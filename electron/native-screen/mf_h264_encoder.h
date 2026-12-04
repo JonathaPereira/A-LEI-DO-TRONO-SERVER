@@ -112,12 +112,13 @@ class HardwareH264Encoder {
     if (!running_.load()) return false;
 
     // Deadline-accumulator frame pacer: hits exact targetFps on 60/144/165/240Hz monitors
-    // without locking 144Hz monitors to 48 FPS (144 / 3).
+    // without locking 144Hz monitors to 48 FPS (144 / 3), and tolerates ~4ms DWM jitter on 60Hz.
     const int64_t targetIntervalHns = 10000000LL / static_cast<int64_t>(config_.fps);
+    const int64_t earlyToleranceHns = targetIntervalHns / 4;
     if (nextFrameDeadlineHns_ == 0) {
       nextFrameDeadlineHns_ = timestampHns;
     }
-    if (timestampHns + 15000LL < nextFrameDeadlineHns_) {
+    if (timestampHns + earlyToleranceHns < nextFrameDeadlineHns_) {
       return true;
     }
     nextFrameDeadlineHns_ += targetIntervalHns;

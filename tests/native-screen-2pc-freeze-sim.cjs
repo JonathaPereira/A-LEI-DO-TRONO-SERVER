@@ -82,8 +82,17 @@ function createSimulated3060TiHelper() {
  * Mirrors the exact C++ frame pacer (144Hz VRR -> 60 FPS) + relative 90kHz RTP timestamp
  * and viewer jitter-buffer presentation freeze detector (>2000ms gap = freeze).
  */
-function simulateTwoPcStream({ durationSec, monitorHz, targetFps, rttMs, jitterMs, lossRate }) {
+function simulateTwoPcStream({
+  durationSec,
+  monitorHz,
+  targetFps,
+  rttMs,
+  jitterMs,
+  lossRate,
+  dwmJitterMs = 2.5,
+}) {
   const targetIntervalHns = Math.floor(10_000_000 / targetFps);
+  const earlyToleranceHns = Math.floor(targetIntervalHns / 4);
   const monitorStepHns = Math.floor(10_000_000 / monitorHz);
 
   // Start at 4-day Windows uptime to verify relative RTP timestamps never overflow.
@@ -105,9 +114,10 @@ function simulateTwoPcStream({ durationSec, monitorHz, targetFps, rttMs, jitterM
 
   const totalMonitorTicks = durationSec * monitorHz;
   for (let tick = 0; tick < totalMonitorTicks; tick++) {
-    const tsHns = bootOffsetHns + tick * monitorStepHns;
+    const dwmOffsetHns = Math.round((rand() * 2 - 1) * dwmJitterMs * 10_000);
+    const tsHns = bootOffsetHns + tick * monitorStepHns + dwmOffsetHns;
     if (nextFrameDeadlineHns === 0) nextFrameDeadlineHns = tsHns;
-    if (tsHns + 15_000 < nextFrameDeadlineHns) {
+    if (tsHns + earlyToleranceHns < nextFrameDeadlineHns) {
       continue;
     }
     nextFrameDeadlineHns += targetIntervalHns;
