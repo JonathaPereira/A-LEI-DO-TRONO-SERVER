@@ -272,17 +272,6 @@ test(
                 await expect(page.locator('#throneChoiceDialog')).toBeHidden();
                 await page.locator('#thronePrivateContinue').click();
                 await expect(page.locator('#thronePrivateDialog')).toBeHidden();
-                if (disclosure.kind === 'intelligence' && snapshot.private.dialog.required) {
-                  await page.locator('#decreeBadge').click();
-                  await expect(page.locator('#thronePrivateDialog')).toBeVisible();
-                  assert.equal(
-                    await page.evaluate(
-                      () => window.TronoThronePrivate.getSnapshot().dialog.action,
-                    ),
-                    null,
-                  );
-                  await page.locator('#thronePrivateContinue').click();
-                }
               } else if (snapshot.open && snapshot.prompt && !snapshot.pending) {
                 const p = snapshot.prompt;
                 if (!seen.has('responsive') && 'cardIds' in p) {
@@ -355,6 +344,19 @@ test(
                     () => window.TronoThroneHand.getSnapshot().context,
                   );
                   if (!hand || hand.turn !== hand.you || hand.automaticReserve) continue;
+                  if (decree === 'espionagem' && !seen.has('espionagem-review')) {
+                    await page.locator('#decreeBadge').click();
+                    await expect(page.locator('#thronePrivateDialog')).toBeVisible();
+                    assert.equal(
+                      await page.evaluate(
+                        () => window.TronoThronePrivate.getSnapshot().dialog.action,
+                      ),
+                      null,
+                    );
+                    await page.locator('#thronePrivateContinue').click();
+                    await expect(page.locator('#thronePrivateDialog')).toBeHidden();
+                    seen.add('espionagem-review');
+                  }
                   await assertThroneTable(page, !seen.has('public-seats'));
                   await assertThroneSeats(page, !seen.has('public-seats'));
                   seen.add('public-seats');
@@ -552,6 +554,7 @@ test(
           }
         });
       assert(privateKinds.has('intelligence'), 'Espionagem was confirmed and reviewed in React');
+      assert(seen.has('espionagem-review'), 'Espionagem clue was reviewed via #decreeBadge');
       assert(privateKinds.has('usurpation'), 'Usurpação private exchange was confirmed in React');
       assert(influenceUsed.has('sigilo'), 'Sigilo was exercised through React');
       assert(influenceUsed.has('plus'), 'Manobra +3 was exercised through React');
