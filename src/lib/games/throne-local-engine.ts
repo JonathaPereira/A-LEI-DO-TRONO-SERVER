@@ -788,13 +788,7 @@ function createLocalExecution(
     if (canUseInfluence(p, 2) && card.value >= 4 && card.value <= 9 && options.random() < 0.3) {
       const seekCrown = options.random() < 0.62;
       const action =
-        law === 'revolta'
-          ? seekCrown
-            ? 'minus'
-            : 'plus'
-          : seekCrown
-            ? 'plus'
-            : 'minus';
+        law === 'revolta' ? (seekCrown ? 'minus' : 'plus') : seekCrown ? 'plus' : 'minus';
       return { action, cost: 2, modifier: action === 'plus' ? 3 : -3 };
     }
     if (canUseInfluence(p, 1) && options.random() < 0.12)

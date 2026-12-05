@@ -263,8 +263,8 @@ export function VoiceAudioSettings({
             </label>
             <small id="pttModeHelp" className="noise-suppression-status">
               No modo Push-to-Talk o microfone fica fechado em repouso e abre apenas enquanto você
-              segura <strong>{ptt.keyLabel}</strong> (respeitando silenciamento manual, ensurdecimento
-              e campos de texto).{' '}
+              segura <strong>{ptt.keyLabel}</strong> (respeitando silenciamento manual,
+              ensurdecimento e campos de texto).{' '}
               {desktop && ptt.globalSupported
                 ? 'No app Windows, a tecla funciona também com jogos em tela cheia (exceto jogos executados como Administrador se o M&N não estiver elevado).'
                 : 'No navegador, o atalho funciona enquanto a aba estiver em foco e fecha automaticamente ao alternar de janela.'}

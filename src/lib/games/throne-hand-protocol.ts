@@ -43,13 +43,16 @@ export function readThroneHandContext(value: unknown, seat: number): ThroneHandC
       value.coringaLegalCardIds === undefined ? hiddenLegal : ids(value.coringaLegalCardIds);
   const canUseInfluence = flag(value.canUseInfluence),
     canUseManeuver = flag(value.canUseManeuver),
-    canUseCoringa =
-      value.canUseCoringa === undefined ? false : flag(value.canUseCoringa),
+    canUseCoringa = value.canUseCoringa === undefined ? false : flag(value.canUseCoringa),
     influenceBlocked = flag(value.influenceBlocked);
   const decreeId = record(value.decree) ? value.decree.id : null;
   const maxInfluence = decreeId === 'favor' ? 4 : 3;
   const influence = own.influence;
-  if (!Number.isInteger(influence) || (influence as number) < 0 || (influence as number) > maxInfluence)
+  if (
+    !Number.isInteger(influence) ||
+    (influence as number) < 0 ||
+    (influence as number) > maxInfluence
+  )
     throw invalid();
   if (!Array.isArray(value.plays) || value.plays.length > 4) throw invalid();
   const awaiting = context.phase === 'await-play' && turn === seat;

@@ -97,9 +97,14 @@ export function createThroneChoices(options: Options) {
   function valid(prompt: ThronePrompt, context: ThroneChoiceContext): boolean {
     if (context.phase !== prompt.kind) return false;
     if (
-      ['choose-law', 'usurp-law', 'choose-trump', 'usurp-target', 'usurp-give', 'usurp-pick'].includes(
-        prompt.kind,
-      ) &&
+      [
+        'choose-law',
+        'usurp-law',
+        'choose-trump',
+        'usurp-target',
+        'usurp-give',
+        'usurp-pick',
+      ].includes(prompt.kind) &&
       context.lastShadow !== context.you
     )
       return false;

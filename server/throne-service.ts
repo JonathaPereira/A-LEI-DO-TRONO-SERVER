@@ -491,11 +491,7 @@ export function createThroneService({
         `${council ? 'Conselho' : 'Rotação'}: quatro cartas ocultas foram passadas simultaneamente para a ${council ? 'direita' : 'esquerda'}.`,
       );
       broadcastGameState(room);
-      schedule(
-        room,
-        () => (council ? chooseFirstLawStage(room) : chooseNextLawStage(room)),
-        3500,
-      );
+      schedule(room, () => (council ? chooseFirstLawStage(room) : chooseNextLawStage(room)), 3500);
     }
   }
 
@@ -539,7 +535,8 @@ export function createThroneService({
       g.pending = null;
       schedule(
         room,
-        () => (kind === 'intelligence-ack' ? chooseFirstLawStage(room) : chooseUsurpedLawStage(room)),
+        () =>
+          kind === 'intelligence-ack' ? chooseFirstLawStage(room) : chooseUsurpedLawStage(room),
         180,
       );
     }
@@ -656,7 +653,8 @@ export function createThroneService({
     g.phase = 'usurp-law';
     g.pending = { kind: 'usurp-law', seat, options };
     broadcastGameState(room);
-    if (p.bot) schedule(room, () => applyUsurpedLaw(room, seat, options[rand(options.length)]), 450);
+    if (p.bot)
+      schedule(room, () => applyUsurpedLaw(room, seat, options[rand(options.length)]), 450);
     else
       sendPrompt(room, seat, {
         kind: 'usurp-law',
@@ -934,13 +932,7 @@ export function createThroneService({
             if (canUseInfluence(g, p, 2) && card.value >= 4 && card.value <= 9 && random() < 0.3) {
               const seekCrown = random() < 0.62;
               influenceAction =
-                law === 'revolta'
-                  ? seekCrown
-                    ? 'minus'
-                    : 'plus'
-                  : seekCrown
-                    ? 'plus'
-                    : 'minus';
+                law === 'revolta' ? (seekCrown ? 'minus' : 'plus') : seekCrown ? 'plus' : 'minus';
               modifier = influenceAction === 'plus' ? 3 : -3;
               p.influence -= 2;
             } else if (canUseInfluence(g, p, 1) && random() < 0.12) {
@@ -1504,8 +1496,7 @@ export function createThroneService({
     if (p.kind === 'decree') applyDecreeChoice(room, seat, p.options[rand(p.options.length)]);
     else if (p.kind === 'trump') applyTrump(room, seat, chooseBotTrump(gp));
     else if (p.kind === 'law') applyLawChoice(room, seat, p.options[rand(p.options.length)]);
-    else if (p.kind === 'usurp-law')
-      applyUsurpedLaw(room, seat, p.options[rand(p.options.length)]);
+    else if (p.kind === 'usurp-law') applyUsurpedLaw(room, seat, p.options[rand(p.options.length)]);
     else if (p.kind === 'usurp-target')
       applyUsurpTarget(room, seat, p.options[rand(p.options.length)]);
     else if (p.kind === 'usurp-give') {

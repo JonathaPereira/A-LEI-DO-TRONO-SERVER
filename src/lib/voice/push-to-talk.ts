@@ -147,7 +147,10 @@ export function normalizePttKey(value: unknown): string {
 export function clampPttReleaseDelay(value: unknown): number {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return DEFAULT_PTT_RELEASE_DELAY_MS;
-  return Math.max(MIN_PTT_RELEASE_DELAY_MS, Math.min(MAX_PTT_RELEASE_DELAY_MS, Math.round(numeric)));
+  return Math.max(
+    MIN_PTT_RELEASE_DELAY_MS,
+    Math.min(MAX_PTT_RELEASE_DELAY_MS, Math.round(numeric)),
+  );
 }
 
 export function formatPttKeyLabel(code: string): string {
@@ -201,7 +204,10 @@ export function createPushToTalk(options: PushToTalkOptions) {
   const warn = options.warn ?? ((error: unknown) => console.warn('[PushToTalk]', error));
   const isWindowFocused =
     options.isWindowFocused ??
-    (() => (typeof document !== 'undefined' && typeof document.hasFocus === 'function' ? document.hasFocus() : true));
+    (() =>
+      typeof document !== 'undefined' && typeof document.hasFocus === 'function'
+        ? document.hasFocus()
+        : true);
 
   const storedMode = options.storage.getItem(PTT_STORAGE_KEYS.mode);
   const storedKey = options.storage.getItem(PTT_STORAGE_KEYS.key);
