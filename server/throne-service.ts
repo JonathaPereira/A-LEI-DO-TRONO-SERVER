@@ -94,15 +94,13 @@ export function createThroneService({
   function playerSocketBySeat(room: ThroneRoom, seat: number) {
     return roomHumanBySeat(room, seat)?.ws || null;
   }
-  function clampCardValue(value: number) {
-    return Math.max(1, Math.min(12, Number(value) || 0));
-  }
   function playValue(play: ThroneServerPlay) {
-    return clampCardValue((play?.card?.value || 0) + (play?.modifier || 0));
+    return Rules.effective(play);
   }
   function influenceLabel(play: ThroneServerPlay) {
     if (!play?.influenceAction || play.influenceAction === 'none') return '';
     if (play.influenceAction === 'sigilo') return 'Sigilo';
+    if (play.influenceAction === 'coringa') return 'Coringa';
     return play.influenceAction === 'plus' ? 'Manobra +3' : 'Manobra -3';
   }
 
@@ -212,9 +210,6 @@ export function createThroneService({
   function prestige(p: ThroneMatchPlayer) {
     return p.totalCrowns + p.totalShadows + 2 * totalPairs(p);
   }
-  function rawAccumulated(p: ThroneMatchPlayer) {
-    return p.totalCrowns + p.totalShadows;
-  }
 
   function requestStart(ws: ThroneConnection) {
     if (closed) return;
@@ -269,7 +264,8 @@ export function createThroneService({
     const players = [0, 1, 2, 3].map((seat) => makeMatchPlayer(room, seat));
     let botIndex = 0;
     for (const p of players) if (p.bot) p.name = Bots.at(botIndex++);
-    const firstStarter = rand(4);
+    const initialShadow = rand(4);
+    const firstStarter = (initialShadow + 3) % 4;
     room.game = {
       token: crypto.randomUUID(),
       players,
@@ -279,11 +275,13 @@ export function createThroneService({
       decree: null,
       lawUsage: emptyLawUsage(),
       currentLaw: 'ordem',
+      previousLaw: null,
+      usurpedLaw: null,
       trump: null,
       declaredLeadSuit: null,
       leader: firstStarter,
       lastCrown: null,
-      lastShadow: null,
+      lastShadow: initialShadow,
       previousWinningSuit: null,
       plays: [],
       turn: null,
@@ -302,7 +300,7 @@ export function createThroneService({
       send(hp.ws, { type: 'game-started', seat: hp.seat, room: safeRoom(room), version: VERSION });
     broadcastLog(
       room,
-      `Partida online iniciada. ${players[firstStarter].name} foi sorteado para abrir a primeira rodada.`,
+      `Partida online iniciada. ${players[initialShadow].name} foi sorteado como Sombra inicial; ${players[firstStarter].name} (à sua direita) abrirá a 1ª vaza.`,
     );
     setupRound(room);
   }
@@ -325,11 +323,12 @@ export function createThroneService({
     g.phase = 'round-start';
     g.trick = 1;
     g.currentLaw = 'ordem';
+    g.previousLaw = null;
+    g.usurpedLaw = null;
     g.trump = null;
     g.declaredLeadSuit = null;
     g.lawUsage = emptyLawUsage();
     g.lastCrown = null;
-    g.lastShadow = null;
     g.previousWinningSuit = null;
     g.plays = [];
     g.turn = null;
@@ -342,17 +341,20 @@ export function createThroneService({
       for (let seat = 0; seat < 4; seat++) g.players[seat].hand.push(deck.pop()!);
     g.undealt = deck;
     for (const p of g.players) sortHand(p.hand);
-    broadcastLog(
-      room,
-      `Rodada ${g.round}: as cartas foram distribuídas. A primeira Lei será Ordem.`,
-    );
+    broadcastLog(room, `Rodada ${g.round}: as cartas foram distribuídas.`);
     chooseDecreeStage(room);
   }
   function chooseDecreeStage(room: ThroneRoom) {
     const g = room.game!;
-    const min = Math.min(...g.players.map(rawAccumulated));
-    const tied = g.players.filter((p) => rawAccumulated(p) === min);
-    const chooser = tied[rand(tied.length)];
+    let chooser: ThroneMatchPlayer;
+    if (g.round === 1 && g.lastShadow !== null) {
+      chooser = g.players[g.lastShadow];
+    } else {
+      const min = Math.min(...g.players.map(prestige));
+      const tied = g.players.filter((p) => prestige(p) === min);
+      chooser = tied[rand(tied.length)];
+      g.lastShadow = chooser.seat;
+    }
     const picks = chooseDecrees
       ? chooseDecrees(DECREES, room.id)
       : shuffle(DECREES)
@@ -387,9 +389,25 @@ export function createThroneService({
     else if (decreeId === 'espionagem') startIntelligence(room);
     else {
       if (decreeId === 'favor') for (const p of g.players) p.influence = 1;
-      beginTrick(room);
+      chooseFirstLawStage(room);
     }
     return true;
+  }
+  function chooseFirstLawStage(room: ThroneRoom) {
+    const g = room.game!,
+      seat = g.lastShadow ?? 0,
+      p = g.players[seat],
+      valid = safeThroneLawChoices(g, 1);
+    g.phase = 'choose-law';
+    g.pending = { kind: 'law', seat, options: valid, firstTrick: true };
+    broadcastGameState(room);
+    if (p.bot) schedule(room, () => applyLawChoice(room, seat, valid[rand(valid.length)]), 450);
+    else
+      sendPrompt(room, seat, {
+        kind: 'choose-law',
+        title: 'Escolha a 1ª Lei da rodada',
+        options: valid,
+      });
   }
   function startMultiCardStage(room: ThroneRoom, kind: 'reserva' | 'corte' | 'conselho') {
     const g = room.game!;
@@ -434,7 +452,7 @@ export function createThroneService({
       g.pending = null;
       broadcastLog(room, 'Todas as Casas separaram sua carta de Reserva.');
       broadcastGameState(room);
-      beginTrick(room);
+      chooseFirstLawStage(room);
       return;
     }
     if (p.kind === 'corte') {
@@ -449,7 +467,7 @@ export function createThroneService({
       g.pending = null;
       broadcastLog(room, 'Corte Aberta: cada Casa revelou uma carta.');
       broadcastGameState(room);
-      beginTrick(room);
+      chooseFirstLawStage(room);
       return;
     }
     if (p.kind === 'rotation' || p.kind === 'conselho') {
@@ -473,7 +491,11 @@ export function createThroneService({
         `${council ? 'Conselho' : 'Rotação'}: quatro cartas ocultas foram passadas simultaneamente para a ${council ? 'direita' : 'esquerda'}.`,
       );
       broadcastGameState(room);
-      schedule(room, () => (council ? beginTrick(room) : chooseNextLawStage(room)), 3500);
+      schedule(
+        room,
+        () => (council ? chooseFirstLawStage(room) : chooseNextLawStage(room)),
+        3500,
+      );
     }
   }
 
@@ -495,7 +517,7 @@ export function createThroneService({
     broadcastGameState(room);
     if (!g.pending.waiting.size) {
       g.pending = null;
-      beginTrick(room);
+      chooseFirstLawStage(room);
     }
   }
   function acknowledgePrivate(
@@ -517,11 +539,15 @@ export function createThroneService({
       g.pending = null;
       schedule(
         room,
-        () => (kind === 'intelligence-ack' ? beginTrick(room) : startTurns(room)),
+        () => (kind === 'intelligence-ack' ? chooseFirstLawStage(room) : chooseUsurpedLawStage(room)),
         180,
       );
     }
     return true;
+  }
+
+  function effectiveLaw(g: ThroneGame): ThroneLaw {
+    return g.currentLaw === 'usurpacao' ? g.usurpedLaw || 'ordem' : g.currentLaw;
   }
 
   function beginTrick(room: ThroneRoom) {
@@ -530,6 +556,7 @@ export function createThroneService({
     g.phase = 'trick-start';
     g.plays = [];
     g.trump = null;
+    g.usurpedLaw = null;
     g.declaredLeadSuit = null;
     g.turn = null;
     g.pending = null;
@@ -604,11 +631,11 @@ export function createThroneService({
   function usurpacaoGiveStage(room: ThroneRoom) {
     const g = room.game!,
       shadow = g.lastShadow === null ? undefined : g.players[g.lastShadow];
-    if (!shadow || !Rules.eligible(shadow.hand).length) return startTurns(room);
+    if (!shadow || !Rules.eligible(shadow.hand).length) return chooseUsurpedLawStage(room);
     const options = g.players
       .filter((p) => p.seat !== shadow.seat && Rules.eligible(p.hand).length)
       .map((p) => p.seat);
-    if (!options.length) return startTurns(room);
+    if (!options.length) return chooseUsurpedLawStage(room);
     g.phase = 'usurp-target';
     g.pending = { kind: 'usurp-target', seat: shadow.seat, options };
     broadcastGameState(room);
@@ -620,6 +647,37 @@ export function createThroneService({
         title: 'Usurpação — escolha uma Casa',
         options: options.map((seat) => ({ seat, name: g.players[seat].name })),
       });
+  }
+  function chooseUsurpedLawStage(room: ThroneRoom) {
+    const g = room.game!,
+      seat = g.lastShadow ?? 0,
+      p = g.players[seat],
+      options = Rules.usurpableLaws(g.previousLaw);
+    g.phase = 'usurp-law';
+    g.pending = { kind: 'usurp-law', seat, options };
+    broadcastGameState(room);
+    if (p.bot) schedule(room, () => applyUsurpedLaw(room, seat, options[rand(options.length)]), 450);
+    else
+      sendPrompt(room, seat, {
+        kind: 'usurp-law',
+        title: 'Usurpação — escolha a Lei a usurpar',
+        options,
+      });
+  }
+  function applyUsurpedLaw(room: ThroneRoom, seat: number, law: ThroneLaw) {
+    const g = room.game!,
+      p = g?.pending;
+    if (!p || p.kind !== 'usurp-law' || p.seat !== seat || !p.options.includes(law)) return false;
+    g.usurpedLaw = law;
+    g.pending = null;
+    broadcastLog(
+      room,
+      `Usurpação: ${g.players[seat].name} usurpou o efeito de ${lawName(law)} (sem gastar seus usos).`,
+    );
+    broadcastGameState(room);
+    if (law === 'estandarte') declareTrumpStage(room);
+    else startTurns(room);
+    return true;
   }
   function applyUsurpTarget(room: ThroneRoom, seat: number, targetSeat: number) {
     const g = room.game!,
@@ -734,7 +792,7 @@ export function createThroneService({
         room,
         () => {
           g.pending = null;
-          startTurns(room);
+          chooseUsurpedLawStage(room);
         },
         3200,
       );
@@ -790,7 +848,9 @@ export function createThroneService({
     return Rules.influenceBlocked(g, p);
   }
   function leadSuit(g: ThroneGame) {
-    return g.declaredLeadSuit || g.plays[0]?.card?.suit || null;
+    if (g.declaredLeadSuit) return g.declaredLeadSuit;
+    const first = g.plays[0];
+    return first ? Rules.playSuit(first) : null;
   }
   function legalCards(g: ThroneGame, p: ThroneMatchPlayer) {
     let cards = [...p.hand];
@@ -800,8 +860,9 @@ export function createThroneService({
       if (alt.length) cards = alt;
     }
     if (g.plays.length === 0) return cards;
-    if (['ordem', 'estandarte', 'revolta', 'usurpacao'].includes(g.currentLaw)) {
-      return Rules.followCards(cards, g.currentLaw, leadSuit(g), g.trump);
+    const law = effectiveLaw(g);
+    if (['ordem', 'estandarte', 'revolta', 'usurpacao'].includes(law)) {
+      return Rules.followCards(cards, law, leadSuit(g), g.trump);
     }
     return cards;
   }
@@ -813,12 +874,17 @@ export function createThroneService({
   function influenceLegalCards(g: ThroneGame, p: ThroneMatchPlayer) {
     return legalCards(g, p).filter((c) => c.publicReason !== 'Corte Aberta');
   }
+  function coringaLegalCards(g: ThroneGame, p: ThroneMatchPlayer) {
+    if (g.decree?.id === 'reserva' && g.trick === 10 && p.reserve) return [];
+    return p.hand.filter((c) => c.publicReason !== 'Corte Aberta');
+  }
   function chooseBotPlay(g: ThroneGame, legal: ThroneServerCard[]) {
     const sorted = [...legal].sort((a, b) => a.value - b.value),
       seek = random() < 0.55;
-    if (g.currentLaw === 'revolta') return seek ? sorted[0] : sorted[sorted.length - 1];
-    if (g.currentLaw === 'anarquia') return seek ? sorted[sorted.length - 1] : sorted[0];
-    if (g.currentLaw === 'estandarte' && g.trump) {
+    const law = effectiveLaw(g);
+    if (law === 'revolta') return seek ? sorted[0] : sorted[sorted.length - 1];
+    if (law === 'anarquia') return seek ? sorted[sorted.length - 1] : sorted[0];
+    if (law === 'estandarte' && g.trump) {
       const tr = legal.filter((c) => c.suit === g.trump).sort((a, b) => a.value - b.value);
       if (seek && tr.length) return tr[tr.length - 1];
     }
@@ -864,10 +930,11 @@ export function createThroneService({
             modifier = 0,
             declaredSuit: ThroneSuit | null = null;
           if (card.publicReason !== 'Corte Aberta' && !influenceBlocked(g, p)) {
+            const law = effectiveLaw(g);
             if (canUseInfluence(g, p, 2) && card.value >= 4 && card.value <= 9 && random() < 0.3) {
               const seekCrown = random() < 0.62;
               influenceAction =
-                g.currentLaw === 'revolta'
+                law === 'revolta'
                   ? seekCrown
                     ? 'minus'
                     : 'plus'
@@ -902,7 +969,9 @@ export function createThroneService({
     if (!g || g.phase !== 'await-play' || g.turn !== seat) return false;
     const p = g.players[seat];
     if (p.bot) return false;
-    const legal = legalCards(g, p);
+    const action = msg.influenceAction || (msg.hidden ? 'sigilo' : 'none');
+    const isCoringa = action === 'coringa';
+    const legal = isCoringa ? coringaLegalCards(g, p) : legalCards(g, p);
     const card = legal.find((c) => c.id === msg.cardId);
     if (!card)
       return (
@@ -913,12 +982,41 @@ export function createThroneService({
         }),
         false
       );
-    const action = msg.influenceAction || (msg.hidden ? 'sigilo' : 'none');
-    const hidden = action !== 'none',
-      cost = action === 'sigilo' ? 1 : hidden ? 2 : 0,
+    const hidden = action !== 'none' && !isCoringa,
+      cost = action === 'sigilo' ? 1 : action === 'coringa' ? 3 : hidden ? 2 : 0,
       modifier = action === 'plus' ? 3 : action === 'minus' ? -3 : 0;
     const declaredSuit = msg.declaredSuit || null;
-    if (hidden) {
+    if (isCoringa) {
+      if (!canUseInfluence(g, p, 3))
+        return (
+          sendToSeat(room, seat, {
+            type: 'error',
+            code: 'NO_INFLUENCE',
+            message: 'Você precisa de 3 Influências para jogar como Coringa.',
+          }),
+          false
+        );
+      if (card.publicReason === 'Corte Aberta')
+        return (
+          sendToSeat(room, seat, {
+            type: 'error',
+            code: 'CORTE_INFLUENCE_BLOCKED',
+            message: 'A carta revelada pela Corte Aberta não pode usar Influência.',
+          }),
+          false
+        );
+      if (!declaredSuit || !SUITS.includes(declaredSuit))
+        return (
+          sendToSeat(room, seat, {
+            type: 'error',
+            code: 'BAD_DECLARATION',
+            message: 'Ao jogar como Coringa, escolha o naipe que a carta assumirá.',
+          }),
+          false
+        );
+      if (g.plays.length === 0) g.declaredLeadSuit = declaredSuit;
+      p.influence -= 3;
+    } else if (hidden) {
       if (!canUseInfluence(g, p, cost))
         return (
           sendToSeat(room, seat, {
@@ -999,11 +1097,12 @@ export function createThroneService({
       hidden,
       influenceAction,
       modifier,
+      ...(influenceAction === 'coringa' && declaredSuit ? { declaredSuit } : {}),
       order: g.plays.length,
     };
     g.plays.push(play);
     if (influenceAction !== 'none') {
-      const cost = influenceAction === 'sigilo' ? 1 : 2;
+      const cost = influenceAction === 'sigilo' ? 1 : influenceAction === 'coringa' ? 3 : 2;
       broadcastGameEvent(room, {
         event: 'influence-used',
         playerId: p.seat,
@@ -1015,7 +1114,7 @@ export function createThroneService({
       });
       broadcastLog(
         room,
-        `<strong>Influência:</strong> ${p.name} usou <strong>${influenceLabel(play)}</strong>${declaredSuit ? ` e anunciou ${suitName(declaredSuit)}` : ''}.`,
+        `<strong>Influência:</strong> ${p.name} usou <strong>${influenceLabel(play)}</strong>${declaredSuit ? ` (${suitName(declaredSuit)})` : ''}.`,
       );
     }
     broadcastGameEvent(room, {
@@ -1026,7 +1125,12 @@ export function createThroneService({
       declaredSuit: declaredSuit || null,
       isReserve,
     });
-    if (hidden && g.plays.length === 1 && declaredSuit)
+    if (influenceAction === 'coringa' && declaredSuit)
+      broadcastLog(
+        room,
+        `${p.name} jogou ${suitName(card.suit)} ${card.value} aberta como Coringa (${suitName(declaredSuit)}).`,
+      );
+    else if (hidden && g.plays.length === 1 && declaredSuit)
       broadcastLog(
         room,
         `${p.name} anunciou ${suitName(declaredSuit)} e abriu com uma carta oculta usando Influência.`,
@@ -1049,7 +1153,7 @@ export function createThroneService({
   }
 
   function evaluateTrick(g: ThroneGame) {
-    return Rules.evaluate(g.plays, g.currentLaw, leadSuit(g), g.trump);
+    return Rules.evaluate(g.plays, effectiveLaw(g), leadSuit(g), g.trump);
   }
 
   function resolveTrick(room: ThroneRoom) {
@@ -1064,11 +1168,12 @@ export function createThroneService({
     cp.totalCrowns++;
     sp.roundShadows++;
     sp.totalShadows++;
+    const influenceCap = Rules.maxInfluence(g.decree);
     const influenceGains = [];
     for (const p of g.players) {
       if (p.seat !== cp.seat && p.seat !== sp.seat) {
         const before = p.influence;
-        p.influence = Math.min(2, p.influence + 1);
+        p.influence = Math.min(influenceCap, p.influence + 1);
         if (p.influence > before) influenceGains.push({ seat: p.seat, after: p.influence });
       }
     }
@@ -1079,14 +1184,18 @@ export function createThroneService({
       cp.crownStreak = 1;
     }
     const revealedPlays = g.plays.map((x) => ({ ...x, hidden: false }));
+    const crownSuit = Rules.playSuit(crown),
+      shadowSuit = Rules.playSuit(shadow);
     g.lastCrown = cp.seat;
     g.lastShadow = sp.seat;
-    g.previousWinningSuit = crown.card.suit;
+    g.previousLaw = g.currentLaw;
+    g.previousWinningSuit = crownSuit;
     g.leader = cp.seat;
     g.phase = 'trick-result';
     broadcastGameEvent(room, {
       event: 'trick-result',
       law: g.currentLaw,
+      usurpedLaw: g.usurpedLaw,
       crownId: cp.seat,
       shadowId: sp.seat,
       revealedPlays,
@@ -1100,9 +1209,13 @@ export function createThroneService({
     const shadowShown = shadow.modifier
       ? `${shadow.card.value} ${shadow.modifier > 0 ? '+3' : '-3'} → ${shadowValue}`
       : `${shadow.card.value}`;
+    const activeLawLabel =
+      g.currentLaw === 'usurpacao' && g.usurpedLaw
+        ? `Usurpação (${lawName(g.usurpedLaw)})`
+        : lawName(g.currentLaw);
     broadcastLog(
       room,
-      `${lawName(g.currentLaw)} — Coroa: ${cp.name} (${suitName(crown.card.suit)} ${crownShown}). Sombra: ${sp.name} (${suitName(shadow.card.suit)} ${shadowShown})${g.currentLaw === 'estandarte' && g.trump ? ` • Trunfo: ${suitName(g.trump)}` : ''}.`,
+      `${activeLawLabel} — Coroa: ${cp.name} (${suitName(crownSuit)} ${crownShown}). Sombra: ${sp.name} (${suitName(shadowSuit)} ${shadowShown})${effectiveLaw(g) === 'estandarte' && g.trump ? ` • Trunfo: ${suitName(g.trump)}` : ''}.`,
     );
     broadcastGameState(room, true);
     schedule(room, () => afterTrickAnimation(room, sameCrown), 6400);
@@ -1167,21 +1280,27 @@ export function createThroneService({
   }
   function startRotationStage(room: ThroneRoom) {
     const g = room.game!;
+    const cardsCount = g.players[0]?.hand.length || 0;
     g.phase = 'rotation';
-    g.pending = { kind: 'rotation', waiting: new Set(), choices: new Map() };
-    for (const p of g.players) {
-      if (p.bot) g.pending.choices.set(p.seat, p.hand[rand(p.hand.length)].id);
-      else {
-        g.pending.waiting.add(p.seat);
-        sendPrompt(room, p.seat, {
-          kind: 'rotation',
-          title: `Rotação — fim da vaza ${g.trick}`,
-          cardIds: p.hand.map((c) => c.id),
-        });
-      }
-    }
+    g.pending = null;
+    Rules.rotateHands(g.players, 1);
+    for (const pl of g.players) sortHand(pl.hand);
+    broadcastGameEvent(room, {
+      event: 'exchange',
+      kind: 'rotation',
+      moves: g.players.map((pl) => ({
+        from: pl.seat,
+        to: (pl.seat + 1) % 4,
+        label: `${pl.name} → ${g.players[(pl.seat + 1) % 4].name}`,
+      })),
+      title: `Rotação — antes da vaza ${g.trick + 1}`,
+    });
+    broadcastLog(
+      room,
+      `Rotação: todas as mãos restantes (${cardsCount} carta${cardsCount > 1 ? 's' : ''}) foram passadas simultaneamente para a esquerda.`,
+    );
     broadcastGameState(room);
-    maybeFinishMultiStage(room);
+    schedule(room, () => chooseNextLawStage(room), 3500);
   }
   function chooseNextLawStage(room: ThroneRoom) {
     const g = room.game!,
@@ -1204,10 +1323,16 @@ export function createThroneService({
     const g = room.game!,
       p = g?.pending;
     if (!p || p.kind !== 'law' || p.seat !== seat || !p.options.includes(law)) return false;
+    const isFirstTrick = !!p.firstTrick;
     g.currentLaw = law;
     g.pending = null;
-    g.trick++;
-    broadcastLog(room, `${g.players[seat].name}, como Sombra, escolheu ${lawName(law)}.`);
+    if (!isFirstTrick) g.trick++;
+    broadcastLog(
+      room,
+      isFirstTrick
+        ? `${g.players[seat].name} escolheu ${lawName(law)} como 1ª Lei da rodada.`
+        : `${g.players[seat].name}, como Sombra, escolheu ${lawName(law)}.`,
+    );
     beginTrick(room);
     return true;
   }
@@ -1227,7 +1352,7 @@ export function createThroneService({
     broadcastGameEvent(room, { event: 'round-ended', round: g.round, scores });
     broadcastGameState(room);
     if (g.round >= 3) return schedule(room, () => endGame(room), 3500);
-    const nextStarter = (g.lastCrown! + 1) % 4;
+    const nextStarter = g.lastCrown!;
     schedule(
       room,
       () => {
@@ -1235,7 +1360,7 @@ export function createThroneService({
         g.leader = nextStarter;
         broadcastLog(
           room,
-          `${g.players[nextStarter].name} iniciará a nova rodada por estar à esquerda do vencedor da 10ª vaza.`,
+          `${g.players[nextStarter].name} iniciará a nova rodada por ter conquistado a Coroa da 10ª vaza.`,
         );
         setupRound(room);
       },
@@ -1311,6 +1436,8 @@ export function createThroneService({
     else if (command.action === 'choose-trump') ok = applyTrump(room, seat, command.payload.value);
     else if (command.action === 'choose-law')
       ok = applyLawChoice(room, seat, command.payload.value);
+    else if (command.action === 'usurp-law')
+      ok = applyUsurpedLaw(room, seat, command.payload.value);
     else if (command.action === 'usurp-target')
       ok = applyUsurpTarget(room, seat, command.payload.targetSeat);
     else if (command.action === 'usurp-give')
@@ -1377,6 +1504,8 @@ export function createThroneService({
     if (p.kind === 'decree') applyDecreeChoice(room, seat, p.options[rand(p.options.length)]);
     else if (p.kind === 'trump') applyTrump(room, seat, chooseBotTrump(gp));
     else if (p.kind === 'law') applyLawChoice(room, seat, p.options[rand(p.options.length)]);
+    else if (p.kind === 'usurp-law')
+      applyUsurpedLaw(room, seat, p.options[rand(p.options.length)]);
     else if (p.kind === 'usurp-target')
       applyUsurpTarget(room, seat, p.options[rand(p.options.length)]);
     else if (p.kind === 'usurp-give') {
@@ -1417,6 +1546,7 @@ export function createThroneService({
       card: revealPlays || !pl.hidden || pl.playerId === viewerSeat ? pl.card : null,
       modifier: pl.modifier || 0,
       influenceAction: pl.influenceAction || 'none',
+      ...(pl.declaredSuit ? { declaredSuit: pl.declaredSuit } : {}),
     }));
     const legal =
       g.phase === 'await-play' && g.turn === viewerSeat
@@ -1426,6 +1556,10 @@ export function createThroneService({
       g.phase === 'await-play' && g.turn === viewerSeat && canUseInfluence(g, viewer, 1)
         ? influenceLegalCards(g, viewer).map((c) => c.id)
         : [];
+    const coringaLegal =
+      g.phase === 'await-play' && g.turn === viewerSeat && canUseInfluence(g, viewer, 3)
+        ? coringaLegalCards(g, viewer).map((c) => c.id)
+        : [];
     return {
       online: true,
       youSeat: viewerSeat,
@@ -1433,6 +1567,7 @@ export function createThroneService({
       trick: g.trick,
       phase: g.phase,
       currentLaw: g.currentLaw,
+      usurpedLaw: g.usurpedLaw,
       lawUsage: g.lawUsage,
       trump: g.trump,
       declaredLeadSuit: g.declaredLeadSuit,
@@ -1447,6 +1582,7 @@ export function createThroneService({
       players,
       legalCardIds: legal,
       influenceLegalCardIds: influenceLegal,
+      coringaLegalCardIds: coringaLegal,
       canUseInfluence:
         g.phase === 'await-play' &&
         g.turn === viewerSeat &&
@@ -1457,6 +1593,11 @@ export function createThroneService({
         g.turn === viewerSeat &&
         canUseInfluence(g, viewer, 2) &&
         influenceLegal.length > 0,
+      canUseCoringa:
+        g.phase === 'await-play' &&
+        g.turn === viewerSeat &&
+        canUseInfluence(g, viewer, 3) &&
+        coringaLegal.length > 0,
       influenceBlocked: influenceBlocked(g, viewer),
       intelligence: viewer.intelligence || null,
     };

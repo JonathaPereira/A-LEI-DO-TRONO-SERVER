@@ -27,6 +27,7 @@ export interface ThroneLocalPlay {
   hidden: boolean;
   influenceAction: ThroneInfluenceAction;
   modifier: number;
+  declaredSuit?: ThroneSuit | null;
   order: number;
 }
 export interface ThroneLocalRoom {
@@ -42,6 +43,8 @@ export interface ThroneLocalState {
   decree: ThroneChoiceRules['decrees'][number] | null;
   lawUsage: Record<ThroneLaw, number>;
   currentLaw: ThroneLaw;
+  previousLaw: ThroneLaw | null;
+  usurpedLaw: ThroneLaw | null;
   trump: ThroneSuit | null;
   firstRoundStarter: number;
   leader: number;

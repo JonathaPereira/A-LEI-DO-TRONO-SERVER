@@ -97,7 +97,7 @@ export function createThroneChoices(options: Options) {
   function valid(prompt: ThronePrompt, context: ThroneChoiceContext): boolean {
     if (context.phase !== prompt.kind) return false;
     if (
-      ['choose-law', 'choose-trump', 'usurp-target', 'usurp-give', 'usurp-pick'].includes(
+      ['choose-law', 'usurp-law', 'choose-trump', 'usurp-target', 'usurp-give', 'usurp-pick'].includes(
         prompt.kind,
       ) &&
       context.lastShadow !== context.you
@@ -107,6 +107,7 @@ export function createThroneChoices(options: Options) {
     switch (prompt.kind) {
       case 'choose-decree':
       case 'choose-trump':
+      case 'usurp-law':
         return true;
       case 'choose-law':
         return prompt.options.every((law) => context.lawUsage[law] < 2);
@@ -211,6 +212,7 @@ export function createThroneChoices(options: Options) {
       case 'choose-decree':
       case 'choose-trump':
       case 'choose-law':
+      case 'usurp-law':
         if (typeof value !== 'string' || !(prompt.options as readonly string[]).includes(value))
           return false;
         payload = { value };
@@ -296,7 +298,11 @@ export function createThroneChoices(options: Options) {
       }
     },
     preview(show: boolean) {
-      if (!disposed && state.prompt?.kind === 'choose-law' && !state.pending)
+      if (
+        !disposed &&
+        (state.prompt?.kind === 'choose-law' || state.prompt?.kind === 'usurp-law') &&
+        !state.pending
+      )
         update({ preview: show });
     },
     refresh: sync,

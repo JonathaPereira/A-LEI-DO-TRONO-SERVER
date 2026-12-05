@@ -51,6 +51,7 @@ export interface ThroneServerPlay {
   hidden: boolean;
   influenceAction: ThroneInfluenceAction;
   modifier: number;
+  declaredSuit?: ThroneSuit | null;
   order: number;
 }
 export interface ThroneMultiChoice {
@@ -70,7 +71,8 @@ export type ThronePending =
   | ThronePrivateAck
   | (SeatChoice & { kind: 'decree'; options: Array<ThroneChoiceRules['decrees'][number]['id']> })
   | (SeatChoice & { kind: 'trump'; options: ThroneSuit[] })
-  | (SeatChoice & { kind: 'law'; options: ThroneLaw[] })
+  | (SeatChoice & { kind: 'law'; options: ThroneLaw[]; firstTrick?: boolean })
+  | (SeatChoice & { kind: 'usurp-law'; options: ThroneLaw[] })
   | (SeatChoice & { kind: 'usurp-target'; options: number[] })
   | (SeatChoice & { kind: 'usurp-give'; shadow: number; target: number; eligibleIds: string[] })
   | (SeatChoice & {
@@ -89,6 +91,8 @@ export interface ThroneGame {
   decree: ThroneChoiceRules['decrees'][number] | null;
   lawUsage: Record<ThroneLaw, number>;
   currentLaw: ThroneLaw;
+  previousLaw: ThroneLaw | null;
+  usurpedLaw: ThroneLaw | null;
   trump: ThroneSuit | null;
   declaredLeadSuit: ThroneSuit | null;
   leader: number;
@@ -112,6 +116,7 @@ export interface ThroneGame {
     | 'usurp-give'
     | 'usurp-pick'
     | 'usurp-reveal'
+    | 'usurp-law'
     | 'await-play'
     | 'resolve'
     | 'trick-result'

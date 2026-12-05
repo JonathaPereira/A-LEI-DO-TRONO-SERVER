@@ -47,6 +47,7 @@ export const thronePhases = [
   'usurp-give',
   'usurp-pick',
   'usurp-reveal',
+  'usurp-law',
   'await-play',
   'resolve',
   'trick-result',
@@ -184,6 +185,7 @@ export function readThronePrompt(value: unknown): ThronePrompt {
         options: unique(array(raw.options, (v) => member(v, throneSuits), 1, 4)),
       });
     case 'choose-law':
+    case 'usurp-law':
       return freezeGame({
         ...common,
         kind: raw.kind,

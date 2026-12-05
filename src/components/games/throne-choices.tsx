@@ -34,6 +34,12 @@ function copy(prompt: ThronePrompt): [string, string, string] {
         'Escolha a próxima Lei',
         'Como Sombra, você controla a Lei da próxima vaza. Antes de decidir, você pode consultar sua mão.',
       ];
+    case 'usurp-law':
+      return [
+        '☾',
+        'Usurpação — escolha a Lei',
+        'Usurpe o efeito de qualquer outra Lei (disponível ou já esgotada, sem gastar os usos dela), exceto a Lei da vaza anterior.',
+      ];
     case 'usurp-target':
       return [
         '☾',
@@ -61,7 +67,7 @@ function copy(prompt: ThronePrompt): [string, string, string] {
     case 'choose-corte':
       return ['♛', 'Corte Aberta', 'Escolha a carta que ficará pública até ser usada.'];
     case 'rotation':
-      return ['♛', 'Rotação', 'Escolha 1 carta para passar ao jogador à esquerda.'];
+      return ['♛', 'Rotação', 'Sua mão restante será passada ao jogador à esquerda.'];
     case 'challenge':
       return ['♛', 'Desafio', 'Sua Coroa exige um preço: revele 1 carta da sua mão.'];
     case 'usurp-give':
@@ -139,6 +145,22 @@ export function ThroneChoiceDialog({
             <img src={rules.laws[id].img} alt={rules.laws[id].name} />
             <strong>{rules.laws[id].name}</strong>
             <small>Restam {2 - c.lawUsage[id]} uso(s) antes desta escolha.</small>
+          </button>
+        ));
+      case 'usurp-law':
+        return p.options.map((id) => (
+          <button
+            key={id}
+            type="button"
+            className="choice-card"
+            disabled={s.pending}
+            data-law={id}
+            onClick={() => choose(id)}
+            title={rules.laws[id].description}
+          >
+            <img src={rules.laws[id].img} alt={rules.laws[id].name} />
+            <strong>{rules.laws[id].name}</strong>
+            <small>Efeito usurpado sem gastar os usos desta Lei.</small>
           </button>
         ));
       case 'usurp-target':

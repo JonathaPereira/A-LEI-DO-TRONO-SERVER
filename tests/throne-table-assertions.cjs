@@ -161,7 +161,7 @@ async function exerciseThroneTableControls(page) {
   await assertThroneTable(page);
   await expect(page.locator('.table-card-slot .card-face')).toHaveCount(4);
   await expect(page.locator('#tableCard0 .maneuver-badge')).toHaveText('+3 → 4');
-  await expect(page.locator('#tableCard1 .maneuver-badge')).toHaveText('-3 → 1');
+  await expect(page.locator('#tableCard1 .maneuver-badge')).toHaveText('-3 → -1');
   await page.screenshot({ path: 'artifacts/throne-table-local-controls.png' });
   await page.evaluate(() => {
     const s = window.__tableControlProjection;

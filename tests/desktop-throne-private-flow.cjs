@@ -47,8 +47,25 @@ async function exerciseThronePrivate({ page, receiver, apps }) {
   await expect(page.locator('#thronePrivateDialog')).toBeVisible();
   await page.screenshot({ path: 'artifacts/throne-private-electron.png' });
   for (const client of [page, receiver]) await client.locator('#thronePrivateContinue').click();
+  for (let attempt = 0; attempt < 30; attempt++) {
+    let answered = false;
+    for (const client of [page, receiver]) {
+      const prompt = await client.evaluate(() => window.TronoThroneChoices.getSnapshot().prompt);
+      if (prompt?.kind === 'choose-law') {
+        await client.locator('#throneChoiceDialog [data-law="ordem"]').click();
+        answered = true;
+      }
+    }
+    if (
+      answered ||
+      (await page.evaluate(() => window.TronoThroneTable.getSnapshot()?.phase === 'await-play'))
+    )
+      break;
+    await page.waitForTimeout(40);
+  }
   for (const [index, client] of [page, receiver].entries()) {
     await expect(client.locator('#thronePrivateDialog')).toBeHidden();
+    await expect(client.locator('#throneChoiceDialog')).toBeHidden();
     const app = apps[index];
     const original = await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0].getContentSize(),

@@ -1,7 +1,8 @@
 'use client';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import type { VoiceSettings, VoiceSettingsSnapshot } from '../../lib/voice/settings';
+import { isValidPttKey, mouseButtonToPttKey } from '../../lib/voice/push-to-talk';
 import { AppIcon as Icon } from '../application/icons';
 import { SCREEN_FORMATS, SCREEN_BITRATES } from '../../lib/voice/quality-policy';
 
@@ -124,7 +125,40 @@ export function VoiceAudioSettings({
 }) {
   const state = useSettings(client),
     controls = state.controls,
+    ptt = state.pushToTalk,
     [noise, detail] = noisePresentation(state);
+
+  useEffect(() => {
+    if (!ptt.recording) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.code === 'Escape') {
+        client.setPttRecording(false);
+        return;
+      }
+      if (isValidPttKey(event.code)) {
+        void client.setPttKey(event.code);
+        client.setPttRecording(false);
+      }
+    };
+    const onMouseDown = (event: MouseEvent) => {
+      const code = mouseButtonToPttKey(event.button);
+      if (!code) return;
+      event.preventDefault();
+      event.stopPropagation();
+      void client.setPttKey(code);
+      client.setPttRecording(false);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('mousedown', onMouseDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('mousedown', onMouseDown, true);
+      client.setPttRecording(false);
+    };
+  }, [ptt.recording, client]);
+
   return (
     <>
       <div className="settings-section-heading">
@@ -175,6 +209,68 @@ export function VoiceAudioSettings({
           Volumes individuais de outros usuários aparecem nos participantes quando você entra na
           chamada.
         </p>
+      </div>
+      <div className="mn-ptt-controls" aria-label="Modo de entrada do microfone">
+        <label>
+          <span>Modo de entrada</span>
+          <select
+            id="voiceInputModeSelect"
+            value={ptt.mode}
+            onChange={(event) => {
+              void client.setVoiceInputMode(event.target.value);
+            }}
+          >
+            <option value="vad">Detecção de voz (padrão)</option>
+            <option value="ptt">Push-to-Talk (Aperte para falar)</option>
+          </select>
+        </label>
+        {ptt.mode === 'ptt' && (
+          <div className="mn-ptt-options">
+            <div className="mn-ptt-key-row">
+              <span>Tecla do Push-to-Talk</span>
+              <button
+                id="pttKeyRecordBtn"
+                type="button"
+                className={
+                  'royal-btn settings-secondary' +
+                  (ptt.recording ? ' ptt-recording' : ptt.active ? ' noise-active' : '')
+                }
+                aria-pressed={ptt.recording}
+                onClick={() => client.setPttRecording(!ptt.recording)}
+              >
+                {ptt.recording
+                  ? 'Pressione uma tecla ou botão lateral… (Esc cancela)'
+                  : `Definir tecla: ${ptt.keyLabel}`}
+              </button>
+            </div>
+            <label className="mn-gain-label">
+              <span>Atraso ao soltar</span>
+              <output id="pttReleaseDelayValue">{ptt.releaseDelayMs} ms</output>
+              <input
+                id="pttReleaseDelaySlider"
+                type="range"
+                min={0}
+                max={500}
+                step={25}
+                value={Math.min(500, ptt.releaseDelayMs)}
+                onInput={(event) => {
+                  void client.setPttReleaseDelay(event.currentTarget.value);
+                }}
+                onChange={(event) => {
+                  void client.setPttReleaseDelay(event.target.value);
+                }}
+              />
+            </label>
+            <small id="pttModeHelp" className="noise-suppression-status">
+              No modo Push-to-Talk o microfone fica fechado em repouso e abre apenas enquanto você
+              segura <strong>{ptt.keyLabel}</strong> (respeitando silenciamento manual, ensurdecimento
+              e campos de texto).{' '}
+              {desktop && ptt.globalSupported
+                ? 'No app Windows, a tecla funciona também com jogos em tela cheia (exceto jogos executados como Administrador se o M&N não estiver elevado).'
+                : 'No navegador, o atalho funciona enquanto a aba estiver em foco e fecha automaticamente ao alternar de janela.'}
+            </small>
+          </div>
+        )}
       </div>
       <button
         id="noiseSuppressionBtn"

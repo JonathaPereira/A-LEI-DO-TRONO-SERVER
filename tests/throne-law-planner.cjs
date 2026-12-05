@@ -65,6 +65,17 @@ test('all decrees except Reserva retain the same plan, and impossible counters f
     'peso',
   ])
     assert.deepEqual(safeThroneLawChoices({ ...game, decree: { id } }, 2), expected);
+  assert.deepEqual(
+    safeThroneLawChoices(
+      {
+        currentLaw: null,
+        lawUsage: { ordem: 0, estandarte: 0, revolta: 0, anarquia: 0, usurpacao: 0 },
+        decree: null,
+      },
+      1,
+    ),
+    laws,
+  );
   assert.deepEqual(game, before);
   for (const trick of [0, 1, 12, 2.5]) assert.throws(() => safeThroneLawChoices(game, trick));
   for (const value of [-1, 3, 1.5, undefined])

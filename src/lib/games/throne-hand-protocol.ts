@@ -38,23 +38,32 @@ export function readThroneHandContext(value: unknown, seat: number): ThroneHandC
   const turn = position(value.turn),
     leader = position(value.leader);
   const legal = ids(value.legalCardIds),
-    hiddenLegal = ids(value.influenceLegalCardIds);
+    hiddenLegal = ids(value.influenceLegalCardIds),
+    coringaLegal =
+      value.coringaLegalCardIds === undefined ? hiddenLegal : ids(value.coringaLegalCardIds);
   const canUseInfluence = flag(value.canUseInfluence),
     canUseManeuver = flag(value.canUseManeuver),
+    canUseCoringa =
+      value.canUseCoringa === undefined ? false : flag(value.canUseCoringa),
     influenceBlocked = flag(value.influenceBlocked);
+  const decreeId = record(value.decree) ? value.decree.id : null;
+  const maxInfluence = decreeId === 'favor' ? 4 : 3;
   const influence = own.influence;
-  if (!Number.isInteger(influence) || (influence as number) < 0 || (influence as number) > 2)
+  if (!Number.isInteger(influence) || (influence as number) < 0 || (influence as number) > maxInfluence)
     throw invalid();
   if (!Array.isArray(value.plays) || value.plays.length > 4) throw invalid();
   const awaiting = context.phase === 'await-play' && turn === seat;
   if (
-    (!awaiting && (legal.length || hiddenLegal.length || canUseInfluence || canUseManeuver)) ||
+    (!awaiting &&
+      (legal.length || hiddenLegal.length || canUseInfluence || canUseManeuver || canUseCoringa)) ||
     hiddenLegal.some(
       (id) =>
         !legal.includes(id) || cards.find((c) => c.id === id)!.publicReason === 'Corte Aberta',
     ) ||
+    coringaLegal.some((id) => cards.find((c) => c.id === id)!.publicReason === 'Corte Aberta') ||
     (canUseInfluence && (influenceBlocked || (influence as number) < 1 || !hiddenLegal.length)) ||
-    (canUseManeuver && (!canUseInfluence || influence !== 2))
+    (canUseManeuver && (!canUseInfluence || (influence as number) < 2)) ||
+    (canUseCoringa && (influenceBlocked || (influence as number) < 3 || !coringaLegal.length))
   )
     throw invalid();
   const decreeName = record(value.decree) ? value.decree.name : null;
@@ -71,10 +80,13 @@ export function readThroneHandContext(value: unknown, seat: number): ThroneHandC
     hand: context.hand,
     reserve: context.reserve,
     influence: influence as number,
+    maxInfluence,
     legal,
     hiddenLegal,
+    coringaLegal,
     canUseInfluence,
     canUseManeuver,
+    canUseCoringa,
     influenceBlocked,
     decreeName: (decreeName as string | null) || 'Decreto',
   });

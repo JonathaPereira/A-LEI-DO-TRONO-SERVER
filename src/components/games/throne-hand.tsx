@@ -5,7 +5,13 @@ import { throneSuits } from '../../lib/games/throne-choice-protocol';
 import { GameDialog } from './game-dialog';
 
 const names = { cetro: 'Cetro', chave: 'Chave', lamina: 'Lâmina', mascara: 'Máscara' };
-const actions = { none: 'Nenhuma', sigilo: 'Sigilo', plus: 'Manobra +3', minus: 'Manobra -3' };
+const actions = {
+  none: 'Nenhuma',
+  sigilo: 'Sigilo',
+  plus: 'Manobra +3',
+  minus: 'Manobra -3',
+  coringa: 'Coringa',
+};
 export function ThroneHandContents({
   controller,
   dialogHost,
@@ -25,14 +31,18 @@ export function ThroneHandContents({
     demo = local && s.mode === mode && s.demo,
     dialogId = local ? 'throneLocalHandDialog' : 'throneHandDialog';
   const awaiting = !!c && !c.automaticReserve && c.phase === 'await-play' && c.turn === c.you,
-    usable = awaiting && c.canUseInfluence && !s.pending,
-    hidden = !!c && s.action !== 'none';
+    usable = awaiting && (c.canUseInfluence || c.canUseCoringa) && !s.pending,
+    isCoringa = !!c && s.action === 'coringa',
+    hidden = !!c && s.action !== 'none' && !isCoringa,
+    usingInfluence = !!c && s.action !== 'none';
   const legal = c
-    ? hidden
-      ? c.hiddenLegal.filter(
-          (id) => !c.opening || c.hand.find((card) => card.id === id)?.suit === s.declaredSuit,
-        )
-      : c.legal
+    ? isCoringa
+      ? c.coringaLegal
+      : hidden
+        ? c.hiddenLegal.filter(
+            (id) => !c.opening || c.hand.find((card) => card.id === id)?.suit === s.declaredSuit,
+          )
+        : c.legal
     : [];
   const hand = c ? [...c.hand] : [];
   if (s.sorted)
@@ -44,27 +54,34 @@ export function ThroneHandContents({
     (s.pending
       ? 'Enviando jogada ao servidor...'
       : awaiting
-        ? hidden && c.opening
+        ? isCoringa
           ? s.declaredSuit
-            ? `${actions[s.action]}: escolha uma carta de ${names[s.declaredSuit]}.`
-            : 'Influência ativa: anuncie primeiro o naipe.'
-          : 'Sua vez: escolha uma carta válida.'
+            ? `Coringa (${names[s.declaredSuit]}): escolha qualquer carta elegível (jogada aberta).`
+            : 'Coringa: escolha o naipe que sua carta assumirá.'
+          : hidden && c.opening
+            ? s.declaredSuit
+              ? `${actions[s.action]}: escolha uma carta de ${names[s.declaredSuit]}.`
+              : 'Influência ativa: anuncie primeiro o naipe.'
+            : 'Sua vez: escolha uma carta válida.'
         : c?.automaticReserve && c.phase === 'await-play' && c.turn === c.you
           ? 'A Reserva será jogada automaticamente.'
           : c?.phase === 'game-over'
             ? 'Partida encerrada.'
             : 'Aguarde sua vez.');
+  const maxInf = c?.maxInfluence ?? 3;
   const status = !c
-    ? '0/2 • indisponível'
+    ? `0/${maxInf} • indisponível`
     : c.influenceBlocked
-      ? `${c.influence}/2 • ${c.decreeName} bloqueia o uso`
+      ? `${c.influence}/${maxInf} • ${c.decreeName} bloqueia o uso`
       : !c.influence
-        ? '0/2 • ganhe 1 ao ficar sem Coroa/Sombra'
-        : hidden
-          ? `${c.influence}/2 • ${actions[s.action]} selecionado`
+        ? `0/${maxInf} • ganhe 1 ao ficar sem Coroa/Sombra`
+        : usingInfluence
+          ? `${c.influence}/${maxInf} • ${actions[s.action]} selecionado`
           : c.influence === 1
-            ? '1/2 • Sigilo disponível'
-            : '2/2 • Sigilo ou Manobra disponíveis';
+            ? `1/${maxInf} • Sigilo disponível`
+            : c.influence === 2
+              ? `2/${maxInf} • Sigilo ou Manobra disponíveis`
+              : `${c.influence}/${maxInf} • Sigilo, Manobra ou Coringa disponíveis`;
   return (
     <>
       <div className="hand-toolbar">
@@ -95,7 +112,7 @@ export function ThroneHandContents({
               type="checkbox"
               id={local ? 'influenceToggle' : 'throneHandInfluence'}
               disabled={!usable}
-              checked={!!c && (hidden || !!s.dialog)}
+              checked={!!c && (usingInfluence || !!s.dialog)}
               onChange={(e) => c && controller.toggleInfluence(c, e.target.checked)}
             />
             <span className="influence-emblem">✦</span>
@@ -157,24 +174,32 @@ export function ThroneHandContents({
         >
           <div className="modal-card">
             <h2 id={`${dialogId}Title`}>
-              {s.dialog === 'suit' ? 'Anuncie o naipe' : 'Influência da Corte'}
+              {s.dialog === 'suit'
+                ? isCoringa
+                  ? 'Escolha o naipe do Coringa'
+                  : 'Anuncie o naipe'
+                : 'Influência da Corte'}
             </h2>
             <p>
               {s.dialog === 'suit'
-                ? 'Ao abrir a vaza com Influência, anuncie o naipe real da carta antes de jogá-la.'
-                : 'A carta continua oculta. O uso de Influência e a Manobra escolhida serão anunciados para todos.'}
+                ? isCoringa
+                  ? 'A carta será jogada aberta mantendo seu valor impresso e assumirá o naipe escolhido (ignora a obrigação de seguir naipe).'
+                  : 'Ao abrir a vaza com Influência, anuncie o naipe real da carta antes de jogá-la.'
+                : 'Escolha como gastar suas fichas de Influência. Sigilo e Manobra jogam a carta oculta; Coringa joga a carta aberta com qualquer naipe.'}
             </p>
             <div className="choice-grid">
               {c && s.dialog === 'influence' && (
                 <>
-                  <button
-                    className="choice-card"
-                    data-influence="sigilo"
-                    onClick={() => controller.chooseInfluence(c, 'sigilo')}
-                  >
-                    <strong>Sigilo — gastar 1</strong>
-                    <span>Jogue a carta oculta sem mudar o valor.</span>
-                  </button>
+                  {c.canUseInfluence && (
+                    <button
+                      className="choice-card"
+                      data-influence="sigilo"
+                      onClick={() => controller.chooseInfluence(c, 'sigilo')}
+                    >
+                      <strong>Sigilo — gastar 1</strong>
+                      <span>Jogue a carta oculta sem mudar o valor.</span>
+                    </button>
+                  )}
                   {c.canUseManeuver && (
                     <>
                       <button
@@ -183,7 +208,7 @@ export function ThroneHandContents({
                         onClick={() => controller.chooseInfluence(c, 'plus')}
                       >
                         <strong>Manobra +3 — gastar 2</strong>
-                        <span>Valor máximo: 12.</span>
+                        <span>Soma +3 ao valor (pode ultrapassar 12, até 15).</span>
                       </button>
                       <button
                         className="choice-card"
@@ -191,17 +216,32 @@ export function ThroneHandContents({
                         onClick={() => controller.chooseInfluence(c, 'minus')}
                       >
                         <strong>Manobra -3 — gastar 2</strong>
-                        <span>Valor mínimo: 1.</span>
+                        <span>Subtrai 3 do valor (pode ir abaixo de 1, até -2).</span>
                       </button>
                     </>
+                  )}
+                  {c.canUseCoringa && (
+                    <button
+                      className="choice-card"
+                      data-influence="coringa"
+                      onClick={() => controller.chooseInfluence(c, 'coringa')}
+                    >
+                      <strong>Coringa — gastar 3</strong>
+                      <span>
+                        Jogue aberta mantendo o valor e assumindo qualquer naipe (ignora seguir
+                        naipe).
+                      </span>
+                    </button>
                   )}
                 </>
               )}
               {c &&
                 s.dialog === 'suit' &&
                 throneSuits
-                  .filter((suit) =>
-                    c.hand.some((card) => card.suit === suit && c.hiddenLegal.includes(card.id)),
+                  .filter(
+                    (suit) =>
+                      isCoringa ||
+                      c.hand.some((card) => card.suit === suit && c.hiddenLegal.includes(card.id)),
                   )
                   .map((suit) => (
                     <button

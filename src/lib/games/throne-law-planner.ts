@@ -2,16 +2,16 @@ import { throneLaws, type ThroneLaw } from '../../types/throne-choices.ts';
 
 interface LawPlan {
   readonly lawUsage: Readonly<Record<ThroneLaw, number>>;
-  readonly currentLaw: ThroneLaw;
+  readonly currentLaw: ThroneLaw | null;
   readonly decree: { readonly id: string } | null;
 }
 /** The local engine and server offer only laws that allow all ten tricks to finish. */
 export function safeThroneLawChoices(game: LawPlan, nextTrick: number): ThroneLaw[] {
   if (
     !Number.isInteger(nextTrick) ||
-    nextTrick < 2 ||
+    nextTrick < 1 ||
     nextTrick > 11 ||
-    !throneLaws.includes(game.currentLaw) ||
+    (nextTrick > 1 && (!game.currentLaw || !throneLaws.includes(game.currentLaw))) ||
     throneLaws.some(
       (law) =>
         !Number.isInteger(game.lawUsage[law]) || game.lawUsage[law] < 0 || game.lawUsage[law] > 2,
@@ -19,6 +19,11 @@ export function safeThroneLawChoices(game: LawPlan, nextTrick: number): ThroneLa
   )
     throw new Error('Estado inválido para planejar as Leis.');
   if (nextTrick === 11) return [];
+  if (nextTrick === 1) {
+    if (throneLaws.some((law) => game.lawUsage[law] !== 0))
+      throw new Error('Estado inválido para planejar as Leis.');
+    return [...throneLaws];
+  }
   const remaining = Object.fromEntries(
     throneLaws.map((law) => [law, 2 - game.lawUsage[law]]),
   ) as Record<ThroneLaw, number>;

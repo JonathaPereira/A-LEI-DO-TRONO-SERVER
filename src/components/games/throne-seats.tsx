@@ -5,12 +5,16 @@ import type { ThroneSeatsSnapshot } from '../../types/throne-seats';
 const names = { cetro: 'Cetro', chave: 'Chave', lamina: 'Lâmina', mascara: 'Máscara' };
 
 function PlayerDetails({ player: p, local }: { player: ThronePublicPlayer; local: boolean }) {
+  const cap = Math.max(3, p.influence);
+  const slots = Array.from({ length: cap }, (_, i) => i);
   const influenceTip =
-    p.influence >= 2
-      ? 'Influência 2/2: pode usar Sigilo por 1 ou Manobra da Corte por 2 (+3/-3, limitado a 1-12).'
-      : p.influence === 1
-        ? 'Influência 1/2: já pode usar Sigilo para jogar uma carta oculta.'
-        : `Influência ${p.influence}/2. Quem termina a vaza sem Coroa nem Sombra ganha 1, até o máximo de 2.`;
+    p.influence >= 3
+      ? `Influência ${p.influence}/${cap}: pode usar Sigilo (1), Manobra +3/-3 (2) ou Coringa (3).`
+      : p.influence === 2
+        ? `Influência 2/${cap}: pode usar Sigilo (1) ou Manobra +3/-3 (2). Com 3 fichas, libera Coringa.`
+        : p.influence === 1
+          ? `Influência 1/${cap}: já pode usar Sigilo para jogar uma carta oculta.`
+          : `Influência ${p.influence}/${cap}. Quem termina a vaza sem Coroa nem Sombra ganha 1, até o máximo de 3 (4 com Favor Real).`;
   return (
     <>
       <div className="player-name">
@@ -47,11 +51,13 @@ function PlayerDetails({ player: p, local }: { player: ThronePublicPlayer; local
         <span className="influence-mark">✦</span>
         <span>INFLUÊNCIA</span>
         <span className="influence-pips">
-          {[0, 1].map((i) => (
+          {slots.map((i) => (
             <i key={i} className={`influence-pip ${i < p.influence ? 'on' : ''}`} />
           ))}
         </span>
-        <b>{p.influence}/2</b>
+        <b>
+          {p.influence}/{cap}
+        </b>
       </div>
       <div className="player-meta">
         <span>
@@ -115,21 +121,24 @@ export function ThroneSeatContents({
         ),
       )}
       {createPortal(
-        s.players.map((p) => (
-          <div
-            key={p.id}
-            id={`coinBank${p.id}`}
-            className={`coin-bank coin-seat-${p.id} ${p.influence ? 'has-influence' : ''} ${p.influence >= 2 ? 'ready' : ''}`}
-            data-tooltip={`${p.name}: ${p.influence}/2 Influências`}
-            tabIndex={0}
-          >
-            {[0, 1].map((i) => (
-              <span key={i} className={`influence-coin ${i < p.influence ? '' : 'empty'}`}>
-                ✦
-              </span>
-            ))}
-          </div>
-        )),
+        s.players.map((p) => {
+          const cap = Math.max(3, p.influence);
+          return (
+            <div
+              key={p.id}
+              id={`coinBank${p.id}`}
+              className={`coin-bank coin-seat-${p.id} ${p.influence ? 'has-influence' : ''} ${p.influence >= 2 ? 'ready' : ''}`}
+              data-tooltip={`${p.name}: ${p.influence}/${cap} Influências`}
+              tabIndex={0}
+            >
+              {Array.from({ length: cap }, (_, i) => (
+                <span key={i} className={`influence-coin ${i < p.influence ? '' : 'empty'}`}>
+                  ✦
+                </span>
+              ))}
+            </div>
+          );
+        }),
         coins,
       )}
     </>

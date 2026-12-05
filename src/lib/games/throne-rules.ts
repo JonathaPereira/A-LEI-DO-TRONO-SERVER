@@ -24,6 +24,8 @@ export interface RulePlay {
   playerId: number;
   card: { suit: ThroneSuit; value: number };
   modifier?: number;
+  influenceAction?: string;
+  declaredSuit?: ThroneSuit | null;
 }
 export interface RuleExchange<C extends RuleCard> {
   given: C;
@@ -32,37 +34,37 @@ export interface RuleExchange<C extends RuleCard> {
   pickableIds: string[];
 }
 
-const version = '1.0.0';
+const version = '1.1.0';
 const laws: ThroneChoiceRules['laws'] = {
   ordem: {
     name: 'Ordem',
     img: 'assets/laws/ordem.svg',
     description:
-      'Siga o naipe inicial se puder. Coroa: maior valor desse naipe. Sombra: menor valor do mesmo naipe, entre os demais. Se ninguém além da Coroa seguiu o naipe, a menor carta dos demais recebe a Sombra.',
+      'Siga o naipe inicial se puder. Coroa: maior valor desse naipe. Sombra: menor valor do mesmo naipe, entre os demais. Se ninguém além da Coroa seguiu o naipe, a menor carta dos demais recebe a Sombra. Em empates, vence quem jogou primeiro.',
   },
   estandarte: {
     name: 'Estandarte',
     img: 'assets/laws/estandarte.svg',
     description:
-      'A Sombra anterior declara o trunfo. Você pode jogar trunfo mesmo tendo o naipe inicial; fora isso, siga o naipe se puder. Hierarquia: Trunfo > Naipe Inicial > Demais. Com dois ou mais trunfos: maior trunfo recebe a Coroa e menor dos demais trunfos recebe a Sombra. Com um trunfo: ele recebe a Coroa e a menor carta do naipe inicial entre os demais recebe a Sombra (se ninguém além da Coroa jogou o naipe inicial, a menor carta dos demais). Sem trunfos, aplica-se Ordem.',
+      'A Sombra declara o Trunfo. Você pode jogar Trunfo mesmo tendo o naipe inicial; fora isso, siga o naipe inicial se puder. Hierarquia: Trunfo > Naipe Inicial > Demais (em empates, quem jogou primeiro prevalece). Com 2+ Trunfos: maior leva Coroa, menor leva Sombra. Com 1 Trunfo: ele leva Coroa e a menor do naipe inicial entre os demais leva Sombra (ou a menor dos demais). Sem Trunfos, resolve-se como Ordem.',
   },
   revolta: {
     name: 'Revolta',
     img: 'assets/laws/revolta.svg',
     description:
-      'Siga o naipe inicial se puder. A menor carta desse naipe recebe a Coroa; a maior carta do mesmo naipe, entre os demais, recebe a Sombra. Se ninguém além da Coroa seguiu o naipe, a maior carta dos demais recebe a Sombra.',
+      'Siga o naipe inicial se puder. A menor carta desse naipe recebe a Coroa; a maior carta do mesmo naipe, entre os demais, recebe a Sombra. Se ninguém além da Coroa seguiu o naipe, a maior carta dos demais recebe a Sombra. Em empates, quem jogou primeiro prevalece.',
   },
   anarquia: {
     name: 'Anarquia',
     img: 'assets/laws/anarquia.svg',
     description:
-      'Jogue qualquer naipe. A maior carta recebe a Coroa; a menor carta entre os demais recebe a Sombra. Os naipes são ignorados.',
+      'Jogue qualquer naipe. A maior carta recebe a Coroa; a menor carta entre os demais recebe a Sombra. Os naipes são ignorados. Em empates, quem jogou primeiro prevalece.',
   },
   usurpacao: {
     name: 'Usurpação',
     img: 'assets/laws/usurpacao.svg',
     description:
-      'Antes de qualquer carta ser jogada na vaza, a Sombra anterior escolhe qualquer adversário e separa uma carta para entregar. Escolhe uma carta fechada da mão desse adversário antes de entregar a sua, garantindo que nunca receba a própria carta de volta. Corte Aberta permanece protegida. Depois, joga-se como Ordem.',
+      'Antes de qualquer carta ser jogada, a Sombra troca 1 carta fechada com um adversário à escolha (escolhe uma carta fechada da mão dele antes de entregar a sua; Corte Aberta protegida) e usurpa o efeito de qualquer outra Lei (disponível ou já esgotada, sem gastar seus usos), exceto a Lei da vaza imediatamente anterior.',
   },
 };
 const lawOrder = [...throneLaws];
@@ -77,7 +79,7 @@ const decrees: Array<ThroneChoiceRules['decrees'][number]> = [
     id: 'rotacao',
     name: 'Rotação',
     icon: '⟳',
-    text: 'Após as vazas 7, 8 e 9, todos passam simultaneamente 1 carta ao jogador à esquerda.',
+    text: 'Quando restarem 3 cartas na mão (antes da 8ª vaza), todos passam toda a mão restante à esquerda antes de jogar. Repete-se com 2 cartas antes da 9ª vaza e com 1 carta antes da 10ª.',
   },
   {
     id: 'corte',
@@ -113,7 +115,7 @@ const decrees: Array<ThroneChoiceRules['decrees'][number]> = [
     id: 'favor',
     name: 'Favor Real',
     icon: '✦',
-    text: 'Todos começam a rodada com 1 Influência. O limite continua sendo 2.',
+    text: 'Todos começam a rodada com 1 Influência e o limite máximo sobe para 4 fichas nesta rodada.',
   },
   {
     id: 'espionagem',
@@ -129,8 +131,12 @@ const decrees: Array<ThroneChoiceRules['decrees'][number]> = [
   },
 ];
 const playerId = (p: RulePlayerIdentity) => p.seat ?? p.id;
-const effective = (play: RulePlay) =>
-  Math.max(1, Math.min(12, (play.card.value || 0) + (play.modifier || 0)));
+const maxInfluence = (decree?: { id?: string } | null) => (decree?.id === 'favor' ? 4 : 3);
+const effective = (play: RulePlay) => (play.card.value || 0) + (play.modifier || 0);
+const playSuit = (play: RulePlay): ThroneSuit =>
+  play.influenceAction === 'coringa' && play.declaredSuit ? play.declaredSuit : play.card.suit;
+const usurpableLaws = (previousLaw: ThroneLaw | null): ThroneLaw[] =>
+  (['ordem', 'estandarte', 'revolta', 'anarquia'] as const).filter((law) => law !== previousLaw);
 function pick<P extends RulePlay>(list: readonly P[], mode: 'max' | 'min'): P | null {
   return list.reduce<P | null>(
     (best, p) =>
@@ -148,8 +154,8 @@ function evaluate<P extends RulePlay>(
 ) {
   if (plays.length !== 4 || plays.some((p) => !p.card))
     throw Error('A vaza precisa conter quatro cartas reveladas.');
-  const led = plays.filter((p) => p.card.suit === lead),
-    trumps = law === 'estandarte' ? plays.filter((p) => p.card.suit === trump) : [];
+  const led = plays.filter((p) => playSuit(p) === lead),
+    trumps = law === 'estandarte' ? plays.filter((p) => playSuit(p) === trump) : [];
   const decisive = trumps.length ? trumps : led;
   const crown =
     law === 'anarquia'
@@ -259,6 +265,18 @@ function passCards<C extends RuleCard>(
     players[i].hand = players[i].hand.filter((c) => c.id !== selected[i]!.id);
   for (let i = 0; i < count; i++) players[(i + direction + count) % count].hand.push(selected[i]!);
 }
+function rotateHands<C extends RuleCard>(players: RulePlayer<C>[], direction = 1) {
+  const count = players.length;
+  if (count !== 4) throw Error('A Rotação exige quatro jogadores.');
+  const snapshots = players.map((p) => [...p.hand]);
+  const total = snapshots.reduce((sum, hand) => sum + hand.length, 0);
+  const uniqueIds = new Set(snapshots.flat().map((c) => c.id));
+  if (uniqueIds.size !== total) throw Error('A Rotação precisa preservar todas as cartas únicas.');
+  for (let i = 0; i < count; i++) {
+    const sourceIndex = (i - direction + count * 2) % count;
+    players[i].hand = snapshots[sourceIndex];
+  }
+}
 function intelligence<C extends RuleCard>(
   players: readonly RulePlayer<C>[],
   index: number,
@@ -274,6 +292,9 @@ export const throneRules = {
   laws,
   lawOrder,
   decrees,
+  maxInfluence,
+  usurpableLaws,
+  playSuit,
   evaluate,
   effective,
   pick,
@@ -283,5 +304,6 @@ export const throneRules = {
   reserveExchange,
   finishExchange,
   passCards,
+  rotateHands,
   intelligence,
 };

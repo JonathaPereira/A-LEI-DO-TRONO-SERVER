@@ -1,6 +1,6 @@
 import type { ThroneCard, ThroneSuit } from './throne-choices';
 
-export type ThroneInfluenceAction = 'none' | 'sigilo' | 'plus' | 'minus';
+export type ThroneInfluenceAction = 'none' | 'sigilo' | 'plus' | 'minus' | 'coringa';
 /** Own hand and authorized moves; rules remain with the server or local engine. */
 export interface ThroneHandContext {
   readonly you: number;
@@ -13,10 +13,13 @@ export interface ThroneHandContext {
   readonly hand: readonly ThroneCard[];
   readonly reserve: ThroneCard | null;
   readonly influence: number;
+  readonly maxInfluence: number;
   readonly legal: readonly string[];
   readonly hiddenLegal: readonly string[];
+  readonly coringaLegal: readonly string[];
   readonly canUseInfluence: boolean;
   readonly canUseManeuver: boolean;
+  readonly canUseCoringa: boolean;
   readonly influenceBlocked: boolean;
   readonly decreeName: string;
 }

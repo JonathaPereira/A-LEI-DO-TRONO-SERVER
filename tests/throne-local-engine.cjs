@@ -89,6 +89,7 @@ function fixture(seed, { holdArrival = false, human = false } = {}) {
         switch (prompt.kind) {
           case 'choose-decree':
           case 'choose-law':
+          case 'usurp-law':
           case 'choose-trump':
             return prompt.options[0];
           case 'usurp-target':
@@ -152,7 +153,7 @@ function fixture(seed, { holdArrival = false, human = false } = {}) {
       setLocal(value) {
         publications++;
         for (const player of value.players) {
-          assert(player.influence >= 0 && player.influence <= 2);
+          assert(player.influence >= 0 && player.influence <= 4);
           assert(!('hand' in player));
           assert(!('reserve' in player));
           assert(player.publicCards.every((c) => c.public));
@@ -393,11 +394,11 @@ test('human local choices and hands satisfy the real parsers across complete gam
     'choose-reserva',
     'choose-corte',
     'choose-conselho',
-    'rotation',
     'challenge',
     'usurp-give',
     'usurp-pick',
     'usurp-target',
+    'usurp-law',
     'choose-trump',
     'choose-law',
     'choose-decree',

@@ -357,3 +357,41 @@ test('all play-specific server rejections release only the current pending move'
     assert(f.controller.play(c, 'c12'));
   }
 });
+
+test('Coringa with 3 Influence allows declaring any suit and playing an off-suit non-Corte card', async () => {
+  const f = await fixture(),
+    raw = table({
+      plays: [
+        {
+          playerId: 1,
+          order: 0,
+          hidden: false,
+          card: { id: 'c20', suit: 'mascara', value: 9, public: false, publicReason: null },
+          modifier: 0,
+          influenceAction: 'none',
+        },
+      ],
+      legalCardIds: ['c12'],
+      influenceLegalCardIds: ['c12'],
+      coringaLegalCardIds: ['c0', 'c12'],
+      canUseCoringa: true,
+    });
+  raw.players[0].influence = 3;
+  const c = f.context(raw);
+  assert.equal(c.canUseCoringa, true);
+  f.controller.toggleInfluence(c, true);
+  assert.equal(f.controller.getSnapshot().dialog, 'influence');
+  assert(f.controller.chooseInfluence(c, 'coringa'));
+  assert.equal(f.controller.getSnapshot().dialog, 'suit');
+  assert(f.controller.chooseSuit(c, 'mascara'));
+  assert.equal(f.controller.getSnapshot().dialog, null);
+  assert.equal(f.controller.getSnapshot().action, 'coringa');
+  assert.equal(f.controller.getSnapshot().declaredSuit, 'mascara');
+  assert(f.controller.play(c, 'c0'));
+  assert.deepEqual(f.calls, [
+    {
+      action: 'play-card',
+      payload: { cardId: 'c0', influenceAction: 'coringa', declaredSuit: 'mascara' },
+    },
+  ]);
+});

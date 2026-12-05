@@ -64,6 +64,7 @@ export function createThroneLocalPresentation(
           card: !p.hidden || p.playerId === game.localPlayerId ? p.card : null,
           modifier: p.modifier || 0,
           influenceAction: p.influenceAction || 'none',
+          ...(p.declaredSuit ? { declaredSuit: p.declaredSuit } : {}),
         })),
       },
       winners,
@@ -100,7 +101,13 @@ export function createThroneLocalPresentation(
       !demo && game.decree?.id === 'reserva' && game.trick === 10 && !!p.reserve;
     const legal = !demo && awaiting && !automaticReserve ? rules.legalCards(p) : [];
     const hiddenLegal = legal.filter((c) => c.publicReason !== 'Corte Aberta');
+    const coringaLegal =
+      !demo && awaiting && !automaticReserve
+        ? p.hand.filter((c) => c.publicReason !== 'Corte Aberta')
+        : [];
     const canInfluence = !!hiddenLegal.length && rules.canInfluence(p, 1);
+    const canCoringa = !!coringaLegal.length && rules.canInfluence(p, 3);
+    const maxInfluence = game.decree?.id === 'favor' ? 4 : 3;
     return {
       you: 0,
       round: game.round,
@@ -112,10 +119,13 @@ export function createThroneLocalPresentation(
       hand: demo ? [] : p.hand,
       reserve: demo ? null : p.reserve,
       influence: demo ? 0 : p.influence,
+      maxInfluence,
       legal: legal.map((c) => c.id),
       hiddenLegal: hiddenLegal.map((c) => c.id),
+      coringaLegal: coringaLegal.map((c) => c.id),
       canUseInfluence: canInfluence,
       canUseManeuver: canInfluence && rules.canInfluence(p, 2),
+      canUseCoringa: canCoringa,
       influenceBlocked: rules.influenceBlocked(p),
       decreeName: game.decree?.name || 'Decreto',
     };

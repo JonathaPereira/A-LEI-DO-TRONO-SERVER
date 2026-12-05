@@ -121,7 +121,8 @@ function runMatch(factory, options) {
           if (
             prompt.kind === 'choose-decree' ||
             prompt.kind === 'choose-trump' ||
-            prompt.kind === 'choose-law'
+            prompt.kind === 'choose-law' ||
+            prompt.kind === 'usurp-law'
           )
             payload = { value: pick(prompt.options) };
           else if (prompt.kind === 'usurp-target')
@@ -141,21 +142,29 @@ function runMatch(factory, options) {
           const ws = f.sockets[game.turn],
             state = f.service.privateState(f.room, game.turn);
           const influenceAction =
-            state.canUseManeuver && decision() < 0.5
-              ? pick(['plus', 'minus'])
-              : state.canUseInfluence && decision() < 0.5
-                ? 'sigilo'
-                : 'none';
+            state.canUseCoringa && decision() < 0.35
+              ? 'coringa'
+              : state.canUseManeuver && decision() < 0.5
+                ? pick(['plus', 'minus'])
+                : state.canUseInfluence && decision() < 0.5
+                  ? 'sigilo'
+                  : 'none';
           const cardId = pick(
-            influenceAction === 'none' ? state.legalCardIds : state.influenceLegalCardIds,
+            influenceAction === 'coringa'
+              ? state.coringaLegalCardIds
+              : influenceAction === 'none'
+                ? state.legalCardIds
+                : state.influenceLegalCardIds,
           );
           const card = state.players[game.turn].hand.find((card) => card.id === cardId);
           act(ws, 'play-card', {
             cardId,
             influenceAction,
-            ...(influenceAction !== 'none' && !state.plays.length
-              ? { declaredSuit: card.suit }
-              : {}),
+            ...(influenceAction === 'coringa'
+              ? { declaredSuit: pick(['cetro', 'chave', 'lamina', 'mascara']) }
+              : influenceAction !== 'none' && !state.plays.length
+                ? { declaredSuit: card.suit }
+                : {}),
           });
         } else {
           clock.next();

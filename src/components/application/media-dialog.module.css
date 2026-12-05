@@ -120,6 +120,37 @@
   border-bottom: 1px solid #383838;
   margin-bottom: 20px;
 }
+.dialog :global(.mn-ptt-controls) {
+  padding-bottom: 16px;
+  border-bottom: 1px solid #383838;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dialog :global(.mn-ptt-options) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid #333333;
+}
+.dialog :global(.mn-ptt-key-row) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: #cacaca;
+}
+.dialog :global(.ptt-recording) {
+  border-color: #d6b779 !important;
+  color: #f3e2bc !important;
+  box-shadow: 0 0 0 2px rgba(214, 183, 121, 0.25);
+}
 .dialog :global(.settings-context-help),
 .dialog :global(.noise-suppression-status) {
   display: block;

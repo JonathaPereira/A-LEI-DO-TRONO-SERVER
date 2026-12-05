@@ -139,15 +139,21 @@ export function createThroneEffects(options: Options) {
         task = begin('influence');
       if (!task) return;
       const el = node('influencePublicNotice');
-      el.className = `influence-public-notice ${v.action === 'sigilo' ? '' : v.action}`;
+      el.className = `influence-public-notice ${v.action === 'sigilo' ? '' : v.action === 'coringa' ? 'plus' : v.action}`;
       const coins = element('div', 'influence-coins-public');
       for (let i = 0; i < v.cost; i++) coins.append(element('i', '', '✦'));
       const label =
-        v.action === 'sigilo' ? 'SIGILO' : `MANOBRA DA CORTE ${v.modifier > 0 ? '+3' : '-3'}`;
+        v.action === 'sigilo'
+          ? 'SIGILO'
+          : v.action === 'coringa'
+            ? 'CORINGA'
+            : `MANOBRA DA CORTE ${v.modifier > 0 ? '+3' : '-3'}`;
       const detail =
         v.action === 'sigilo'
           ? 'Carta jogada oculta • valor original mantido'
-          : `Modificador público ${v.modifier > 0 ? '+3' : '-3'} • valor efetivo limitado entre 1 e 12`;
+          : v.action === 'coringa'
+            ? 'Carta aberta • vale como o naipe escolhido (sem ±3)'
+            : `Modificador público ${v.modifier > 0 ? '+3' : '-3'} • sem teto ou piso`;
       el.replaceChildren(
         coins,
         element('strong', '', v.name),
@@ -155,7 +161,10 @@ export function createThroneEffects(options: Options) {
         element(
           'span',
           '',
-          detail + (v.declaredSuit ? ` • Naipe anunciado: ${suits[v.declaredSuit]}` : ''),
+          detail +
+            (v.declaredSuit
+              ? ` • ${v.action === 'coringa' ? 'Naipe escolhido' : 'Naipe anunciado'}: ${suits[v.declaredSuit]}`
+              : ''),
         ),
       );
       show(task, el);
@@ -357,7 +366,7 @@ export function createThroneEffects(options: Options) {
   function recordGains(gains: Gains) {
     for (const gain of gains)
       options.append(
-        `Influência: ${gain.player.name} não recebeu Coroa nem Sombra e ganhou +1 (${gain.after}/2).`,
+        `Influência: ${gain.player.name} não recebeu Coroa nem Sombra e ganhou +1 (${gain.after} ${gain.after === 1 ? 'ficha' : 'fichas'}).`,
       );
   }
   function paintGains(gains: Gains, speed: number) {
@@ -369,7 +378,11 @@ export function createThroneEffects(options: Options) {
       const el = element(
         'div',
         'influence-gain-float',
-        gain.after >= 2 ? '✦ +1 INFLUÊNCIA • PRONTA' : '✦ +1 INFLUÊNCIA',
+        gain.after >= 3
+          ? '✦ +1 INFLUÊNCIA • CORINGA'
+          : gain.after >= 2
+            ? '✦ +1 INFLUÊNCIA • PRONTA'
+            : '✦ +1 INFLUÊNCIA',
       );
       node(`playerEffects${gain.player.id}`).append(el);
       task.own(() => el.remove());
@@ -382,9 +395,11 @@ export function createThroneEffects(options: Options) {
       }
       if (gain.player.id === context.localSeat)
         toast(
-          gain.after >= 2
-            ? '✦ Influência 2/2 — você pode jogar uma carta oculta!'
-            : '✦ Você recebeu +1 Influência.',
+          gain.after >= 3
+            ? `✦ Influência ${gain.after} — Coringa desbloqueado!`
+            : gain.after >= 2
+              ? '✦ Influência 2 — Manobra (+3/-3) desbloqueada!'
+              : '✦ Você recebeu +1 Influência.',
           1800,
           speed,
         );

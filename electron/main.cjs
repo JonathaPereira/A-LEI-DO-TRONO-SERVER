@@ -24,6 +24,7 @@ const path = require('node:path'),
 const { APP_ORIGIN, BACKEND_ORIGIN, isAppURL, bundlePath } = require('./policy.cjs');
 const { DesktopPreferences } = require('./preferences.cjs');
 const { DesktopActivity } = require('./activity.cjs');
+const { DesktopPushToTalk } = require('./push-to-talk.cjs');
 const { createNotifications, notificationPayload } = require('./notifications.cjs');
 const { createGameOverlay } = require('./overlay.cjs');
 const { GameAssets } = require('./game-assets.cjs');
@@ -62,6 +63,7 @@ let window,
   installingUpdate = false,
   preferences,
   activity,
+  pushToTalk,
   overlay,
   activePresenceStatus = 'online';
 let remoteInput,
@@ -153,6 +155,7 @@ else {
     applicationAudio?.stopAll();
     screenPublisher?.dispose();
     activity?.dispose();
+    pushToTalk?.dispose();
   });
   app.on('window-all-closed', () => app.quit());
   app
@@ -547,6 +550,13 @@ async function start() {
   ipcMain.handle('mn:activity-configure', (event, config) => {
     trusted(event);
     return activity.configure(config);
+  });
+  pushToTalk = new DesktopPushToTalk(app, (state) => {
+    if (window && !window.isDestroyed()) window.webContents.send('mn:ptt-state', state);
+  });
+  ipcMain.handle('mn:ptt-configure', (event, config) => {
+    trusted(event);
+    return pushToTalk.configure(config);
   });
   ipcMain.handle('mn:application-audio-stop', (event, id) => {
     trusted(event);

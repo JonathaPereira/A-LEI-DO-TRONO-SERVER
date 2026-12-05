@@ -58,6 +58,10 @@ contextBridge.exposeInMainWorld('TronoDesktop', {
     stop: () => ipcRenderer.invoke('mn:screen-publisher-stop'),
     onEvent: (fn) => listen('mn:screen-publisher', fn),
   },
+  pushToTalk: {
+    configure: (config) => ipcRenderer.invoke('mn:ptt-configure', config),
+    onState: (fn) => listen('mn:ptt-state', fn),
+  },
   onCapture: (fn) => listen('mn:capture', fn),
   onCaptureCancel: (fn) => listen('mn:capture-cancel', fn),
   selectCapture: (choice) => ipcRenderer.invoke('mn:capture-select', choice),

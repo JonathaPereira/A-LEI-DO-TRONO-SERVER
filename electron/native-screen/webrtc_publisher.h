@@ -92,6 +92,10 @@ class WebRtcH264Publisher {
 
       rtpConfig_ = std::make_shared<rtc::RtpPacketizationConfig>(
           ssrc, "mn-screen", 96, rtc::H264RtpPacketizer::defaultClockRate);
+      baseTimestamp_ = rtpConfig_->timestamp;
+      hasFirstFrame_ = false;
+      hasLastRtpTs_ = false;
+      lastRtpTs_ = 0;
       auto packetizer = std::make_shared<rtc::H264RtpPacketizer>(
           rtc::NalUnit::Separator::StartSequence, rtpConfig_);
       srReporter_ = std::make_shared<rtc::RtcpSrReporter>(rtpConfig_);
@@ -133,21 +137,32 @@ class WebRtcH264Publisher {
   }
 
   bool sendH264Frame(const uint8_t* data, size_t size, int64_t timestampHns) {
+    (void)timestampHns;
     if (!data || size == 0 || !connected_.load()) return false;
     std::lock_guard<std::mutex> lock(mutex_);
     if (!track_ || !track_->isOpen() || !rtpConfig_) return false;
     try {
-      if (!hasFirstTimestamp_) {
-        firstTimestampHns_ = timestampHns;
-        hasFirstTimestamp_ = true;
+      auto now = std::chrono::steady_clock::now();
+      if (!hasFirstFrame_) {
+        firstFrameAt_ = now;
+        hasFirstFrame_ = true;
       }
-      int64_t relHns = timestampHns >= firstTimestampHns_ ? (timestampHns - firstTimestampHns_) : 0;
-      // Convert relative 100ns units to 90kHz RTP clock: (relHns * 9) / 1000.
-      rtpConfig_->timestamp = static_cast<uint32_t>((relHns * 9LL) / 1000LL);
+      int64_t elapsedUs =
+          std::chrono::duration_cast<std::chrono::microseconds>(now - firstFrameAt_).count();
+      if (elapsedUs < 0) elapsedUs = 0;
+      // Preserve libdatachannel's initial startTimestamp so RtcpSrReporter NTP<->RTP stays aligned.
+      uint32_t rtpTs = baseTimestamp_ + static_cast<uint32_t>((elapsedUs * 90LL) / 1000LL);
+      if (hasLastRtpTs_ && rtpTs == lastRtpTs_) {
+        rtpTs += 1;
+      } else if (hasLastRtpTs_ && static_cast<int32_t>(rtpTs - lastRtpTs_) < 0) {
+        rtpTs = lastRtpTs_ + 1;
+      }
+      lastRtpTs_ = rtpTs;
+      hasLastRtpTs_ = true;
+      rtpConfig_->timestamp = rtpTs;
 
       // Emit periodic RTCP Sender Reports (~1 Hz) so viewer jitter buffers stay smoothly paced.
       if (srReporter_) {
-        auto now = std::chrono::steady_clock::now();
         if (!hasSrTime_ ||
             std::chrono::duration_cast<std::chrono::milliseconds>(now - lastSrAt_).count() >=
                 1000) {
@@ -222,8 +237,10 @@ class WebRtcH264Publisher {
   void close() {
     connected_.store(false);
     std::lock_guard<std::mutex> lock(mutex_);
-    hasFirstTimestamp_ = false;
-    firstTimestampHns_ = 0;
+    baseTimestamp_ = 0;
+    hasFirstFrame_ = false;
+    hasLastRtpTs_ = false;
+    lastRtpTs_ = 0;
     hasSrTime_ = false;
     cachedSps_.clear();
     cachedPps_.clear();
@@ -254,8 +271,11 @@ class WebRtcH264Publisher {
   PliCallback onPli_;
   std::atomic<bool> offerEmitted_{false};
   std::atomic<bool> connected_{false};
-  bool hasFirstTimestamp_ = false;
-  int64_t firstTimestampHns_ = 0;
+  uint32_t baseTimestamp_ = 0;
+  bool hasFirstFrame_ = false;
+  std::chrono::steady_clock::time_point firstFrameAt_{};
+  bool hasLastRtpTs_ = false;
+  uint32_t lastRtpTs_ = 0;
   bool hasSrTime_ = false;
   std::chrono::steady_clock::time_point lastSrAt_{};
   std::vector<uint8_t> cachedSps_;

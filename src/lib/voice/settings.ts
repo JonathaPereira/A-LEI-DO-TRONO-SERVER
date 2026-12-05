@@ -4,8 +4,26 @@ import type { createCamera } from './camera';
 import type { createAudioPlayback } from './audio-playback';
 import type { createCallQuality } from './quality';
 import type { createScreenSharing } from './screen-sharing';
+import type { PushToTalkController, PushToTalkSnapshot } from './push-to-talk';
+import {
+  DEFAULT_PTT_KEY,
+  DEFAULT_PTT_RELEASE_DELAY_MS,
+  DEFAULT_VOICE_INPUT_MODE,
+  formatPttKeyLabel,
+} from './push-to-talk.ts';
 import { clampAudioGain } from './audio-playback.ts';
 import { isQuality, isScreenCodec, isScreenFormat, SCREEN_BITRATES } from './quality-policy.ts';
+
+const DEFAULT_PTT_SNAPSHOT: PushToTalkSnapshot = Object.freeze({
+  mode: DEFAULT_VOICE_INPUT_MODE,
+  key: DEFAULT_PTT_KEY,
+  keyLabel: formatPttKeyLabel(DEFAULT_PTT_KEY),
+  releaseDelayMs: DEFAULT_PTT_RELEASE_DELAY_MS,
+  active: false,
+  pressed: false,
+  recording: false,
+  globalSupported: false,
+});
 
 interface SettingsOptions {
   controls: ReturnType<typeof createCallControls>;
@@ -17,6 +35,10 @@ interface SettingsOptions {
     'getSnapshot' | 'configure' | 'selectQuality' | 'applyAll'
   >;
   sharing: Pick<ReturnType<typeof createScreenSharing>, 'getSnapshot' | 'setAudio'>;
+  pushToTalk?: Pick<
+    PushToTalkController,
+    'getSnapshot' | 'setMode' | 'setKey' | 'setReleaseDelay' | 'setRecording'
+  >;
   storage: Pick<Storage, 'setItem'>;
   mediaDevices?: Pick<
     MediaDevices,
@@ -53,6 +75,7 @@ export function createVoiceSettings(options: SettingsOptions) {
     return Object.freeze({
       controls: options.controls.getSnapshot(),
       noise: options.controls.noiseState(),
+      pushToTalk: options.pushToTalk?.getSnapshot() ?? DEFAULT_PTT_SNAPSHOT,
       microphoneLoading: options.microphone.getSnapshot().loading,
       cameraLoading: options.camera.getSnapshot().loading,
       quality: options.quality.getSnapshot(),
@@ -158,6 +181,38 @@ export function createVoiceSettings(options: SettingsOptions) {
     setNoiseMode: (mode: string) => run(() => options.controls.setNoiseMode(mode)),
     toggleSuppression: () => run(options.controls.toggleNoiseSuppression),
     toggleLightMode: () => run(options.controls.toggleVoiceLightMode),
+    setVoiceInputMode(mode: string) {
+      return run(() => {
+        if (options.pushToTalk?.setMode(mode)) {
+          options.onStatus(
+            mode === 'ptt'
+              ? 'Modo Push-to-Talk ativado. Segure a tecla configurada para falar.'
+              : 'Modo Detecção de voz ativado.',
+            'ok',
+          );
+        }
+      });
+    },
+    setPttKey(code: string) {
+      return run(() => {
+        if (options.pushToTalk?.setKey(code)) {
+          options.onStatus(
+            `Tecla do Push-to-Talk definida: ${options.pushToTalk.getSnapshot().keyLabel}.`,
+            'ok',
+          );
+        }
+      });
+    },
+    setPttReleaseDelay(value: unknown) {
+      return run(() => {
+        options.pushToTalk?.setReleaseDelay(value);
+      });
+    },
+    setPttRecording(recording: boolean) {
+      if (disposed) return;
+      options.pushToTalk?.setRecording(recording);
+      refresh();
+    },
     setMicrophoneGain(value: unknown) {
       if (options.controls.getSnapshot().microphoneVolume === clampAudioGain(value))
         return Promise.resolve();

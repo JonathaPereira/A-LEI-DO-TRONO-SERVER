@@ -23,6 +23,7 @@ export interface ThroneVisiblePlay {
   readonly card: ThroneCard | null;
   readonly modifier: number;
   readonly influenceAction: ThroneInfluenceAction;
+  readonly declaredSuit?: ThroneSuit | null;
 }
 /** Public table plus visible plays (the viewer may peek at their own hidden play). */
 export interface ThroneMatchState {

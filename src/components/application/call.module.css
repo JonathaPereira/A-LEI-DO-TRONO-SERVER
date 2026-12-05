@@ -68,6 +68,51 @@
   padding-left: 4px;
   border-left: 1px solid rgba(255, 255, 255, 0.15);
 }
+.pttBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #c8c8c8;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    box-shadow 120ms ease;
+}
+.pttBadge[data-active='true'] {
+  background: rgba(141, 187, 161, 0.2);
+  border-color: #8dbba1;
+  color: #e4f6ec;
+  box-shadow: 0 0 12px rgba(141, 187, 161, 0.35);
+}
+.pttBadge[data-muted='true'] {
+  color: #d69d9d;
+  border-color: rgba(214, 157, 157, 0.3);
+}
+.pttDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #888888;
+}
+.pttBadge[data-active='true'] .pttDot {
+  background: #8dbba1;
+  box-shadow: 0 0 8px #8dbba1;
+}
+.pttBadge[data-muted='true'] .pttDot {
+  background: #c86d6d;
+}
+.controls button[data-ptt-active='true'] {
+  border-color: #8dbba1 !important;
+  box-shadow: 0 0 0 2px rgba(141, 187, 161, 0.38);
+  color: #e4f6ec;
+}
 .eyebrow {
   font-size: 9px;
   letter-spacing: 2px;

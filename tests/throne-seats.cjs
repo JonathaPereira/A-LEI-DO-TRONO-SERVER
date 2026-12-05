@@ -123,7 +123,7 @@ test('invalid public disclosures, duplicate seats/cards and impossible counters 
       p[1].seat = 0;
     },
     (p) => {
-      p[1].influence = 3;
+      p[1].influence = 5;
     },
     (p) => {
       p[1].handCount = 11;

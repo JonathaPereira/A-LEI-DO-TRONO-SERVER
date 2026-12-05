@@ -572,14 +572,14 @@ test(
           await manual.goto(origin + '/manual/index.html');
           await expect(manual.locator('.decree')).toHaveCount(10);
           await expect(manual.locator('#lei-usurpacao')).toContainText(
-            'nunca receba a própria carta',
+            'nunca recebendo a própria carta',
           );
-          await expect(manual.locator('#lei-estandarte')).toContainText('Com dois ou mais trunfos');
+          await expect(manual.locator('#lei-estandarte')).toContainText('Com 2+ Trunfos');
           await manual.setViewportSize({ width: 480, height: 800 });
           assert(
             !(await manual.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)),
           );
-          const response = await fetch(origin + '/manual/A_Lei_do_Trono_Manual_v1.0.0.pdf');
+          const response = await fetch(origin + '/manual/A_Lei_do_Trono_Manual_v1.1.0.pdf');
           assert.equal(response.status, 200);
           assert.equal(
             Buffer.from(await response.arrayBuffer())

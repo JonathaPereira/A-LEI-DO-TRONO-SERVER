@@ -26,6 +26,9 @@ export interface ToolbarSource {
   cameraLoading: boolean;
   screen: boolean;
   blocked: boolean;
+  pttMode?: boolean;
+  pttActive?: boolean;
+  pttKeyLabel?: string;
 }
 interface ToolbarOptions {
   read(): ToolbarSource;
@@ -49,6 +52,7 @@ export function createCallToolbar(options: ToolbarOptions) {
   function read() {
     const s = options.read(),
       joining = s.joining && !s.joined;
+    const pttKeyLabel = s.pttKeyLabel || 'V';
     const button = (
       id: CallControlId,
       label: string,
@@ -73,6 +77,11 @@ export function createCallToolbar(options: ToolbarOptions) {
     return Object.freeze({
       status,
       blocked: s.blocked,
+      ptt: Object.freeze({
+        enabled: !!s.pttMode,
+        active: !!s.pttActive,
+        keyLabel: pttKeyLabel,
+      }),
       buttons: Object.freeze({
         joinVoiceBtn: button(
           'joinVoiceBtn',
@@ -97,7 +106,11 @@ export function createCallToolbar(options: ToolbarOptions) {
               ? 'Ative o áudio da chamada para liberar o microfone.'
               : s.micMuted
                 ? 'Ativar microfone'
-                : 'Mutar microfone',
+                : s.pttMode && s.joined
+                  ? s.pttActive
+                    ? `Falando (Push-to-Talk: ${pttKeyLabel}). Clique para silenciar.`
+                    : `Push-to-Talk ativo: segure ${pttKeyLabel} para falar. Clique para silenciar.`
+                  : 'Mutar microfone',
         ),
         deafenVoiceBtn: button(
           'deafenVoiceBtn',

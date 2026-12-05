@@ -63,12 +63,15 @@ async function exerciseThroneChoices({ page, receiver }) {
   await page.screenshot({ path: 'artifacts/throne-choices-electron.png' });
   await page.locator('#throneChoiceDialog .choice-card').first().click();
   await receiver.locator('#throneChoiceDialog .choice-card').first().click();
-  await expect(page.locator('#throneChoiceDialog')).toBeHidden();
-  await expect(receiver.locator('#throneChoiceDialog')).toBeHidden();
-  // Play the first trick with the real React controls in both native windows.
+  // v1.1.0: the initial Shadow also picks the 1st Law before trick 1 play begins.
   const played = new Set();
-  for (let attempt = 0; attempt < 100 && played.size < 2; attempt++) {
+  for (let attempt = 0; attempt < 120 && played.size < 2; attempt++) {
     for (const [index, client] of [page, receiver].entries()) {
+      const prompt = await client.evaluate(() => window.TronoThroneChoices.getSnapshot().prompt);
+      if (prompt?.kind === 'choose-law') {
+        await client.locator('#throneChoiceDialog [data-law="ordem"]').click();
+        continue;
+      }
       const hand = await client.evaluate(() => window.TronoThroneHand.getSnapshot());
       if (
         hand.context?.phase === 'await-play' &&

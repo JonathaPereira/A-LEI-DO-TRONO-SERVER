@@ -17,6 +17,7 @@ export interface ThronePlayInput {
 export type ThroneCommand =
   | { action: 'choose-decree'; payload: { value: ThroneDecree } }
   | { action: 'choose-law'; payload: { value: ThroneLaw } }
+  | { action: 'usurp-law'; payload: { value: ThroneLaw } }
   | { action: 'choose-trump'; payload: { value: ThroneSuit } }
   | { action: 'usurp-target'; payload: { targetSeat: number } }
   | { action: 'usurp-pick'; payload: { index: number } }
@@ -50,7 +51,7 @@ export function readThroneCommand(value: unknown): ThroneCommand | null {
     return typeof payload.value === 'string' && DECREES.includes(payload.value)
       ? { action, payload: { value: payload.value as ThroneDecree } }
       : null;
-  if (action === 'choose-law')
+  if (action === 'choose-law' || action === 'usurp-law')
     return throneLaws.some((law) => law === payload.value)
       ? { action, payload: { value: payload.value as ThroneLaw } }
       : null;
@@ -77,7 +78,9 @@ export function readThroneCommand(value: unknown): ThroneCommand | null {
   if (payload.hidden !== undefined && typeof payload.hidden !== 'boolean') return null;
   if (
     payload.influenceAction !== undefined &&
-    !['none', 'sigilo', 'plus', 'minus'].some((candidate) => candidate === payload.influenceAction)
+    !['none', 'sigilo', 'plus', 'minus', 'coringa'].some(
+      (candidate) => candidate === payload.influenceAction,
+    )
   )
     return null;
   if (

@@ -75,7 +75,7 @@ export function readThronePublicPlayers(value: unknown): readonly ThronePublicPl
         totalShadows: integer(p.totalShadows, 30),
         roundCrowns: integer(p.roundCrowns, 10),
         roundShadows: integer(p.roundShadows, 10),
-        influence: integer(p.influence, 2),
+        influence: integer(p.influence, 4),
         prestige: integer(p.prestige, 120),
         pairs: integer(p.pairs, 30),
       };
@@ -100,15 +100,23 @@ export function readThronePlays(value: unknown, you: number | null): readonly Th
       throw invalid();
     const modifier = integer(p.modifier, 3, -3);
     if (![-3, 0, 3].includes(modifier)) throw invalid();
-    const influenceAction = member(p.influenceAction, ['none', 'sigilo', 'plus', 'minus'] as const);
+    const influenceAction = member(p.influenceAction, [
+      'none',
+      'sigilo',
+      'plus',
+      'minus',
+      'coringa',
+    ] as const);
     if (modifier !== (influenceAction === 'plus' ? 3 : influenceAction === 'minus' ? -3 : 0))
       throw invalid();
+    const declaredSuit = suit(p.declaredSuit);
     return {
       playerId,
       hidden,
       order: index,
       modifier,
       influenceAction,
+      ...(declaredSuit ? { declaredSuit } : {}),
       card: p.card == null ? null : readThroneCard(p.card),
     };
   });

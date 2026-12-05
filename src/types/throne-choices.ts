@@ -44,6 +44,7 @@ export type ThronePrompt = PromptId &
     | { readonly kind: 'choose-decree'; readonly options: readonly ThroneDecree[] }
     | { readonly kind: 'choose-trump'; readonly options: readonly ThroneSuit[] }
     | { readonly kind: 'choose-law'; readonly options: readonly ThroneLaw[] }
+    | { readonly kind: 'usurp-law'; readonly options: readonly ThroneLaw[] }
     | {
         readonly kind: 'usurp-target';
         readonly options: readonly { readonly seat: number; readonly name: string }[];

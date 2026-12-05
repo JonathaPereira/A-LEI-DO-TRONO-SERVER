@@ -317,7 +317,26 @@ test('C++ bottleneck invariants: NV12 pool >= 8, Flush, Main 4.2 SDP<->MFT align
   assert.match(webrtcSrc, /setNeedsToReport\(\)/, 'WebRTC publisher must trigger periodic RTCP Sender Reports');
   assert.match(webrtcSrc, /RtcpNackResponder>\(2048\)/, 'NACK cache must hold 2048 packets for 8+ Mbps bursts');
   assert.match(webrtcSrc, /cachedSps_/, 'WebRTC publisher must cache SPS/PPS for late-joining viewers');
-  assert.match(webrtcSrc, /firstTimestampHns_/, 'WebRTC publisher must use relative 90kHz RTP timestamps');
+  assert.match(
+    webrtcSrc,
+    /baseTimestamp_\s*=\s*rtpConfig_->timestamp/,
+    'WebRTC publisher must preserve libdatachannel startTimestamp as baseTimestamp_ for RTCP SR alignment',
+  );
+  assert.match(
+    webrtcSrc,
+    /firstFrameAt_\s*=\s*now/,
+    'WebRTC publisher must anchor 90kHz RTP timestamps to steady_clock first frame time',
+  );
+  assert.match(
+    webrtcSrc,
+    /baseTimestamp_\s*\+\s*static_cast<uint32_t>\(\(elapsedUs \* 90LL\) \/ 1000LL\)/,
+    'WebRTC publisher must compute 90kHz RTP timestamp offset from baseTimestamp_',
+  );
+  assert.match(
+    webrtcSrc,
+    /hasLastRtpTs_[\s\S]*lastRtpTs_/,
+    'WebRTC publisher must enforce strictly monotonic RTP timestamps',
+  );
 });
 
 test('2-PC RTX 3060 Ti stress: heavy GPU contention spikes (up to 12ms encode) + 2% loss stay freeze-free', () => {

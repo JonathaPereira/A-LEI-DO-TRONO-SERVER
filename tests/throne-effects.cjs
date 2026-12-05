@@ -167,6 +167,11 @@ test('invalid or private challenge cards, image sources and influence values are
     p.effectInfluence({ name: 'Casa', action: 'sigilo', declaredSuit: 'unknown' }),
   );
   assert.equal(p.effectInfluence({ name: 'Casa', action: 'sigilo' }).cost, 1);
+  assert.deepEqual(
+    p.effectInfluence({ name: 'Casa', action: 'coringa', declaredSuit: 'mascara' }),
+    { name: 'Casa', action: 'coringa', cost: 3, modifier: 0, declaredSuit: 'mascara' },
+  );
+  assert.throws(() => p.effectInfluence({ name: 'Casa', action: 'coringa', cost: 2 }));
 });
 test('online results validate winners and gains together without retaining hands or revealed plays', async () => {
   const [, p] = await modules;
@@ -174,13 +179,13 @@ test('online results validate winners and gains together without retaining hands
     players: players(),
     crownId: 0,
     shadowId: 1,
-    influenceGains: [{ seat: 2, after: 2 }],
+    influenceGains: [{ seat: 2, after: 4 }],
     revealedPlays: ['secret'],
   };
   assert.deepEqual(p.effectResult(result), {
     crown: { id: 0, name: 'Casa 0' },
     shadow: { id: 1, name: 'Casa 1' },
-    gains: [{ player: { id: 2, name: 'Casa 2' }, after: 2 }],
+    gains: [{ player: { id: 2, name: 'Casa 2' }, after: 4 }],
   });
   for (const bad of [
     { ...result, shadowId: 0 },

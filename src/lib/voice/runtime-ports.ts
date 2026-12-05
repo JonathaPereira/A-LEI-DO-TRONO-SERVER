@@ -18,6 +18,7 @@ import type { createVoiceTransport } from './transport';
 import type { createCallQuality } from './quality';
 import type { AudioPreferences, createAudioPreferences } from './audio-preferences';
 import type { VoiceSettings } from './settings';
+import type { DesktopPttBridge, VoiceInputMode } from './push-to-talk';
 import type { ConnectionDiagnostics, createConnectionDiagnostics } from './connection-diagnostics';
 import type { CallNavigation } from './navigation';
 import type { CallStage } from './stage';
@@ -58,6 +59,7 @@ export interface VoiceRuntimePorts {
     getResources?: TelemetryOptions['getResources'];
     setVoiceProtection?: TelemetryOptions['setVoiceProtection'];
     copyDiagnostics?: Parameters<typeof createConnectionDiagnostics>[0]['copy'];
+    pushToTalk?: DesktopPttBridge;
   };
   TronoCommunity?: {
     voiceNotice(
@@ -108,6 +110,8 @@ export interface SocialFacade {
   readonly voiceJoined: boolean;
   readonly voiceJoining: boolean;
   readonly micMuted: boolean;
+  readonly voiceInputMode: VoiceInputMode;
+  readonly pttActive: boolean;
   readonly voiceRoom: CallNavigationSnapshot['voiceRoom'];
   readonly cameraOn: boolean;
   readonly screenSharing: boolean;

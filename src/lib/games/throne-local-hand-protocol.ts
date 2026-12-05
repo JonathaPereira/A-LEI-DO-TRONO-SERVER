@@ -30,30 +30,51 @@ export function readThroneLocalHand(value: unknown, demo: boolean): ThroneHandCo
   };
   const legal = ids(value.legal),
     hiddenLegal = ids(value.hiddenLegal),
-    influence = integer(value.influence, 0, 2);
+    coringaLegal = value.coringaLegal === undefined ? hiddenLegal : ids(value.coringaLegal),
+    maxInfluence =
+      value.maxInfluence === undefined
+        ? value.decreeName === 'Favor Real'
+          ? 4
+          : 3
+        : integer(value.maxInfluence, 3, 4),
+    influence = integer(value.influence, 0, maxInfluence);
   const opening = flag(value.opening),
     automaticReserve = flag(value.automaticReserve),
     canUseInfluence = flag(value.canUseInfluence),
     canUseManeuver = flag(value.canUseManeuver),
+    canUseCoringa = value.canUseCoringa === undefined ? false : flag(value.canUseCoringa),
     influenceBlocked = flag(value.influenceBlocked);
   const awaiting = value.phase === 'await-play' && turn === 0;
   if (
     (!awaiting &&
-      (legal.length || hiddenLegal.length || canUseInfluence || canUseManeuver || opening)) ||
+      (legal.length ||
+        hiddenLegal.length ||
+        canUseInfluence ||
+        canUseManeuver ||
+        canUseCoringa ||
+        opening)) ||
     (automaticReserve &&
-      (legal.length || hiddenLegal.length || canUseInfluence || canUseManeuver || opening)) ||
+      (legal.length ||
+        hiddenLegal.length ||
+        canUseInfluence ||
+        canUseManeuver ||
+        canUseCoringa ||
+        opening)) ||
     hiddenLegal.some(
       (id) => !legal.includes(id) || hand.find((c) => c.id === id)!.publicReason === 'Corte Aberta',
     ) ||
+    coringaLegal.some((id) => hand.find((c) => c.id === id)!.publicReason === 'Corte Aberta') ||
     (canUseInfluence && (influenceBlocked || influence < 1 || !hiddenLegal.length)) ||
-    (canUseManeuver && (!canUseInfluence || influence !== 2)) ||
+    (canUseManeuver && (!canUseInfluence || influence < 2)) ||
+    (canUseCoringa && (influenceBlocked || influence < 3 || !coringaLegal.length)) ||
     (demo &&
       (all.length ||
         legal.length ||
         hiddenLegal.length ||
         influence ||
         canUseInfluence ||
-        canUseManeuver))
+        canUseManeuver ||
+        canUseCoringa))
   )
     throw invalid();
   if (
@@ -71,12 +92,15 @@ export function readThroneLocalHand(value: unknown, demo: boolean): ThroneHandCo
     hand,
     reserve,
     influence,
+    maxInfluence,
     legal,
     hiddenLegal,
+    coringaLegal,
     opening,
     automaticReserve,
     canUseInfluence,
     canUseManeuver,
+    canUseCoringa,
     influenceBlocked,
     decreeName: value.decreeName,
   });

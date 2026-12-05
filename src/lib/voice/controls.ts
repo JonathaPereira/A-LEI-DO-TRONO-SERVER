@@ -22,6 +22,7 @@ interface ControlOptions {
   announce(): void;
   restartTelemetry(): void;
   isSfu(): boolean;
+  isInputSuppressed?: () => boolean;
   onChange(change: VoiceControlChange): void;
   onStatus(message: string, kind?: 'ok' | 'warn' | 'error'): void;
   warn?(error: unknown): void;
@@ -155,6 +156,15 @@ export function createCallControls(options: ControlOptions) {
       return false;
     }
   }
+  const isMicrophoneMuted = () =>
+    snapshot.micMuted ||
+    snapshot.deafened ||
+    snapshot.serverMuted ||
+    !!options.isInputSuppressed?.();
+  function syncMicrophoneMute() {
+    if (disposed) return;
+    options.microphone.setMuted(isMicrophoneMuted());
+  }
   function toggleMute() {
     if (disposed || !options.call().joined || snapshot.deafened) return false;
     if (snapshot.serverMuted) {
@@ -162,7 +172,7 @@ export function createCallControls(options: ControlOptions) {
       return false;
     }
     snapshot = Object.freeze({ ...snapshot, micMuted: !snapshot.micMuted });
-    options.microphone.setMuted(snapshot.micMuted);
+    options.microphone.setMuted(isMicrophoneMuted());
     options.announce();
     options.onChange('mute');
     return true;
@@ -176,7 +186,7 @@ export function createCallControls(options: ControlOptions) {
       deafened,
       micMuted: snapshot.serverMuted || deafened || mutedBeforeDeafen,
     });
-    options.microphone.setMuted(snapshot.micMuted);
+    options.microphone.setMuted(isMicrophoneMuted());
     options.setDeafened(snapshot.deafened);
     if (!snapshot.deafened) options.unlockAudio();
     options.announce();
@@ -282,6 +292,8 @@ export function createCallControls(options: ControlOptions) {
   return {
     getSnapshot: () => snapshot,
     noiseState,
+    isMicrophoneMuted,
+    syncMicrophoneMute,
     toggleMute,
     toggleDeafen,
     toggleCamera,

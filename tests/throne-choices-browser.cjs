@@ -174,6 +174,7 @@ test(
                   else if (p.kind === 'usurp-target')
                     send(p.kind, { targetSeat: p.options[0].seat });
                   else if (p.kind === 'usurp-pick') send(p.kind, { index: 0 });
+                  else if (p.kind === 'usurp-law') send(p.kind, { value: p.options[0] });
                   else send(p.kind, { cardId: p.cardIds[0] });
                 }
                 if (m.type === 'private-usurpation') send('usurp-ack', {});

@@ -12,11 +12,14 @@ const act = (f, seat, action, payload) =>
     ...(payload ? { payload } : {}),
   });
 const gameJson = (f) => JSON.stringify(f.room.game);
-const selectDecree = (f, decree) => {
+const selectDecree = (f, decree, firstLaw = 'ordem') => {
   f.service.start(f.sockets[0]);
   const chooser = f.room.game.pending.seat;
   assert(!f.room.game.players[chooser].bot);
   act(f, chooser, 'choose-decree', { value: decree });
+  if (f.room.game.phase === 'choose-law' && f.room.game.pending?.kind === 'law') {
+    act(f, f.room.game.pending.seat, 'choose-law', { value: firstLaw });
+  }
 };
 
 test('fixture decrees for a second room do not depend on how far abandoned bots have played', () => {
@@ -242,7 +245,7 @@ test('disconnect transfers a pending private acknowledgement to a bot exactly on
       assert(!f.room.game.pending.waiting.has(0));
       for (let seat = 1; seat < 4; seat++) act(f, seat, 'intelligence-ack');
       clock.next();
-      assert.equal(f.room.game.phase, 'await-play');
+      assert.equal(f.room.game.phase, 'choose-law');
       const replacement = f.messages.filter(
         ({ message }) => message?.event === 'player-replaced-by-bot',
       );

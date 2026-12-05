@@ -71,10 +71,27 @@ static int tone(double frequency) {
     }
     client->Stop();return 0;
 }
+static int pttWatch(int vk) {
+    if(vk<1 || vk>254) return 1;
+    bool pressed=false;
+    std::cout << "READY\n" << std::flush;
+    while(!stopping()) {
+        bool down=(GetAsyncKeyState(vk) & 0x8000)!=0;
+        if(down!=pressed) {
+            pressed=down;
+            std::cout << (pressed?"DOWN\n":"UP\n") << std::flush;
+        }
+        Sleep(15);
+    }
+    return 0;
+}
 int wmain(int argc, wchar_t** argv) {
     if(argc==2 && std::wstring(argv[1])==L"--test-activity-window")return activityFixture();
     if(argc==4 && std::wstring(argv[1])==L"--activity-watch" && std::wstring(argv[2])==L"--exclude-pid"){
         try{return activityWatch(static_cast<DWORD>(std::stoul(argv[3])));}catch(...){return 1;}
+    }
+    if(argc==3 && std::wstring(argv[1])==L"--ptt-watch"){
+        try{return pttWatch(std::stoi(argv[2]));}catch(...){return 1;}
     }
     if(argc==2 && std::wstring(argv[1])==L"--probe") {
         std::cout << "{\"available\":" << (buildNumber()>=20348?"true":"false") << ",\"build\":" << buildNumber() << "}";

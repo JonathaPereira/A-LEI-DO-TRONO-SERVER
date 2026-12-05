@@ -66,7 +66,7 @@ type PromptInput<P> = P extends { otherName: string }
     ? Omit<P, 'id' | 'number'>
     : never;
 type LocalPrompt = PromptInput<ThronePrompt>;
-type LocalAnswer<P extends LocalPrompt> = P extends { kind: 'choose-law' }
+type LocalAnswer<P extends LocalPrompt> = P extends { kind: 'choose-law' | 'usurp-law' }
   ? ThroneLaw
   : P extends { kind: 'choose-trump' }
     ? ThroneSuit
@@ -137,7 +137,8 @@ function createLocalExecution(
     }
     return a;
   };
-  const firstStarter = rand(4);
+  const initialShadow = rand(4);
+  const firstStarter = (initialShadow + 3) % 4;
   const game: ThroneLocalState = {
     localSession: run,
     players: createPlayers(names, demo),
@@ -147,11 +148,13 @@ function createLocalExecution(
     decree: null,
     lawUsage: Object.fromEntries(LAW_ORDER.map((x) => [x, 0])) as Record<ThroneLaw, number>,
     currentLaw: 'ordem',
+    previousLaw: null,
+    usurpedLaw: null,
     trump: null,
     firstRoundStarter: firstStarter,
     leader: firstStarter,
     lastCrown: null,
-    lastShadow: null,
+    lastShadow: initialShadow,
     previousWinningSuit: null,
     plays: [],
     turn: null,
@@ -202,10 +205,6 @@ function createLocalExecution(
 
   function totalPrestige(p: ThroneLocalPlayer) {
     return p.totalCrowns + p.totalShadows + 2 * totalPairs(p);
-  }
-
-  function rawAccumulated(p: ThroneLocalPlayer) {
-    return p.totalCrowns + p.totalShadows;
   }
 
   function playerLabel(id: number) {
@@ -277,7 +276,7 @@ function createLocalExecution(
     options.show();
     throneHistory.clearEntries();
     logEvent(
-      `Partida iniciada${game.room ? ` em ${game.room.name}` : ''}. O sorteio definiu ${playerLabel(game.leader)} como primeiro líder.`,
+      `Partida iniciada${game.room ? ` em ${game.room.name}` : ''}. ${playerLabel(initialShadow)} foi sorteado como Sombra inicial; ${playerLabel(game.leader)} (à sua direita) abrirá a 1ª vaza.`,
     );
     renderAll();
     run.check(await run.wait(startRound()));
@@ -289,10 +288,11 @@ function createLocalExecution(
     game.phase = 'round-start';
     game.trick = 1;
     game.currentLaw = 'ordem';
+    game.previousLaw = null;
+    game.usurpedLaw = null;
     game.trump = null;
     game.lawUsage = Object.fromEntries(LAW_ORDER.map((x) => [x, 0])) as Record<ThroneLaw, number>;
     game.lastCrown = null;
-    game.lastShadow = null;
     game.previousWinningSuit = null;
     game.plays = [];
     resetRoundStats();
@@ -300,25 +300,35 @@ function createLocalExecution(
     for (let i = 0; i < 10; i++) for (let p = 0; p < 4; p++) game.players[p].hand.push(deck.pop()!);
     game.undealt = deck;
     for (const p of game.players) sortHand(p);
+    let chooser: ThroneLocalPlayer;
+    if (game.round === 1) {
+      chooser = game.players[initialShadow];
+      game.lastShadow = chooser.id;
+    } else {
+      const min = Math.min(...game.players.map(totalPrestige));
+      const tied = game.players.filter((p) => totalPrestige(p) === min);
+      chooser = tied[rand(tied.length)];
+      game.lastShadow = chooser.id;
+    }
     renderAll();
     toast(`Rodada ${game.round} — a corte se reúne`, 1800);
     run.check(await run.wait(delay(800)));
-    game.decree = run.check(await run.wait(chooseDecree()));
+    game.decree = run.check(await run.wait(chooseDecree(chooser)));
     logEvent(`Decreto: ${game.decree!.name} vigorará durante toda a rodada.`);
     renderAll();
     run.check(await run.wait(applyDecreeRoundStart()));
+    game.currentLaw = run.check(await run.wait(chooseFirstLaw(chooser)));
     run.check(await run.wait(beginTrick()));
   }
 
-  async function chooseDecree() {
+  async function chooseDecree(chooser: ThroneLocalPlayer) {
     const run = game.localSession;
     run.assert();
-    const min = Math.min(...game.players.map(rawAccumulated));
-    const tied = game.players.filter((p) => rawAccumulated(p) === min);
-    const chooser = tied[rand(tied.length)];
     const picks = shuffle(DECREES).slice(0, 2);
     logEvent(
-      `${chooser.name} possui o menor total bruto de Coroas + Sombras e recebe a escolha do Decreto.`,
+      game.round === 1
+        ? `${chooser.name} é o Sombra inicial e escolhe o 1º Decreto.`
+        : `${chooser.name} possui o menor Prestígio somado e escolhe o Decreto e a 1ª Lei.`,
     );
     if (!chooser.ai) {
       const choice = run.check(
@@ -335,6 +345,28 @@ function createLocalExecution(
     const chosen = picks[rand(picks.length)];
     toast(`${chooser.name} escolheu ${chosen.name}`);
     return chosen;
+  }
+
+  async function chooseFirstLaw(chooser: ThroneLocalPlayer) {
+    const run = game.localSession;
+    run.assert();
+    const valid = getSafeLawChoices(1);
+    if (chooser.ai) {
+      run.check(await run.wait(delay(450)));
+      const choice = valid[rand(valid.length)];
+      logEvent(`${chooser.name} escolheu ${LAWS[choice].name} como 1ª Lei da rodada.`);
+      return choice;
+    }
+    const choice = run.check(
+      await run.wait(
+        chooseLocal({
+          kind: 'choose-law',
+          options: valid,
+        }),
+      ),
+    );
+    logEvent(`${chooser.name} escolheu ${LAWS[choice].name} como 1ª Lei da rodada.`);
+    return choice;
   }
 
   async function applyDecreeRoundStart() {
@@ -413,6 +445,39 @@ function createLocalExecution(
     return sorted[0] || p.hand[0];
   }
 
+  function effectiveLaw(): ThroneLaw {
+    return game.currentLaw === 'usurpacao' ? game.usurpedLaw || 'ordem' : game.currentLaw;
+  }
+
+  async function chooseUsurpedLaw() {
+    const run = game.localSession;
+    run.assert();
+    const shadow = game.lastShadow == null ? null : game.players[game.lastShadow];
+    const options = throneRules.usurpableLaws(game.previousLaw);
+    if (!shadow) {
+      game.usurpedLaw = options[rand(options.length)] || 'ordem';
+      return;
+    }
+    if (shadow.ai) {
+      run.check(await run.wait(delay(400)));
+      game.usurpedLaw = options[rand(options.length)] || 'ordem';
+    } else {
+      game.usurpedLaw = run.check(
+        await run.wait(
+          chooseLocal({
+            kind: 'usurp-law',
+            options,
+          }),
+        ),
+      );
+    }
+    logEvent(
+      `Usurpação: ${shadow.name} usurpou o efeito de ${LAWS[game.usurpedLaw].name} (sem gastar seus usos).`,
+    );
+    toast(`Usurpação → ${LAWS[game.usurpedLaw].name}`, 1100);
+    renderAll();
+  }
+
   async function beginTrick() {
     const run = game.localSession;
     run.assert();
@@ -420,13 +485,18 @@ function createLocalExecution(
     game.phase = 'trick-start';
     game.plays = [];
     game.trump = null;
+    game.usurpedLaw = null;
     game.declaredLeadSuit = null;
     game.lawUsage[game.currentLaw]++;
     renderAll();
     logEvent(`Vaza ${game.trick}: ${LAWS[game.currentLaw].name}.`);
     toast(`Vaza ${game.trick} • ${LAWS[game.currentLaw].name}`, 900);
     if (game.currentLaw === 'estandarte') run.check(await run.wait(declareTrump()));
-    if (game.currentLaw === 'usurpacao') run.check(await run.wait(performUsurpacao()));
+    if (game.currentLaw === 'usurpacao') {
+      run.check(await run.wait(performUsurpacao()));
+      run.check(await run.wait(chooseUsurpedLaw()));
+      if (game.usurpedLaw === 'estandarte') run.check(await run.wait(declareTrump()));
+    }
     game.phase = 'await-play';
     game.turn = game.leader;
     for (let n = 0; n < 4; n++) {
@@ -640,12 +710,14 @@ function createLocalExecution(
   }
 
   function getLeadSuit() {
-    return game.declaredLeadSuit || game.plays?.[0]?.card?.suit || null;
+    if (game.declaredLeadSuit) return game.declaredLeadSuit;
+    const first = game.plays?.[0];
+    return first ? throneRules.playSuit(first) : null;
   }
 
   function canUseInfluence(p: ThroneLocalPlayer, cost = 1) {
     if (!p || p.influence < cost || isInfluenceBlocked(p)) return false;
-    // Regra v0.5.5: a Coroa/líder também pode abrir a vaza com carta oculta.
+    // Regra v0.5.5+: a Coroa/líder também pode abrir a vaza com Influência.
     if (game.plays.length === 0) return p.id === game.leader;
     return true;
   }
@@ -666,7 +738,7 @@ function createLocalExecution(
     if (game.decree!.id === 'reserva' && game.trick === 10) {
       const card = p.reserve!;
       p.reserve = null;
-      run.check(await run.wait(commitPlay(p, card, false, null, true, 'none', 0)));
+      run.check(await run.wait(commitPlay(p, card, false, null, true, 'none', 0, null)));
       return;
     }
     const legal = getLegalCards(p);
@@ -683,7 +755,7 @@ function createLocalExecution(
       }
       run.check(
         await run.wait(
-          commitPlay(p, card, inf.action !== 'none', null, false, inf.action, inf.modifier),
+          commitPlay(p, card, inf.action !== 'none', null, false, inf.action, inf.modifier, null),
         ),
       );
     } else {
@@ -699,6 +771,7 @@ function createLocalExecution(
             false,
             result.influenceAction || 'none',
             result.modifier || 0,
+            result.declaredSuit || null,
           ),
         ),
       );
@@ -711,10 +784,11 @@ function createLocalExecution(
   ): { action: ThroneInfluenceAction; cost: number; modifier: number } {
     if (card?.publicReason === 'Corte Aberta' || isInfluenceBlocked(p))
       return { action: 'none', cost: 0, modifier: 0 };
+    const law = effectiveLaw();
     if (canUseInfluence(p, 2) && card.value >= 4 && card.value <= 9 && options.random() < 0.3) {
       const seekCrown = options.random() < 0.62;
       const action =
-        game.currentLaw === 'revolta'
+        law === 'revolta'
           ? seekCrown
             ? 'minus'
             : 'plus'
@@ -736,15 +810,16 @@ function createLocalExecution(
     }
     if (game.plays.length === 0) return cards;
     const leadSuit = getLeadSuit();
-    return throneRules.followCards(cards, game.currentLaw, leadSuit, game.trump);
+    return throneRules.followCards(cards, effectiveLaw(), leadSuit, game.trump);
   }
 
   function chooseCpuCard(legal: ThroneLocalCard[]) {
     const sorted = [...legal].sort((a, b) => a.value - b.value);
     const seekCrown = options.random() < 0.55;
-    if (game.currentLaw === 'revolta') return seekCrown ? sorted[0] : sorted[sorted.length - 1];
-    if (game.currentLaw === 'anarquia') return seekCrown ? sorted[sorted.length - 1] : sorted[0];
-    if (game.currentLaw === 'estandarte' && game.trump) {
+    const law = effectiveLaw();
+    if (law === 'revolta') return seekCrown ? sorted[0] : sorted[sorted.length - 1];
+    if (law === 'anarquia') return seekCrown ? sorted[sorted.length - 1] : sorted[0];
+    if (law === 'estandarte' && game.trump) {
       const tr = legal.filter((c) => c.suit === game.trump).sort((a, b) => a.value - b.value);
       if (seekCrown && tr.length) return tr[tr.length - 1];
     }
@@ -779,20 +854,29 @@ function createLocalExecution(
       const move = run.check(await run.wait(pending));
       const card = p.hand.find((c) => c.id === move.cardId),
         action = move.influenceAction;
-      const hidden = action !== 'none',
+      const isCoringa = action === 'coringa',
+        hidden = action !== 'none' && !isCoringa,
         cost = selectedInfluenceCost(action);
       if (
         !card ||
-        !getLegalCards(p).some((c) => c.id === card.id) ||
-        (hidden &&
-          (!canUseInfluence(p, cost) ||
+        (isCoringa
+          ? !canUseInfluence(p, 3) ||
             card.publicReason === 'Corte Aberta' ||
-            (!game.plays.length && move.declaredSuit !== card.suit)))
+            !move.declaredSuit ||
+            !SUIT_ORDER.includes(move.declaredSuit)
+          : !getLegalCards(p).some((c) => c.id === card.id) ||
+            (hidden &&
+              (!canUseInfluence(p, cost) ||
+                card.publicReason === 'Corte Aberta' ||
+                (!game.plays.length && move.declaredSuit !== card.suit))))
       )
         throw new Error('Jogada local não autorizada pelo motor.');
       turn.cancel();
       game.turnDeadline = null;
-      if (hidden) {
+      if (isCoringa) {
+        p.influence -= cost;
+        if (!game.plays.length) game.declaredLeadSuit = move.declaredSuit!;
+      } else if (hidden) {
         p.influence -= cost;
         if (!game.plays.length) announceHiddenLead(p, move.declaredSuit!);
       }
@@ -808,6 +892,7 @@ function createLocalExecution(
           : null,
         influenceAction: action,
         modifier: selectedInfluenceModifier(action),
+        declaredSuit: isCoringa ? move.declaredSuit : null,
       };
     } finally {
       const active = turn.current();
@@ -827,6 +912,7 @@ function createLocalExecution(
     isReserve: boolean,
     influenceAction: ThroneInfluenceAction = 'none',
     modifier = 0,
+    declaredSuit: ThroneSuit | null = null,
   ) {
     const run = game.localSession;
     run.assert();
@@ -837,6 +923,7 @@ function createLocalExecution(
       hidden,
       influenceAction,
       modifier,
+      ...(declaredSuit ? { declaredSuit } : {}),
       order: game.plays.length,
     };
     game.plays.push(play);
@@ -846,13 +933,15 @@ function createLocalExecution(
         action: influenceAction,
         cost: selectedInfluenceCost(influenceAction),
         modifier,
-        declaredSuit: play.order === 0 ? game.declaredLeadSuit : null,
+        declaredSuit: declaredSuit || (play.order === 0 ? game.declaredLeadSuit : null),
       });
     syncLocalSeats();
     renderHand();
     run.check(await run.wait(animateCardToTable(play, sourceInfo)));
     logEvent(
-      `${p.name} jogou ${hidden ? `uma carta oculta${play.order === 0 && game.declaredLeadSuit ? ` após anunciar ${SUITS[game.declaredLeadSuit].name}` : ''}` : `${SUITS[card.suit].name} ${card.value}`}${isReserve ? ' da Reserva' : ''}.`,
+      influenceAction === 'coringa' && declaredSuit
+        ? `${p.name} gastou 3 Influências e jogou ${SUITS[card.suit].name} ${card.value} aberta como Coringa (${SUITS[declaredSuit].name}).`
+        : `${p.name} jogou ${hidden ? `uma carta oculta${play.order === 0 && game.declaredLeadSuit ? ` após anunciar ${SUITS[game.declaredLeadSuit].name}` : ''}` : `${SUITS[card.suit].name} ${card.value}`}${isReserve ? ' da Reserva' : ''}.`,
     );
   }
 
@@ -878,7 +967,7 @@ function createLocalExecution(
   }
 
   function evaluateTrick() {
-    return throneRules.evaluate(game.plays, game.currentLaw, getLeadSuit(), game.trump);
+    return throneRules.evaluate(game.plays, effectiveLaw(), getLeadSuit(), game.trump);
   }
 
   async function resolveTrick() {
@@ -895,11 +984,12 @@ function createLocalExecution(
     crownP.totalCrowns++;
     shadowP.roundShadows++;
     shadowP.totalShadows++;
+    const influenceCap = throneRules.maxInfluence(game.decree);
     const influenceGains = [];
     for (const p of game.players) {
       if (p.id !== crown.playerId && p.id !== shadow.playerId) {
         const before = p.influence;
-        p.influence = Math.min(2, p.influence + 1);
+        p.influence = Math.min(influenceCap, p.influence + 1);
         if (p.influence > before)
           influenceGains.push({
             player: p,
@@ -923,8 +1013,14 @@ function createLocalExecution(
     const shadowShown = shadow.modifier
       ? `${shadow.card.value} ${shadow.modifier > 0 ? '+3' : '-3'} → ${throneRules.effective(shadow)}`
       : `${shadow.card.value}`;
+    const crownSuit = throneRules.playSuit(crown),
+      shadowSuit = throneRules.playSuit(shadow);
+    const activeLawLabel =
+      game.currentLaw === 'usurpacao' && game.usurpedLaw
+        ? `Usurpação (${LAWS[game.usurpedLaw].name})`
+        : LAWS[game.currentLaw].name;
     logEvent(
-      `${LAWS[game.currentLaw].name} — Coroa: ${crownP.name} (${SUITS[crown.card.suit].name} ${crownShown}). Sombra: ${shadowP.name} (${SUITS[shadow.card.suit].name} ${shadowShown})${game.currentLaw === 'estandarte' && game.trump ? ` • Trunfo: ${SUITS[game.trump].glyph} ${SUITS[game.trump].name}` : ''}.`,
+      `${activeLawLabel} — Coroa: ${crownP.name} (${SUITS[crownSuit].name} ${crownShown}). Sombra: ${shadowP.name} (${SUITS[shadowSuit].name} ${shadowShown})${effectiveLaw() === 'estandarte' && game.trump ? ` • Trunfo: ${SUITS[game.trump].glyph} ${SUITS[game.trump].name}` : ''}.`,
     );
     run.check(await run.wait(showTrickOutcome(crownP, shadowP)));
     toast(`♛ ${crownP.name} • Sombra: ${shadowP.name}`, 1400);
@@ -940,7 +1036,8 @@ function createLocalExecution(
     crownP.hadCrown = true;
     game.lastCrown = crown.playerId;
     game.lastShadow = shadow.playerId;
-    game.previousWinningSuit = crown.card.suit;
+    game.previousLaw = game.currentLaw;
+    game.previousWinningSuit = crownSuit;
     game.leader = crown.playerId;
     renderAll();
     run.check(await run.wait(delay(900)));
@@ -1001,20 +1098,14 @@ function createLocalExecution(
   async function performRotation() {
     const run = game.localSession;
     run.assert();
-    toast('Rotação — passe 1 carta à esquerda', 1200);
-    const choices = [];
-    for (const p of game.players) {
-      let card;
-      if (p.ai) card = p.hand[rand(p.hand.length)];
-      else card = run.check(await run.wait(chooseCardFromHand(p, 'rotation')));
-      choices[p.id] = card;
-    }
+    const cardsCount = game.players[0]?.hand.length || 0;
+    toast(`Rotação — passando ${cardsCount} carta(s) à esquerda`, 1200);
     run.check(
       await run.wait(
         showExchangeAnimation({
           kind: 'rotation',
-          title: `Rotação — fim da vaza ${game.trick}`,
-          subtitle: 'Todos passam simultaneamente 1 carta oculta ao jogador à esquerda.',
+          title: `Rotação — antes da vaza ${game.trick + 1}`,
+          subtitle: `Todos passam simultaneamente a mão restante (${cardsCount} carta${cardsCount > 1 ? 's' : ''}) ao jogador à esquerda.`,
           moves: game.players.map((p) => ({
             from: p.id,
             to: (p.id + 1) % 4,
@@ -1023,17 +1114,11 @@ function createLocalExecution(
         }),
       ),
     );
-    const incoming: ThroneLocalCard[] = Array(4);
-    for (const p of game.players) {
-      const card = choices[p.id];
-      p.hand = p.hand.filter((c) => c.id !== card.id);
-      incoming[(p.id + 1) % 4] = card;
-    }
-    for (const p of game.players) {
-      p.hand.push(incoming[p.id]);
-      sortHand(p);
-    }
-    logEvent(`Rotação: quatro cartas ocultas foram passadas simultaneamente para a esquerda.`);
+    throneRules.rotateHands(game.players, 1);
+    for (const p of game.players) sortHand(p);
+    logEvent(
+      `Rotação: todas as mãos restantes (${cardsCount} carta${cardsCount > 1 ? 's' : ''}) foram passadas simultaneamente para a esquerda.`,
+    );
     renderAll();
     run.check(await run.wait(delay(420)));
   }
@@ -1090,7 +1175,7 @@ function createLocalExecution(
         cumulativePrestige,
       };
     });
-    const nextStarter = (game.lastCrown! + 1) % 4;
+    const nextStarter = game.lastCrown!;
     syncLocalStatus();
     run.check(
       await run.wait(
@@ -1122,7 +1207,7 @@ function createLocalExecution(
     game.round++;
     game.leader = nextStarter;
     logEvent(
-      `${playerLabel(game.leader)} iniciará a nova rodada por estar à esquerda do vencedor da 10ª vaza.`,
+      `${playerLabel(game.leader)} iniciará a nova rodada por ter conquistado a Coroa da 10ª vaza.`,
     );
     syncLocalTable(null);
     run.check(await run.wait(startRound()));
@@ -1164,7 +1249,13 @@ function createLocalExecution(
   }
 
   function selectedInfluenceCost(action: ThroneInfluenceAction) {
-    return action === 'sigilo' ? 1 : action === 'plus' || action === 'minus' ? 2 : 0;
+    return action === 'sigilo'
+      ? 1
+      : action === 'plus' || action === 'minus'
+        ? 2
+        : action === 'coringa'
+          ? 3
+          : 0;
   }
 
   function selectedInfluenceModifier(action: ThroneInfluenceAction) {

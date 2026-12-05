@@ -10,8 +10,7 @@ import {
   throneSuitDetails,
 } from '../../lib/games/throne-court-copy';
 
-const effective = (play: ThroneVisiblePlay) =>
-  Math.max(1, Math.min(12, (play.card?.value || 0) + play.modifier));
+const effective = (play: ThroneVisiblePlay) => (play.card?.value || 0) + play.modifier;
 const asset = (card: NonNullable<ThroneVisiblePlay['card']>) =>
   `assets/cards/${card.suit}_${String(card.value).padStart(2, '0')}.webp`;
 
@@ -75,6 +74,12 @@ function TablePlay({ play, state: s }: { play: ThroneVisiblePlay; state: ThroneT
       {!!play.modifier && (
         <span className={`maneuver-badge ${play.modifier > 0 ? 'plus' : 'minus'}`}>
           {play.modifier > 0 ? '+3' : '-3'} → {effective(play)}
+        </span>
+      )}
+      {play.influenceAction === 'coringa' && play.declaredSuit && (
+        <span className="maneuver-badge plus">
+          ✦✦✦ Coringa · {throneSuitDetails[play.declaredSuit].glyph}{' '}
+          {throneSuitDetails[play.declaredSuit].name}
         </span>
       )}
     </div>

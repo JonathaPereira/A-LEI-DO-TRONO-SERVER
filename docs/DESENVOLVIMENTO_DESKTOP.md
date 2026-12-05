@@ -336,3 +336,20 @@ Campos null indicam contador indisponível ou intervalo sem baseline, não ausê
 de problema. Compare os relatórios do transmissor e do receptor. Captura/encoder,
 rede e apresentação podem ter causas distintas; preserve o perfil visual enquanto
 isola a etapa. A fixture controlada não mede desempenho em NVIDIA física.
+
+### Push-to-Talk (Aperte para falar) no desktop Windows
+
+O modo **Push-to-Talk** em Configurações → Áudio reutiliza o mesmo dono único do
+microfone (`controls.ts`), alternando apenas `track.enabled` sem reabrir o
+`MediaStream`. No Electron Windows (`electron/push-to-talk.cjs`), quando o modo
+PTT está ativo em chamada, o processo principal inicia o modo passivo
+`--ptt-watch <vk>` no helper já empacotado `MN-Application-Audio.exe`, que consulta
+`GetAsyncKeyState(vk)` sem instalar hooks invasivos (`WH_KEYBOARD_LL`) e sem roubar
+o foco de jogos em tela cheia. Se o helper não estiver disponível ou a plataforma
+não for Windows, o fallback de janela em foco (web/DOM) permanece ativo com
+limpeza automática em `blur` e `visibilitychange`. **Limitação conhecida do
+Windows (UIPI):** se um jogo estiver rodando como Administrador enquanto o MN Trono
+estiver em privilégio padrão, o Windows pode bloquear a leitura do estado da tecla
+enquanto a janela elevada estiver em primeiro plano; nesses casos, rode ambos no
+mesmo nível de privilégio ou use Detecção de voz.
+

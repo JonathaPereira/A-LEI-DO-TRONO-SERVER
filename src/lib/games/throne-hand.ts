@@ -243,29 +243,33 @@ export function createThroneHand(options: Options) {
     toggleInfluence(offered: ThroneHandContext, enabled: boolean) {
       if (!current(offered)) return;
       if (!enabled) update({ action: 'none', declaredSuit: null, dialog: null, notice: '' });
-      else if (offered.canUseInfluence) update({ dialog: 'influence', notice: '' });
+      else if (offered.canUseInfluence || offered.canUseCoringa)
+        update({ dialog: 'influence', notice: '' });
     },
     chooseInfluence(offered: ThroneHandContext, action: ThroneInfluenceAction) {
       if (
         !current(offered) ||
         state.dialog !== 'influence' ||
-        !offered.canUseInfluence ||
-        !['sigilo', 'plus', 'minus'].includes(action) ||
-        (action !== 'sigilo' && !offered.canUseManeuver)
+        !['sigilo', 'plus', 'minus', 'coringa'].includes(action) ||
+        (action === 'coringa'
+          ? !offered.canUseCoringa
+          : !offered.canUseInfluence || (action !== 'sigilo' && !offered.canUseManeuver))
       )
         return false;
-      update({ action, declaredSuit: null, dialog: offered.opening ? 'suit' : null });
+      const needsSuit = action === 'coringa' || offered.opening;
+      update({ action, declaredSuit: null, dialog: needsSuit ? 'suit' : null });
       return true;
     },
     chooseSuit(offered: ThroneHandContext, suit: ThroneSuit) {
-      if (
-        !current(offered) ||
-        state.dialog !== 'suit' ||
-        state.action === 'none' ||
+      if (!current(offered) || state.dialog !== 'suit' || state.action === 'none') return false;
+      if (state.action === 'coringa') {
+        if (!offered.canUseCoringa) return false;
+      } else if (
         !offered.opening ||
         !offered.hand.some((c) => c.suit === suit && offered.hiddenLegal.includes(c.id))
-      )
+      ) {
         return false;
+      }
       update({ declaredSuit: suit, dialog: null });
       return true;
     },
@@ -273,17 +277,24 @@ export function createThroneHand(options: Options) {
       if (!disposed) update({ action: 'none', declaredSuit: null, dialog: null });
     },
     play(offered: ThroneHandContext, id: string, origin?: unknown) {
-      if (!current(offered) || state.dialog || !offered.legal.includes(id)) return false;
+      if (!current(offered) || state.dialog) return false;
       const card = offered.hand.find((c) => c.id === id),
-        hidden = state.action !== 'none';
-      if (!card || (hidden && (!offered.canUseInfluence || !offered.hiddenLegal.includes(id))))
-        return false;
-      if (hidden && offered.opening && (!state.declaredSuit || card.suit !== state.declaredSuit))
-        return false;
+        isCoringa = state.action === 'coringa',
+        hidden = state.action !== 'none' && !isCoringa;
+      if (!card) return false;
+      if (isCoringa) {
+        if (!offered.canUseCoringa || !offered.coringaLegal.includes(id) || !state.declaredSuit)
+          return false;
+      } else {
+        if (!offered.legal.includes(id)) return false;
+        if (hidden && (!offered.canUseInfluence || !offered.hiddenLegal.includes(id))) return false;
+        if (hidden && offered.opening && (!state.declaredSuit || card.suit !== state.declaredSuit))
+          return false;
+      }
       const payload = {
         cardId: id,
         influenceAction: state.action,
-        declaredSuit: hidden && offered.opening ? state.declaredSuit : null,
+        declaredSuit: isCoringa || (hidden && offered.opening) ? state.declaredSuit : null,
       };
       if (state.mode === 'local') {
         try {

@@ -1,6 +1,7 @@
 import { createConnectionDiagnostics } from './connection-diagnostics';
 import { createAudioPreferences } from './audio-preferences';
 import { createVoiceSettings } from './settings';
+import { createPushToTalk } from './push-to-talk';
 import { createCallQuality } from './quality';
 import { diagnosticReport } from './diagnostic-report';
 import { createMicrophone } from './microphone';
@@ -191,7 +192,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
       ),
       deviceId: controlState().selectedInput,
       gain: controlState().microphoneVolume,
-      muted: controlState().micMuted,
+      muted: callControls.isMicrophoneMuted(),
     }),
     getStream: ensureLocalStream,
     customSuppressionSupported: () => !!window.TronoNoise?.supported(ensureMediaAudioContext()),
@@ -715,11 +716,13 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
       ),
     restartTelemetry: () => voiceTelemetry.start(),
     isSfu: () => transportIsSfu(),
+    isInputSuppressed: () => pushToTalk.isInputSuppressed(),
     onStatus: setStatus,
     onChange: (change) => {
       voiceSettings.refresh();
       if (change === 'processing' || change === 'gain') updateNoiseButton();
       if (change === 'mute') {
+        pushToTalk.syncCallState();
         refreshCallControls();
         renderVoiceRoster();
         updateMediaIndicators();
@@ -728,6 +731,32 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
         refreshCallControls();
         renderVideoGrid();
         renderSeatMedia();
+      }
+    },
+  });
+  const pushToTalk: ReturnType<typeof createPushToTalk> = createPushToTalk({
+    storage,
+    canTransmit: () => {
+      const c = controlState();
+      return voiceCall.getSnapshot().joined && !c.micMuted && !c.deafened && !c.serverMuted;
+    },
+    isWindowFocused: () => document.hasFocus(),
+    desktopBridge: window.TronoDesktop?.pushToTalk,
+    windowEvents: window,
+    documentEvents: document,
+    onTransmitChange: () => {
+      callControls.syncMicrophoneMute();
+      if (bound) {
+        voiceSettings.refresh();
+        refreshCallControls();
+        updateMediaIndicators();
+      }
+    },
+    onChange: () => {
+      if (bound) {
+        voiceSettings.refresh();
+        refreshCallControls();
+        updateMediaIndicators();
       }
     },
   });
@@ -1262,6 +1291,8 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
       qualityPreferences().transmissionQuality,
       announcedTransport(),
     );
+    callControls.syncMicrophoneMute();
+    pushToTalk.syncCallState();
     playCallSound('join', 'local');
     callNotice({ kind: 'joined', name: 'Você' });
     refreshCallControls();
@@ -1274,6 +1305,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     await watchLocalMicrophone(localStream);
   }
   function prepareLeaveUi() {
+    pushToTalk.releaseImmediate();
     void mediaFocus.reset();
     callQuality.reset();
     screenOptions.close();
@@ -1292,6 +1324,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     wasInVoice: boolean,
   ) {
     callControls.cancelPending();
+    pushToTalk.releaseImmediate();
     mediaInterest.reset();
     voiceRoster.reset();
     updateVoiceBackgroundClass();
@@ -1308,6 +1341,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
       });
     }
     callControls.resetParticipation();
+    pushToTalk.syncCallState();
     refreshCallControls();
     refreshDiagnostics();
     setStatus('Fora do chat de voz.');
@@ -1355,6 +1389,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
   }
   function consumeRoom(room: unknown) {
     navigation.consumeVoiceRoom(room);
+    pushToTalk.syncCallState();
   }
 
   function allTelemetryPeerConnections() {
@@ -1509,11 +1544,14 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     voiceTransport.start();
     voiceRoster.start();
     audioPreferences.start();
+    pushToTalk.start();
     navigation.start();
     navigationView.start();
     window.addEventListener('trono-auth-change', () => {
       if (volumeOwner !== window.TronoAuth.user?.id) {
         volumeOwner = window.TronoAuth.user?.id || null;
+        pushToTalk.releaseImmediate();
+        pushToTalk.syncCallState();
         navigation.showChat();
         toggleVoiceSettings(false);
         audioPlayback.clearVoiceGains();
@@ -1571,6 +1609,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     playback: audioPlayback,
     quality: callQuality,
     sharing: screenSharingControls,
+    pushToTalk,
     storage,
     mediaDevices: navigator.mediaDevices,
     outputSupported: 'setSinkId' in HTMLMediaElement.prototype,
@@ -1655,6 +1694,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     read: () => {
       const call = voiceCall.getSnapshot(),
         controls = controlState(),
+        ptt = pushToTalk.getSnapshot(),
         context = callAudio.getSnapshot().context;
       const room = currentVoiceRoom();
       const eligible = !!room && room.channelType !== 'text';
@@ -1678,6 +1718,9 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
         cameraPending: controls.cameraTogglePending,
         cameraLoading: !!cameraCapture.getSnapshot().loading,
         screen: screenSharing(),
+        pttMode: ptt.mode === 'ptt',
+        pttActive: ptt.active,
+        pttKeyLabel: ptt.keyLabel,
         blocked:
           audioPlayback.getSnapshot().entries.some((entry) => entry.blocked) ||
           !!(call.joined && context && context !== 'running'),
@@ -1709,7 +1752,8 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
   const callStage: ReturnType<typeof createCallStage> = createCallStage({
     read: () => {
       const call = voiceCall.getSnapshot(),
-        preview = screenSharingControls.getSnapshot();
+        preview = screenSharingControls.getSnapshot(),
+        ptt = pushToTalk.getSnapshot();
       return {
         generation: call.generation,
         joined: call.joined,
@@ -1740,7 +1784,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
                 transport: self ? announcedTransport() : p.transport || 'p2p',
                 hiddenCamera: mediaInterest.isCameraHidden(p.id),
                 watching: self || mediaInterest.isWatching(p.id),
-                speaking: speakingIndicators.isSpeaking(p.id),
+                speaking: speakingIndicators.isSpeaking(p.id) || (self && ptt.active),
                 volume: audioPlayback.getGain(p.id),
                 screenVolume: audioPlayback.getGain(streamAudioKey(p.id)),
                 cameraStream: cameraStream || null,
@@ -1887,6 +1931,12 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     get micMuted() {
       const c = controlState();
       return !!(c.micMuted || c.deafened || c.serverMuted);
+    },
+    get voiceInputMode() {
+      return pushToTalk.getSnapshot().mode;
+    },
+    get pttActive() {
+      return pushToTalk.getSnapshot().active;
     },
     get voiceRoom() {
       const room = currentVoiceRoom();

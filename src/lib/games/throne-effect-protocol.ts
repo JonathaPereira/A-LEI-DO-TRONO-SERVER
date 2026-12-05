@@ -33,7 +33,7 @@ export function effectGains(value: unknown) {
   if (!Array.isArray(value) || value.length > 4) throw invalid();
   const gains = value.map((v) => {
     const g = effectObject(v);
-    return { player: effectPlayer(g.player), after: amount(g.after, 2) };
+    return { player: effectPlayer(g.player), after: amount(g.after, 4) };
   });
   if (new Set(gains.map((g) => g.player.id)).size !== gains.length || gains.some((g) => !g.after))
     throw invalid();
@@ -66,8 +66,9 @@ export function effectResult(value: unknown) {
 export function effectInfluence(value: unknown) {
   const v = effectObject(value),
     action = v.action;
-  if (typeof action !== 'string' || !['sigilo', 'plus', 'minus'].includes(action)) throw invalid();
-  const cost = action === 'sigilo' ? 1 : 2,
+  if (typeof action !== 'string' || !['sigilo', 'plus', 'minus', 'coringa'].includes(action))
+    throw invalid();
+  const cost = action === 'sigilo' ? 1 : action === 'coringa' ? 3 : 2,
     modifier = action === 'plus' ? 3 : action === 'minus' ? -3 : 0;
   if ((v.cost != null && v.cost !== cost) || (v.modifier != null && v.modifier !== modifier))
     throw invalid();
@@ -75,7 +76,7 @@ export function effectInfluence(value: unknown) {
   if (declaredSuit !== null && !throneSuits.includes(declaredSuit as ThroneSuit)) throw invalid();
   return {
     name: effectText(v.name),
-    action: action as 'sigilo' | 'plus' | 'minus',
+    action: action as 'sigilo' | 'plus' | 'minus' | 'coringa',
     cost,
     modifier,
     declaredSuit: declaredSuit as ThroneSuit | null,

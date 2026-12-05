@@ -195,6 +195,9 @@ export function CallSurface({
           target.isContentEditable ||
           target.getAttribute('contenteditable') === 'true');
 
+      const ptt = runtime.TronoVoiceSettings?.getSnapshot().pushToTalk;
+      if (ptt?.recording || (ptt?.mode === 'ptt' && event.code === ptt.key)) return;
+
       if (
         event.key === 'Escape' &&
         !document.fullscreenElement &&
@@ -252,6 +255,7 @@ export function CallSurface({
     ['screenShareBtn', 'screen'],
     ['joinVoiceBtn', 'disconnect'],
   ];
+  const pttMuted = toolbar.buttons.muteMicBtn.active || toolbar.buttons.muteMicBtn.disabled;
   return (
     <section
       ref={sectionRef}
@@ -284,6 +288,25 @@ export function CallSurface({
               <span className={styles.telemetryBadge}>
                 <span className={styles.telemetryDot} />
                 <span>Cloudflare SFU · TURN ativo</span>
+              </span>
+            )}
+            {state.joined && toolbar.ptt.enabled && (
+              <span
+                id="callPttBadge"
+                className={styles.pttBadge}
+                data-active={String(toolbar.ptt.active && !pttMuted)}
+                data-muted={String(pttMuted)}
+                role="status"
+                aria-live="polite"
+              >
+                <span className={styles.pttDot} />
+                <span>
+                  {pttMuted
+                    ? 'PTT · Microfone silenciado'
+                    : toolbar.ptt.active
+                      ? `Falando (PTT · ${toolbar.ptt.keyLabel})`
+                      : `PTT · Segure ${toolbar.ptt.keyLabel}`}
+                </span>
               </span>
             )}
           </div>
@@ -444,6 +467,11 @@ export function CallSurface({
                 disabled={toolbar.buttons[id].disabled}
                 data-control={id}
                 data-danger={id === 'joinVoiceBtn'}
+                data-ptt-active={
+                  id === 'muteMicBtn' && toolbar.ptt.enabled && toolbar.ptt.active && !pttMuted
+                    ? 'true'
+                    : undefined
+                }
                 onClick={() => void runtime.TronoCallToolbar.activate(id)}
               >
                 <Icon name={icon} />
