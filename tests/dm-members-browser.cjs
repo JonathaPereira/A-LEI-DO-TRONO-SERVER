@@ -237,6 +237,10 @@ test(
             .getByRole('button', { name: 'Ocultar lista de membros', exact: true })
             .click();
           await expect(panel).toBeHidden();
+          await page
+            .getByRole('navigation', { name: 'Navegação do celular' })
+            .getByRole('button', { name: 'Chat', exact: true })
+            .click();
           await page.getByRole('button', { name: 'Mostrar membros', exact: true }).click();
           await expect(panel).toBeVisible();
           await page.keyboard.press('Escape');
