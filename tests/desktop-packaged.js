@@ -352,7 +352,7 @@ test(
       const handbook = await openedManual;
       await expect(handbook.locator('.decree')).toHaveCount(10);
       await expect(handbook.locator('#lei-usurpacao')).toContainText(
-        'nunca receba a própria carta',
+        'nunca recebendo a própria carta',
       );
       assert.equal(await handbook.evaluate(() => typeof window.TronoDesktop), 'undefined');
       assert.equal(await handbook.evaluate(() => typeof require), 'undefined');
