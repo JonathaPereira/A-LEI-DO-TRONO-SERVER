@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '2.3.11';
+export const APP_RELEASE_VERSION = '3.0.0';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -20,21 +20,28 @@ export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
   subtitle:
-    'Refinamento do transmissor nativo de GPU (NVENC/AMF/QSV) para eliminar freezes no espectador e estabilizar 60 FPS reais.',
+    'Transmissão nativa por GPU em 60 FPS reais sem freezes, Push-to-Talk nas chamadas (inclusive em jogos no Windows) e A Lei do Trono v1.1.0.',
   items: Object.freeze([
     Object.freeze({
-      id: 'screen-share-native-gpu-refine-2311',
+      id: 'native-screen-rtp-monotonic-300',
       tag: 'Transmissão',
-      title: 'Fluidez aprimorada no transmissor nativo de GPU',
+      title: 'Timestamps RTP monotônicos e RTCP SR alinhados no transmissor nativo',
       description:
-        'Preset de baixa latência (QualityVsSpeed=0) e teto VBV para AMD AMF e NVIDIA NVENC, pacer tolerante ao jitter do DWM para cravar 60 FPS, RTCP Sender Reports periódicos (1 Hz), cache NACK de 2048 pacotes e keepalive leve para cenas estáticas.',
+        'O MN-Screen-Publisher.exe agora preserva o timestamp RTP inicial e calcula o relógio de 90 kHz de forma estritamente monotônica, mantendo o RTCP SR sincronizado e eliminando freezes no espectador e quedas de 60 para 37 FPS.',
     }),
     Object.freeze({
-      id: 'screen-share-safe-vp9-fallback',
-      tag: 'Estabilidade',
-      title: 'Fallback automático seguro para WebRTC',
+      id: 'voice-push-to-talk-300',
+      tag: 'Voz',
+      title: 'Modo Push-to-Talk (Aperte para falar)',
       description:
-        'Se o computador não confirmar codificador H.264 por hardware, o modo Automático continua em VP9 otimizado em camada única (L1T2), sem nunca cair no OpenH264 por software.',
+        'Novo seletor em Configurações → Áudio com tecla personalizável (teclado ou botões laterais do mouse), atraso de soltura ajustável (0–500 ms), proteção ao digitar em campos de texto e suporte global no Windows para funcionar durante jogos em tela cheia.',
+    }),
+    Object.freeze({
+      id: 'throne-v110-rules-manual-300',
+      tag: 'A Lei do Trono',
+      title: 'A Lei do Trono v1.1.0 — novas regras e Manual da Corte atualizado',
+      description:
+        '1ª Lei livre na vaza inicial, Estandarte esclarecido, Manobra (+3/−3) sem teto nem piso, Influência até 3 fichas (4 em Favor Real) com Coringa aberto por 3 fichas, Usurpação copiando qualquer outra Lei (exceto a da vaza anterior), Rotação passando toda a mão restante e pontuação por pares ao fim de cada rodada.',
     }),
   ]),
 });

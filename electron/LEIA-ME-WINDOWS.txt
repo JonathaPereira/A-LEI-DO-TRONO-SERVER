@@ -1,3 +1,22 @@
+M&N · A Lei do Trono — Windows & Android 3.0.0
+
+Novidades 3.0.0:
+- Transmissor nativo MN-Screen-Publisher.exe (GPU NVENC / AMF / QSV):
+  - Preservação do timestamp RTP inicial (baseTimestamp_) e cálculo 90 kHz estritamente monotônico
+    via steady_clock, mantendo o RTCP SR (~1 Hz) sincronizado e eliminando freezes de apresentação
+    e quedas de FPS no espectador.
+- Push-to-Talk (Aperte para falar) em Configurações → Áudio:
+  - Escolha entre Detecção de voz (padrão) e Push-to-Talk, com tecla personalizável (teclado e
+    botões laterais do mouse), atraso de soltura ajustável (0–500 ms), supressão automática em
+    campos de texto e monitoramento global passivo no Windows para funcionar em jogos em tela cheia
+    sem roubar o foco.
+- A Lei do Trono v1.1.0 (regras digitais, motor local/online, SVGs e Manual da Corte PDF v1.1.0):
+  - 1ª Lei livre na abertura das rodadas, Estandarte esclarecido (Trunfo > Naipe Inicial > Demais),
+    Manobra (+3/−3) sem teto nem piso, limite de Influência 3 (4 em Favor Real, começando com 1)
+    com Coringa aberto por 3 fichas, Usurpação copiando qualquer outra Lei sem gastar seus usos
+    (exceto a da vaza anterior), Rotação passando toda a mão restante antes das 3 últimas vazas e
+    pontuação por pares ao fim de cada rodada.
+
 M&N · A Lei do Trono — Windows & Android 2.3.11
 
 Novidades 2.3.11:
