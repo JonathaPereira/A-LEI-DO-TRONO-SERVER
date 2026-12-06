@@ -17,6 +17,7 @@ test('all four new Decrees finish authoritative rounds; Usurpação and intellig
      else if(p.kind==='choose-trump')c.send({type:'game-action',action:'choose-trump',payload:{value:p.options[0]}});
      else if(p.kind==='usurp-target'){const target=p.options.find(o=>o.seat!==states[seat]?.lastCrown)||p.options[0];c.send({type:'game-action',action:'usurp-target',payload:{targetSeat:target.seat}});}
      else if(p.kind==='usurp-pick')c.send({type:'game-action',action:'usurp-pick',payload:{index:0}});
+     else if(p.kind==='usurp-law')c.send({type:'game-action',action:'usurp-law',payload:{value:p.options[0]}});
      else c.send({type:'game-action',action:p.kind,payload:{cardId:p.cardIds[0]}});
     }
     if(m.type==='game-state'){
