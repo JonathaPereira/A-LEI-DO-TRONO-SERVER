@@ -11,6 +11,7 @@ import { TicketToRideScreen } from '../games/ticket-to-ride-screen';
 import { RogueliteScreen } from '../games/roguelite-screen';
 import { AtalaiaScreen } from '../games/atalaia-screen';
 import { NexusScreen } from '../games/nexus-screen';
+import { FrontlineScreen } from '../games/frontline-screen';
 import { CommunicationPanel } from '../chat/communication-panel';
 import { ExchangeCinematic } from '../navigation/exchange-cinematic';
 import { InfluencePublicNotice } from '../navigation/influence-public-notice';
@@ -38,6 +39,7 @@ export function GameSurface({ active, screen }: { active: boolean; screen: Prima
         <RogueliteScreen />
         <NexusScreen />
         <AtalaiaScreen />
+        <FrontlineScreen />
         <div hidden={!['setupScreen', 'roomScreen', 'gameScreen'].includes(screen)}>
           <CommunicationPanel
             active={active && ['setupScreen', 'roomScreen', 'gameScreen'].includes(screen)}

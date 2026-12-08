@@ -7,6 +7,7 @@ import { initializeTicketToRide } from '../../lib/games/ticket-to-ride.ts';
 import { initializeRoguelite } from './roguelite-runtime.tsx';
 import { initializeNexus } from '../../lib/games/nexus.ts';
 import { initializeAtalaia } from '../../lib/games/atalaia.ts';
+import { initializeFrontline } from '../../lib/games/frontline.ts';
 
 export type GameFacadeName =
   | 'TronoAzul'
@@ -16,7 +17,8 @@ export type GameFacadeName =
   | 'TronoTicketToRide'
   | 'TronoRoguelite'
   | 'TronoNexus'
-  | 'TronoAtalaia';
+  | 'TronoAtalaia'
+  | 'TronoFrontline';
 
 const registry = createLazyRegistry<GameFacadeName>();
 
@@ -28,6 +30,7 @@ registry.register('TronoTicketToRide', initializeTicketToRide);
 registry.register('TronoRoguelite', initializeRoguelite);
 registry.register('TronoNexus', initializeNexus);
 registry.register('TronoAtalaia', initializeAtalaia);
+registry.register('TronoFrontline', initializeFrontline);
 
 export function isGameInitialized(target: Window, propertyName: GameFacadeName): boolean {
   return registry.isInitialized(target, propertyName);

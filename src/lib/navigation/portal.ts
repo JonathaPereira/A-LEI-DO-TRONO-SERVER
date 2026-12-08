@@ -11,6 +11,7 @@ export const primaryScreens = [
   'azulScreen',
   'nexusScreen',
   'atalaiaScreen',
+  'frontlineScreen',
   'rogueliteScreen',
   'splendorScreen',
   'ticketToRideScreen',

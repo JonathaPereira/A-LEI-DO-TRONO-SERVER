@@ -9,6 +9,7 @@ export type GameDestination =
   | 'love-letter'
   | 'nexus'
   | 'atalaia'
+  | 'frontline'
   | 'community'
   | 'home';
 export const GAME_LINKS = Object.freeze([
@@ -21,6 +22,7 @@ export const GAME_LINKS = Object.freeze([
   { id: 'love-letter', label: '✉ Love Letter' },
   { id: 'atalaia', label: '✦ Atalaia' },
   { id: 'nexus', label: '✧ Nexus' },
+  { id: 'frontline', label: '⌖ Projeto Frontline' },
   { id: 'community', label: '🎙 Comunidade' },
 ] as const);
 interface LibraryOptions {

@@ -158,6 +158,24 @@ export const MEN_GAMES_REGISTRY: readonly MenGameManifest[] = Object.freeze([
     multiplayer: true,
     status: 'available',
   },
+  {
+    id: 'frontline',
+    destination: 'frontline',
+    title: 'Projeto Frontline',
+    tag: 'FPS · CO-OP · TOWER DEFENSE',
+    description:
+      'Shooter tático 3D em 1ª pessoa ou isométrica para 1–4 jogadores. Defenda o CORE, evolua torretas MK.I–V e explore expedições.',
+    version: '2.52.0',
+    category: 'action',
+    launchMode: 'external-window',
+    entryUrl: 'https://semchakra10.itch.io/project-frontline',
+    image: '/assets/games/frontline-cover.jpg',
+    assetsSize: 512240000,
+    authRequired: false,
+    fullscreen: true,
+    multiplayer: true,
+    status: 'available',
+  },
 ]);
 
 export const MEN_GAMES_ORIGIN = 'https://men-games.surge.sh';

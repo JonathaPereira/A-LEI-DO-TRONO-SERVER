@@ -25,6 +25,7 @@ interface LibraryRuntime extends Window {
   TronoRoguelite: { open(): void };
   TronoAtalaia: { open(): void };
   TronoNexus: { open(): void };
+  TronoFrontline: { open(): void };
   TronoGameLibrary?: GameLibrary;
   TronoGames?: {
     openLibrary(): Promise<void>;
@@ -47,6 +48,7 @@ const screenRoutes: Readonly<Record<string, GameDestination>> = Object.freeze({
   similoScreen: 'similo',
   nexusScreen: 'nexus',
   atalaiaScreen: 'atalaia',
+  frontlineScreen: 'frontline',
 });
 const installed = new WeakMap<Window, () => void>();
 export function initializeGameLibrary(target: Window): () => void {
@@ -97,6 +99,8 @@ export function initializeGameLibrary(target: Window): () => void {
           return runtime.TronoAtalaia.open();
         case 'nexus':
           return runtime.TronoNexus.open();
+        case 'frontline':
+          return runtime.TronoFrontline.open();
         default:
           return runtime.TronoAuth.user
             ? runtime.TronoPortal.openVoice()

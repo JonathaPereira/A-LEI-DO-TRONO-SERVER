@@ -49,6 +49,7 @@ import { initializeTabletopAudio } from '../components/games/tabletop-audio-runt
 import { initializeRoguelite } from '../components/games/roguelite-runtime';
 import { initializeNexus } from '../lib/games/nexus';
 import { initializeAtalaia } from '../lib/games/atalaia';
+import { initializeFrontline } from '../lib/games/frontline';
 import { initializeLazyGames } from '../components/games/lazy-games';
 import { initializeGameLibrary } from '../components/games/library-runtime';
 import { initializeDesktopActivity } from '../lib/desktop/activity-runtime';
@@ -117,6 +118,7 @@ export function ApplicationRuntime() {
       initializeRoguelite(window);
       initializeNexus(window);
       initializeAtalaia(window);
+      initializeFrontline(window);
       initializeLazyGames(window);
       initializeGameLibrary(window);
       initializeMessenger(window);

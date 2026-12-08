@@ -19,7 +19,7 @@ test('buildMenGamesDistribution generates decoupled registry and index hub', () 
 
   const registry = JSON.parse(fs.readFileSync(registryPath, 'utf8'));
   const html = fs.readFileSync(indexPath, 'utf8');
-  assert.equal(registry.games.length, 9);
+  assert.equal(registry.games.length, 10);
 
   for (const game of registry.games) {
     assert.ok(html.includes(game.title), `Expected ${game.title} in index.html`);

@@ -17,9 +17,9 @@ const {
   writeCachedGamesRegistry,
 } = require('../src/lib/men-games/registry.ts');
 
-test('MeN Games Registry exports all 9 canonical games with complete metadata', () => {
+test('MeN Games Registry exports all 10 canonical games with complete metadata', () => {
   const games = getAllRegisteredGames();
-  assert.equal(games.length, 9);
+  assert.equal(games.length, 10);
   assert.equal(games, MEN_GAMES_REGISTRY);
 
   const expectedDestinations = [
@@ -32,6 +32,7 @@ test('MeN Games Registry exports all 9 canonical games with complete metadata', 
     'roguelite',
     'atalaia',
     'nexus',
+    'frontline',
   ];
 
   for (const dest of expectedDestinations) {
@@ -72,6 +73,7 @@ test('getRegisteredGame finds games by canonical ID or destination', () => {
 
 test('getGameByDestination resolves each destination route correctly', () => {
   assert.equal(getGameByDestination('nexus')?.title, 'Nexus');
+  assert.equal(getGameByDestination('frontline')?.title, 'Projeto Frontline');
   assert.equal(getGameByDestination('similo')?.title, 'Similo');
   assert.equal(getGameByDestination('azul')?.title, 'Azul');
   assert.equal(getGameByDestination('community'), undefined);
