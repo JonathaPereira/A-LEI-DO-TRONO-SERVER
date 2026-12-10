@@ -40,6 +40,8 @@ export const CUSTOM_THEME_CSS_PROPS = Object.freeze([
   '--app-theme-on-accent',
   '--app-theme-soft',
   '--app-theme-soft-2',
+  '--app-theme-ambient',
+  '--app-theme-ambient-2',
   '--app-theme-glow',
   '--app-theme-glow-2',
   '--app-theme-dot',
@@ -187,7 +189,7 @@ export function buildCustomThemeVariables(
   const bgTopRgb = mixRgb(preset.top, pRgb, tintWeight + 0.025);
   const sideRgb = mixRgb(bgTopRgb, pRgb, 0.02);
   const railRgb = mixRgb([3, 4, 5], bgRgb, 0.65);
-  const cardRgb = mixRgb(bgTopRgb, [255, 255, 255], 0.045);
+  const cardRgb = mixRgb(bgTopRgb, [255, 255, 255], 0.065);
   const inputRgb = mixRgb(bgRgb, [0, 0, 0], 0.25);
   const borderRgb = mixRgb(cardRgb, pRgb, 0.22);
   const borderStrongRgb = mixRgb(cardRgb, pRgb, 0.46);
@@ -214,9 +216,11 @@ export function buildCustomThemeVariables(
     '--app-theme-on-accent': pickReadableText(config.primary),
     '--app-theme-soft': rgbToHex(softRgb),
     '--app-theme-soft-2': rgbToHex(soft2Rgb),
-    '--app-theme-glow': rgba(pRgb, 0.38),
-    '--app-theme-glow-2': rgba(sRgb, 0.24),
-    '--app-theme-dot': rgba(pRgb, 0.11),
+    '--app-theme-ambient': rgba(pRgb, 0.1),
+    '--app-theme-ambient-2': rgba(sRgb, 0.07),
+    '--app-theme-glow': rgba(pRgb, 0.36),
+    '--app-theme-glow-2': rgba(sRgb, 0.22),
+    '--app-theme-dot': rgba(pRgb, 0.09),
   };
 }
 

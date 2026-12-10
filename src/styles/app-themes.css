@@ -100,9 +100,9 @@ html[data-theme='green'],
   --app-theme-bg-top: #060907;
   --app-theme-side: #050806;
   --app-theme-rail: #020403;
-  --app-theme-card: #0b110d;
+  --app-theme-card: #0f1712;
   --app-theme-input: #040705;
-  --app-theme-border: #17301b;
+  --app-theme-border: #1b3820;
   --app-theme-border-strong: rgba(68, 214, 44, 0.5);
   --app-theme-text: #f4faf5;
   --app-theme-muted: #8ea895;
@@ -354,7 +354,11 @@ html:not([data-theme='natal'])
     [class*='_sidebarHint']
   ) {
   background:
-    radial-gradient(360px circle at 12% 0%, var(--app-theme-glow), transparent 62%),
+    radial-gradient(
+      420px circle at 10% 0%,
+      color-mix(in srgb, var(--app-theme-accent) 8%, transparent),
+      transparent 58%
+    ),
     linear-gradient(
       180deg,
       var(--app-theme-bg-top) 0%,
@@ -400,7 +404,11 @@ html:not([data-theme='natal'])
   ) {
   position: relative;
   background:
-    radial-gradient(480px circle at 88% 0%, var(--app-theme-glow-2), transparent 58%),
+    radial-gradient(
+      480px circle at 92% 0%,
+      color-mix(in srgb, var(--app-theme-accent-2) 7%, transparent),
+      transparent 56%
+    ),
     linear-gradient(90deg, var(--app-theme-side) 0%, var(--app-theme-bg-top) 100%) !important;
   border-bottom: 1px solid var(--app-theme-border) !important;
 }
@@ -445,8 +453,16 @@ html:not([data-theme='natal']) [class*='_friendsButton'][data-active='true'] {
 html:not([data-theme='natal']) [class*='_communityScreen'],
 html:not([data-theme='natal']) [class*='_main'] {
   background:
-    radial-gradient(560px circle at 14% 0%, var(--app-theme-glow), transparent 54%),
-    radial-gradient(480px circle at 90% 96%, var(--app-theme-glow-2), transparent 58%),
+    radial-gradient(
+      680px circle at 10% 0%,
+      var(--app-theme-ambient, color-mix(in srgb, var(--app-theme-accent) 9%, transparent)),
+      transparent 56%
+    ),
+    radial-gradient(
+      560px circle at 92% 100%,
+      var(--app-theme-ambient-2, color-mix(in srgb, var(--app-theme-accent-2) 6%, transparent)),
+      transparent 58%
+    ),
     linear-gradient(180deg, var(--app-theme-bg-top) 0%, var(--app-theme-bg) 100%);
 }
 
@@ -478,8 +494,29 @@ html:not([data-theme='natal']) [class*='_account'] {
   border-color: var(--app-theme-border) !important;
 }
 
-html:not([data-theme='natal']) button[class*='_primary'],
-html:not([data-theme='natal']) button[data-control='joinVoiceBtn'],
+html:not([data-theme='natal']) [class*='_voiceActions'] button:not([aria-pressed='true']),
+html:not([data-theme='natal'])
+  [class*='_controls']
+  button:not([aria-pressed='true']):not([data-danger='true']),
+html:not([data-theme='natal']) [class*='_headingActions'] button:not([class*='_theaterButton']) {
+  background: color-mix(in srgb, var(--app-theme-card) 92%, #ffffff 5%) !important;
+  border: 1px solid var(--app-theme-border) !important;
+  color: var(--app-theme-text) !important;
+}
+
+html:not([data-theme='natal']) [class*='_voiceActions'] button:not([aria-pressed='true']):hover,
+html:not([data-theme='natal'])
+  [class*='_controls']
+  button:not([aria-pressed='true']):not([data-danger='true']):hover,
+html:not([data-theme='natal'])
+  [class*='_headingActions']
+  button:not([class*='_theaterButton']):hover {
+  background: var(--app-theme-soft) !important;
+  border-color: var(--app-theme-border-strong) !important;
+}
+
+html:not([data-theme='natal']) button[class*='_primary']:not([data-danger='true']),
+html:not([data-theme='natal']) button[data-control='joinVoiceBtn']:not([data-danger='true']),
 html:not([data-theme='natal']) button[class*='_theaterButton'],
 html:not([data-theme='natal']) [class*='_invite'] > button:last-child,
 html:not([data-theme='natal']) #profileSave {
@@ -493,15 +530,17 @@ html:not([data-theme='natal']) #profileSave {
   box-shadow: 0 0 20px -6px var(--app-theme-glow);
 }
 
-html:not([data-theme='natal']) button[class*='_primary']:hover,
-html:not([data-theme='natal']) button[data-control='joinVoiceBtn']:hover,
+html:not([data-theme='natal']) button[class*='_primary']:not([data-danger='true']):hover,
+html:not([data-theme='natal']) button[data-control='joinVoiceBtn']:not([data-danger='true']):hover,
 html:not([data-theme='natal']) button[class*='_theaterButton']:hover,
 html:not([data-theme='natal']) [class*='_invite'] > button:last-child:hover,
 html:not([data-theme='natal']) #profileSave:hover {
   filter: brightness(1.08);
 }
 
-html:not([data-theme='natal']) [class*='_controls'] button[aria-pressed='true'],
+html:not([data-theme='natal'])
+  [class*='_controls']
+  button[aria-pressed='true']:not([data-danger='true']),
 html:not([data-theme='natal']) [class*='_voiceActions'] button[aria-pressed='true'],
 html:not([data-theme='natal']) [class*='_account'] > button[aria-pressed='true'] {
   background: linear-gradient(
@@ -514,16 +553,49 @@ html:not([data-theme='natal']) [class*='_account'] > button[aria-pressed='true']
   box-shadow: 0 0 18px -4px var(--app-theme-glow);
 }
 
+html:not([data-theme='natal']) [class*='_controls'] button[data-danger='true'],
+html:not([data-theme='natal']) [class*='_confirmDialog'] button[class*='_danger'] {
+  background: linear-gradient(135deg, #ef4444, #b91c1c) !important;
+  border-color: rgba(252, 165, 165, 0.35) !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 18px -5px rgba(239, 68, 68, 0.55);
+}
+
+html:not([data-theme='natal']) [class*='_disconnectVoice']:hover {
+  background: rgba(239, 68, 68, 0.22) !important;
+  color: #fecaca !important;
+}
+
 html:not([data-theme='natal']) [class*='_call']:not([class*='_callSummary']) {
   background:
-    radial-gradient(560px circle at 50% 10%, var(--app-theme-glow), transparent 58%),
-    radial-gradient(480px circle at 85% 90%, var(--app-theme-glow-2), transparent 58%),
+    radial-gradient(
+      680px circle at 10% 0%,
+      var(--app-theme-ambient, color-mix(in srgb, var(--app-theme-accent) 9%, transparent)),
+      transparent 56%
+    ),
+    radial-gradient(
+      560px circle at 92% 100%,
+      var(--app-theme-ambient-2, color-mix(in srgb, var(--app-theme-accent-2) 6%, transparent)),
+      transparent 58%
+    ),
     linear-gradient(180deg, var(--app-theme-bg-top) 0%, var(--app-theme-bg) 100%) !important;
 }
 
+html:not([data-theme='natal']) [class*='_footer'] {
+  background: var(--app-theme-side) !important;
+  border-top: 1px solid var(--app-theme-border) !important;
+}
+
 html:not([data-theme='natal']) [class*='_card'] {
-  border-color: var(--app-theme-border) !important;
-  background: var(--app-theme-card) !important;
+  border: 1px solid var(--app-theme-border) !important;
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--app-theme-card) 92%, #ffffff 5%),
+    var(--app-theme-card)
+  ) !important;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 html:not([data-theme='natal']) [class*='_card'][data-speaking='true'] {
@@ -546,7 +618,11 @@ html:not([data-theme='natal']) [class*='_live'] {
 html:not([data-theme='natal'])
   [class*='_members']:not([class*='_membersHeader']):not([class*='_membersScroll']) {
   background:
-    radial-gradient(320px circle at 90% 92%, var(--app-theme-glow-2), transparent 62%),
+    radial-gradient(
+      360px circle at 92% 96%,
+      color-mix(in srgb, var(--app-theme-accent-2) 7%, transparent),
+      transparent 58%
+    ),
     linear-gradient(180deg, var(--app-theme-side) 0%, var(--app-theme-rail) 100%) !important;
   border-left: 1px solid var(--app-theme-border) !important;
 }
