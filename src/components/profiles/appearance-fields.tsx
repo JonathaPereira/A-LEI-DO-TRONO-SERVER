@@ -1,10 +1,21 @@
 'use client';
 
 import { useSyncExternalStore, type CSSProperties } from 'react';
-import { THEMES, CURSORS, type AppearancePreferences } from '../../lib/profiles/appearance';
+import {
+  THEMES,
+  CURSORS,
+  CUSTOM_THEME_SURFACES,
+  DEFAULT_CUSTOM_THEME,
+  type AppearancePreferences,
+} from '../../lib/profiles/appearance';
 
 export function AppearanceFields({ client }: { client: AppearancePreferences }) {
   const state = useSyncExternalStore(client.subscribe, client.getSnapshot, client.getSnapshot);
+  const customTheme = useSyncExternalStore(
+    client.subscribe,
+    () => client.getCustomTheme(),
+    () => DEFAULT_CUSTOM_THEME,
+  );
   const currentCursor = useSyncExternalStore(
     client.subscribe,
     () => client.getCursor(),
@@ -18,6 +29,7 @@ export function AppearanceFields({ client }: { client: AppearancePreferences }) 
   const baseThemeLabel =
     THEMES.find((item) => item.id === client.getBaseTheme())?.label ?? 'Roxo · padrão';
   const christmasActive = state.theme === 'natal';
+  const customActive = state.theme === 'custom';
   return (
     <>
       <div className="christmas-setting-card" data-christmas-active={christmasActive}>
@@ -51,35 +63,123 @@ export function AppearanceFields({ client }: { client: AppearancePreferences }) 
         <span>
           <strong>Reduzir animações decorativas</strong>
           <small>
-            Suaviza pisca-piscas, brilhos e flocos de neve decorativos para máxima fluidez ou
-            conforto visual.
+            Suaviza lasers, brilhos e flocos de neve decorativos para máxima fluidez ou conforto
+            visual.
           </small>
         </span>
       </label>
 
       <fieldset className="theme-picker">
         <legend>Cores do aplicativo e das mesas</legend>
-        {THEMES.map((theme) => (
-          <label
-            key={theme.id}
-            className="theme-option"
-            style={{ '--swatch': theme.color } as CSSProperties}
-          >
-            <input
-              type="radio"
-              name="profileTheme"
-              value={theme.id}
-              checked={state.theme === theme.id}
-              onChange={() => client.selectTheme(theme.id)}
-            />
-            <span className="theme-swatch" aria-hidden="true" />
-            <span>{theme.label}</span>
-          </label>
-        ))}
+        {THEMES.map((theme) => {
+          const primarySwatch = theme.id === 'custom' ? customTheme.primary : theme.color;
+          const secondarySwatch = theme.id === 'custom' ? customTheme.secondary : theme.secondary;
+          return (
+            <label
+              key={theme.id}
+              className="theme-option"
+              style={
+                {
+                  '--swatch': primarySwatch,
+                  '--swatch-2': secondarySwatch,
+                  '--swatch-base': theme.base,
+                } as CSSProperties
+              }
+            >
+              <input
+                type="radio"
+                name="profileTheme"
+                value={theme.id}
+                checked={state.theme === theme.id}
+                onChange={() => client.selectTheme(theme.id)}
+              />
+              <span className="theme-swatch" aria-hidden="true">
+                <span className="theme-swatch-dot theme-swatch-dot-primary" />
+                <span className="theme-swatch-dot theme-swatch-dot-secondary" />
+              </span>
+              <span>{theme.label}</span>
+            </label>
+          );
+        })}
       </fieldset>
+
+      {customActive && (
+        <section
+          className="custom-theme-builder"
+          aria-label="Monte seu tema"
+          data-custom-theme-builder="true"
+        >
+          <div className="custom-theme-builder-head">
+            <div>
+              <strong>Monte seu tema</strong>
+              <small>
+                Escolha suas duas cores e o tom da base escura — o contraste dos botões é ajustado
+                automaticamente.
+              </small>
+            </div>
+            <button
+              type="button"
+              className="custom-theme-reset"
+              onClick={() => client.resetCustomTheme()}
+            >
+              Restaurar padrão
+            </button>
+          </div>
+
+          <div className="custom-theme-colors">
+            <label className="custom-theme-color-field">
+              <span>Cor primária</span>
+              <div className="custom-theme-color-input">
+                <input
+                  type="color"
+                  aria-label="Cor primária do tema"
+                  value={customTheme.primary}
+                  onChange={(e) => client.setCustomTheme({ primary: e.target.value })}
+                />
+                <code>{customTheme.primary.toUpperCase()}</code>
+              </div>
+            </label>
+
+            <label className="custom-theme-color-field">
+              <span>Cor secundária</span>
+              <div className="custom-theme-color-input">
+                <input
+                  type="color"
+                  aria-label="Cor secundária do tema"
+                  value={customTheme.secondary}
+                  onChange={(e) => client.setCustomTheme({ secondary: e.target.value })}
+                />
+                <code>{customTheme.secondary.toUpperCase()}</code>
+              </div>
+            </label>
+          </div>
+
+          <div className="custom-theme-surfaces" role="radiogroup" aria-label="Base escura do tema">
+            <span className="custom-theme-surfaces-label">Base escura</span>
+            <div className="custom-theme-surface-grid">
+              {CUSTOM_THEME_SURFACES.map((surface) => (
+                <button
+                  key={surface.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={customTheme.surface === surface.id}
+                  className="custom-theme-surface-option"
+                  data-selected={customTheme.surface === surface.id}
+                  title={surface.description}
+                  onClick={() => client.setCustomTheme({ surface: surface.id })}
+                >
+                  {surface.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       <p className="appearance-help">
-        Transforma as cores de toda a aplicação (sidebar, chamadas, canais e mesas). O tema de Natal
-        inclui neve suave, decorações e toques festivos na Corte.
+        Transforma as cores de toda a aplicação em estilo Stealth Dark (sidebar, chamadas, canais e
+        mesas). Escolha um combo pronto ou selecione <strong>Monte seu tema</strong> para criar sua
+        própria combinação.
       </p>
 
       <fieldset className="cursor-picker">

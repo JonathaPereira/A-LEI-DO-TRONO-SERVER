@@ -1,3 +1,17 @@
+M&N · A Lei do Trono — Windows & Android 3.0.1
+
+Novidades 3.0.1:
+- Rework visual dos temas em estética Stealth Dark (mantendo 100% do layout e posição dos botões):
+  - Superfícies em preto fosco profundo temperado por tema com combos de duas cores vibrantes,
+    linha laser superior sutil, brilho de voz e compatibilidade total com Reduzir animações.
+  - Roxo padrão (Royal Phantom) preservado, tema de Natal mantido e novos combos: Razer Venom,
+    Solar Forge, ROG Crimson, Hyper Cyan, Obsidian Gold, Corte Esmeralda, Miami Synth, Unit-01
+    Toxic e Arctic Titanium.
+- Construtor "Monte seu tema" em Configurações → Aparência:
+  - Escolha Cor Primária, Cor Secundária e tom da Base Escura (Obsidiana Pura, Carbono Quente,
+    Abismo Frio ou Tintado pela Cor 1) com prévia ao vivo, salvamento local por conta,
+    contraste WCAG automático e botão Restaurar padrão.
+
 M&N · A Lei do Trono — Windows & Android 3.0.0
 
 Novidades 3.0.0:

@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '3.0.0';
+export const APP_RELEASE_VERSION = '3.0.1';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -20,28 +20,28 @@ export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
   subtitle:
-    'Transmissão nativa por GPU em 60 FPS reais sem freezes, Push-to-Talk nas chamadas (inclusive em jogos no Windows) e A Lei do Trono v1.1.0.',
+    'Rework visual dos temas em estética Stealth Dark com combos de duas cores vibrantes e o novo construtor "Monte seu tema" em Aparência.',
   items: Object.freeze([
     Object.freeze({
-      id: 'native-screen-rtp-monotonic-300',
-      tag: 'Transmissão',
-      title: 'Timestamps RTP monotônicos e RTCP SR alinhados no transmissor nativo',
+      id: 'stealth-dark-themes-301',
+      tag: 'Aparência',
+      title: 'Temas Stealth Dark com combos de duas cores e identidade própria',
       description:
-        'O MN-Screen-Publisher.exe agora preserva o timestamp RTP inicial e calcula o relógio de 90 kHz de forma estritamente monotônica, mantendo o RTCP SR sincronizado e eliminando freezes no espectador e quedas de 60 para 37 FPS.',
+        'Todos os temas foram elevados para superfícies em preto fosco profundo temperado por tema com degradês duplos, linha laser sutil, bordas de alto contraste e anel de voz (incluindo Roxo padrão · Royal Phantom, Razer Venom, Solar Forge, ROG Crimson, Hyper Cyan, Obsidian Gold, Corte Esmeralda, Miami Synth, Unit-01 Toxic e Arctic Titanium), preservando o tema de Natal e todo o posicionamento atual dos botões.',
     }),
     Object.freeze({
-      id: 'voice-push-to-talk-300',
-      tag: 'Voz',
-      title: 'Modo Push-to-Talk (Aperte para falar)',
+      id: 'custom-theme-builder-301',
+      tag: 'Personalização',
+      title: 'Novo modo "Monte seu tema" com contraste automático',
       description:
-        'Novo seletor em Configurações → Áudio com tecla personalizável (teclado ou botões laterais do mouse), atraso de soltura ajustável (0–500 ms), proteção ao digitar em campos de texto e suporte global no Windows para funcionar durante jogos em tela cheia.',
+        'Escolha sua Cor Primária, Cor Secundária e o tom da Base Escura (Obsidiana Pura, Carbono Quente, Abismo Frio ou Tintado pela Cor 1) com prévia instantânea, salvamento individual por conta e ajuste automático de contraste WCAG nos botões.',
     }),
     Object.freeze({
-      id: 'throne-v110-rules-manual-300',
-      tag: 'A Lei do Trono',
-      title: 'A Lei do Trono v1.1.0 — novas regras e Manual da Corte atualizado',
+      id: 'reduced-motion-stealth-301',
+      tag: 'Conforto',
+      title: 'Compatível com Redução de Animações e todas as plataformas',
       description:
-        '1ª Lei livre na vaza inicial, Estandarte esclarecido, Manobra (+3/−3) sem teto nem piso, Influência até 3 fichas (4 em Favor Real) com Coringa aberto por 3 fichas, Usurpação copiando qualquer outra Lei (exceto a da vaza anterior), Rotação passando toda a mão restante e pontuação por pares ao fim de cada rodada.',
+        'Os novos temas e o modo personalizado funcionam imediatamente na Web, no aplicativo Windows e no Android, respeitando a opção de reduzir animações decorativas.',
     }),
   ]),
 });

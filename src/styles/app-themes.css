@@ -45,169 +45,538 @@ html[data-cursor='default'] * {
 }
 
 /* ========================================================
-   TEMAS DINÂMICOS DO APP (Cores 100% Funcionais)
+   TEMAS DINÂMICOS DO APP — STEALTH DARK DUAL-COLOR
    ======================================================== */
 :root {
-  --app-theme-bg: #131313;
-  --app-theme-side: #191919;
-  --app-theme-rail: #121212;
-  --app-theme-card: #202020;
-  --app-theme-border: #2c2c2c;
-  --app-theme-text: #e5e5e5;
-  --app-theme-muted: #8a8a8a;
-  --app-theme-accent: #d6b779;
-  --app-theme-accent-hover: #e8cf97;
-  --app-theme-soft: #2d2618;
+  --app-theme-bg: #06040a;
+  --app-theme-bg-top: #0b0711;
+  --app-theme-side: #0b0712;
+  --app-theme-rail: #040307;
+  --app-theme-card: #140e1f;
+  --app-theme-input: #08050d;
+  --app-theme-border: #2a1d40;
+  --app-theme-border-strong: rgba(168, 85, 247, 0.44);
+  --app-theme-text: #f8f2ff;
+  --app-theme-muted: #b3a3c7;
+  --app-theme-accent: #a855f7;
+  --app-theme-accent-2: #f43f8e;
+  --app-theme-accent-hover: #be78ff;
+  --app-theme-on-accent: #ffffff;
+  --app-theme-soft: #221436;
+  --app-theme-soft-2: #2d1227;
+  --app-theme-glow: rgba(168, 85, 247, 0.38);
+  --app-theme-glow-2: rgba(244, 63, 142, 0.24);
+  --app-theme-dot: rgba(168, 85, 247, 0.11);
 }
 
-/* 1. Purple · Roxo padrão */
+/* 1. Purple · Roxo padrão (Royal Phantom) */
 html[data-theme='purple'],
 :root[data-theme='purple'] {
-  --app-theme-bg: #100f16;
-  --app-theme-side: #16151f;
-  --app-theme-rail: #0d0c12;
-  --app-theme-card: #201e2b;
-  --app-theme-border: #322e43;
-  --app-theme-text: #f2effa;
-  --app-theme-muted: #9e97af;
-  --app-theme-accent: #a99cff;
-  --app-theme-accent-hover: #beb5ff;
-  --app-theme-soft: #2c2744;
+  --app-theme-bg: #06040a;
+  --app-theme-bg-top: #0b0711;
+  --app-theme-side: #0b0712;
+  --app-theme-rail: #040307;
+  --app-theme-card: #150f22;
+  --app-theme-input: #08050d;
+  --app-theme-border: #2d1f44;
+  --app-theme-border-strong: rgba(168, 85, 247, 0.45);
+  --app-theme-text: #f8f2ff;
+  --app-theme-muted: #b3a3c7;
+  --app-theme-accent: #a855f7;
+  --app-theme-accent-2: #f43f8e;
+  --app-theme-accent-hover: #bd77ff;
+  --app-theme-on-accent: #ffffff;
+  --app-theme-soft: #231538;
+  --app-theme-soft-2: #2e1227;
+  --app-theme-glow: rgba(168, 85, 247, 0.4);
+  --app-theme-glow-2: rgba(244, 63, 142, 0.25);
+  --app-theme-dot: rgba(168, 85, 247, 0.11);
 }
 
-/* 2. Green · Verde e preto */
+/* 2. Green · Razer Venom (Preto absoluto + Verde Neon elétrico) */
 html[data-theme='green'],
 :root[data-theme='green'] {
-  --app-theme-bg: #0a120d;
-  --app-theme-side: #0f1c14;
-  --app-theme-rail: #070d09;
-  --app-theme-card: #15271d;
-  --app-theme-border: #234130;
-  --app-theme-text: #edf8f2;
-  --app-theme-muted: #94b0a1;
-  --app-theme-accent: #69d29b;
-  --app-theme-accent-hover: #81e2b0;
-  --app-theme-soft: #1d3d2c;
+  --app-theme-bg: #030504;
+  --app-theme-bg-top: #060907;
+  --app-theme-side: #050806;
+  --app-theme-rail: #020403;
+  --app-theme-card: #0b110d;
+  --app-theme-input: #040705;
+  --app-theme-border: #17301b;
+  --app-theme-border-strong: rgba(68, 214, 44, 0.5);
+  --app-theme-text: #f4faf5;
+  --app-theme-muted: #8ea895;
+  --app-theme-accent: #44d62c;
+  --app-theme-accent-2: #5cff42;
+  --app-theme-accent-hover: #6bff52;
+  --app-theme-on-accent: #040805;
+  --app-theme-soft: #0e2412;
+  --app-theme-soft-2: #122d16;
+  --app-theme-glow: rgba(68, 214, 44, 0.46);
+  --app-theme-glow-2: rgba(92, 255, 66, 0.28);
+  --app-theme-dot: rgba(68, 214, 44, 0.12);
 }
 
-/* 3. Red · Preto e vermelho */
-html[data-theme='red'],
-:root[data-theme='red'] {
-  --app-theme-bg: #140a0c;
-  --app-theme-side: #1c0e12;
-  --app-theme-rail: #0e0608;
-  --app-theme-card: #2a161c;
-  --app-theme-border: #42212b;
-  --app-theme-text: #fceede;
-  --app-theme-muted: #ba9ea4;
-  --app-theme-accent: #f47b85;
-  --app-theme-accent-hover: #ff949c;
-  --app-theme-soft: #421e28;
-}
-
-/* 4. Blue · Azul e preto */
-html[data-theme='blue'],
-:root[data-theme='blue'] {
-  --app-theme-bg: #09111a;
-  --app-theme-side: #0e1926;
-  --app-theme-rail: #070c13;
-  --app-theme-card: #142437;
-  --app-theme-border: #213a57;
-  --app-theme-text: #eef6fd;
-  --app-theme-muted: #90a8be;
-  --app-theme-accent: #75bdf2;
-  --app-theme-accent-hover: #8fcefa;
-  --app-theme-soft: #1b3552;
-}
-
-/* 5. Yellow · Amarelo e preto */
-html[data-theme='yellow'],
-:root[data-theme='yellow'] {
-  --app-theme-bg: #13120c;
-  --app-theme-side: #1b1910;
-  --app-theme-rail: #0d0c08;
-  --app-theme-card: #282518;
-  --app-theme-border: #413b26;
-  --app-theme-text: #faf7eb;
-  --app-theme-muted: #b0aa93;
-  --app-theme-accent: #efd470;
-  --app-theme-accent-hover: #fae188;
-  --app-theme-soft: #3d371f;
-}
-
-/* 6. Teal · Turquesa e preto */
-html[data-theme='teal'],
-:root[data-theme='teal'] {
-  --app-theme-bg: #071312;
-  --app-theme-side: #0c1c1b;
-  --app-theme-rail: #060e0e;
-  --app-theme-card: #132b27;
-  --app-theme-border: #1e453f;
-  --app-theme-text: #edf9f7;
-  --app-theme-muted: #8eaba6;
-  --app-theme-accent: #5fddcc;
-  --app-theme-accent-hover: #78ecdc;
-  --app-theme-soft: #19403a;
-}
-
-/* 7. Orange · Laranja e preto */
+/* 3. Orange · Solar Forge (Obsidiana quente + Laranja Brasa & Ouro Solar) */
 html[data-theme='orange'],
 :root[data-theme='orange'] {
-  --app-theme-bg: #140d0a;
-  --app-theme-side: #1d140e;
-  --app-theme-rail: #0e0906;
-  --app-theme-card: #2c1e15;
-  --app-theme-border: #452f20;
-  --app-theme-text: #faf3ee;
-  --app-theme-muted: #bca493;
-  --app-theme-accent: #ffad72;
-  --app-theme-accent-hover: #ffc08d;
-  --app-theme-soft: #452b1b;
+  --app-theme-bg: #080504;
+  --app-theme-bg-top: #0e0906;
+  --app-theme-side: #0d0806;
+  --app-theme-rail: #050302;
+  --app-theme-card: #1a110b;
+  --app-theme-input: #0a0604;
+  --app-theme-border: #3d2211;
+  --app-theme-border-strong: rgba(255, 106, 0, 0.48);
+  --app-theme-text: #fff5ee;
+  --app-theme-muted: #bda393;
+  --app-theme-accent: #ff6a00;
+  --app-theme-accent-2: #ffb800;
+  --app-theme-accent-hover: #ff852b;
+  --app-theme-on-accent: #100803;
+  --app-theme-soft: #2e1709;
+  --app-theme-soft-2: #332308;
+  --app-theme-glow: rgba(255, 106, 0, 0.42);
+  --app-theme-glow-2: rgba(255, 184, 0, 0.24);
+  --app-theme-dot: rgba(255, 106, 0, 0.11);
 }
 
-/* 8. Rose · Rosa e preto */
+/* 4. Red · ROG Crimson (Carbono + Vermelho Laser & Brasa Coral) */
+html[data-theme='red'],
+:root[data-theme='red'] {
+  --app-theme-bg: #080405;
+  --app-theme-bg-top: #0e0708;
+  --app-theme-side: #0d0608;
+  --app-theme-rail: #050203;
+  --app-theme-card: #1a0d10;
+  --app-theme-input: #0a0506;
+  --app-theme-border: #421720;
+  --app-theme-border-strong: rgba(255, 30, 66, 0.48);
+  --app-theme-text: #fff2f4;
+  --app-theme-muted: #be9ba1;
+  --app-theme-accent: #ff1e42;
+  --app-theme-accent-2: #ff6b35;
+  --app-theme-accent-hover: #ff4563;
+  --app-theme-on-accent: #ffffff;
+  --app-theme-soft: #310e16;
+  --app-theme-soft-2: #331910;
+  --app-theme-glow: rgba(255, 30, 66, 0.42);
+  --app-theme-glow-2: rgba(255, 107, 53, 0.24);
+  --app-theme-dot: rgba(255, 30, 66, 0.11);
+}
+
+/* 5. Blue · Hyper Cyan (Preto Abissal + Ciano Elétrico & Azul Cobalto) */
+html[data-theme='blue'],
+:root[data-theme='blue'] {
+  --app-theme-bg: #04070b;
+  --app-theme-bg-top: #060b10;
+  --app-theme-side: #060b11;
+  --app-theme-rail: #030508;
+  --app-theme-card: #0c1620;
+  --app-theme-input: #05090e;
+  --app-theme-border: #133147;
+  --app-theme-border-strong: rgba(0, 216, 255, 0.46);
+  --app-theme-text: #eff8ff;
+  --app-theme-muted: #93aec4;
+  --app-theme-accent: #00d8ff;
+  --app-theme-accent-2: #3b82f6;
+  --app-theme-accent-hover: #3be3ff;
+  --app-theme-on-accent: #04090e;
+  --app-theme-soft: #092433;
+  --app-theme-soft-2: #0f203d;
+  --app-theme-glow: rgba(0, 216, 255, 0.4);
+  --app-theme-glow-2: rgba(59, 130, 246, 0.25);
+  --app-theme-dot: rgba(0, 216, 255, 0.11);
+}
+
+/* 6. Yellow · Obsidian Gold (Ébano + Ouro Imperial & Âmbar Quente) */
+html[data-theme='yellow'],
+:root[data-theme='yellow'] {
+  --app-theme-bg: #070604;
+  --app-theme-bg-top: #0c0a06;
+  --app-theme-side: #0c0a06;
+  --app-theme-rail: #050402;
+  --app-theme-card: #18140c;
+  --app-theme-input: #090704;
+  --app-theme-border: #3a2f15;
+  --app-theme-border-strong: rgba(245, 196, 56, 0.46);
+  --app-theme-text: #fffbef;
+  --app-theme-muted: #bfb393;
+  --app-theme-accent: #f5c438;
+  --app-theme-accent-2: #ff8c00;
+  --app-theme-accent-hover: #ffd35c;
+  --app-theme-on-accent: #120d03;
+  --app-theme-soft: #2b220d;
+  --app-theme-soft-2: #2e1b08;
+  --app-theme-glow: rgba(245, 196, 56, 0.38);
+  --app-theme-glow-2: rgba(255, 140, 0, 0.24);
+  --app-theme-dot: rgba(245, 196, 56, 0.11);
+}
+
+/* 7. Teal · Corte Esmeralda (Esmeralda Viva + Ouro Real) */
+html[data-theme='teal'],
+:root[data-theme='teal'] {
+  --app-theme-bg: #040806;
+  --app-theme-bg-top: #060d0a;
+  --app-theme-side: #060d0a;
+  --app-theme-rail: #030604;
+  --app-theme-card: #0c1a13;
+  --app-theme-input: #050a08;
+  --app-theme-border: #143929;
+  --app-theme-border-strong: rgba(16, 232, 138, 0.46);
+  --app-theme-text: #effcf5;
+  --app-theme-muted: #93b8a4;
+  --app-theme-accent: #10e88a;
+  --app-theme-accent-2: #f5c438;
+  --app-theme-accent-hover: #42f2a4;
+  --app-theme-on-accent: #040c08;
+  --app-theme-soft: #0a291b;
+  --app-theme-soft-2: #26220c;
+  --app-theme-glow: rgba(16, 232, 138, 0.38);
+  --app-theme-glow-2: rgba(245, 196, 56, 0.24);
+  --app-theme-dot: rgba(16, 232, 138, 0.11);
+}
+
+/* 8. Rose · Miami Synth (Preto Noite + Rosa Choque & Turquesa Laser) */
 html[data-theme='rose'],
 :root[data-theme='rose'] {
-  --app-theme-bg: #140a13;
-  --app-theme-side: #1d0f1b;
-  --app-theme-rail: #0e070d;
-  --app-theme-card: #2b1727;
-  --app-theme-border: #44233e;
-  --app-theme-text: #faeff8;
-  --app-theme-muted: #ba9eb4;
-  --app-theme-accent: #efa3cd;
-  --app-theme-accent-hover: #f9badc;
-  --app-theme-soft: #421e3b;
+  --app-theme-bg: #060408;
+  --app-theme-bg-top: #0b070e;
+  --app-theme-side: #0b070f;
+  --app-theme-rail: #040205;
+  --app-theme-card: #160e1c;
+  --app-theme-input: #08050b;
+  --app-theme-border: #3d1832;
+  --app-theme-border-strong: rgba(255, 46, 136, 0.48);
+  --app-theme-text: #fff2f8;
+  --app-theme-muted: #bca1b5;
+  --app-theme-accent: #ff2e88;
+  --app-theme-accent-2: #00f0ff;
+  --app-theme-accent-hover: #ff57a0;
+  --app-theme-on-accent: #ffffff;
+  --app-theme-soft: #2e1022;
+  --app-theme-soft-2: #0a262e;
+  --app-theme-glow: rgba(255, 46, 136, 0.42);
+  --app-theme-glow-2: rgba(0, 240, 255, 0.25);
+  --app-theme-dot: rgba(255, 46, 136, 0.11);
 }
 
-/* 9. Indigo · Índigo e preto */
+/* 9. Indigo · Unit-01 Toxic (Lima Neon + Roxo Plasma) */
 html[data-theme='indigo'],
 :root[data-theme='indigo'] {
-  --app-theme-bg: #0a0e1c;
-  --app-theme-side: #101529;
-  --app-theme-rail: #080a14;
-  --app-theme-card: #18203c;
-  --app-theme-border: #263360;
-  --app-theme-text: #eef2fd;
-  --app-theme-muted: #929ebd;
-  --app-theme-accent: #99acff;
-  --app-theme-accent-hover: #b4c2ff;
-  --app-theme-soft: #202d59;
+  --app-theme-bg: #060509;
+  --app-theme-bg-top: #0a070f;
+  --app-theme-side: #0a0710;
+  --app-theme-rail: #040306;
+  --app-theme-card: #140f1d;
+  --app-theme-input: #08060c;
+  --app-theme-border: #2a2b1f;
+  --app-theme-border-strong: rgba(163, 255, 18, 0.48);
+  --app-theme-text: #f5f4ff;
+  --app-theme-muted: #a69fb8;
+  --app-theme-accent: #a3ff12;
+  --app-theme-accent-2: #a855f7;
+  --app-theme-accent-hover: #b8ff47;
+  --app-theme-on-accent: #070a04;
+  --app-theme-soft: #1f2b0d;
+  --app-theme-soft-2: #241436;
+  --app-theme-glow: rgba(163, 255, 18, 0.42);
+  --app-theme-glow-2: rgba(168, 85, 247, 0.28);
+  --app-theme-dot: rgba(163, 255, 18, 0.11);
 }
 
-/* 10. Graphite · Grafite e preto */
+/* 10. Graphite · Arctic Titanium (Preto Titânio + Prata Gelo & Azul Glacial) */
 html[data-theme='graphite'],
 :root[data-theme='graphite'] {
-  --app-theme-bg: #111215;
-  --app-theme-side: #18191d;
-  --app-theme-rail: #0c0d0f;
-  --app-theme-card: #22242a;
-  --app-theme-border: #353842;
-  --app-theme-text: #f2f4f7;
-  --app-theme-muted: #969ba5;
-  --app-theme-accent: #c1cad6;
-  --app-theme-accent-hover: #dce1e9;
-  --app-theme-soft: #2f343e;
+  --app-theme-bg: #050709;
+  --app-theme-bg-top: #080b0e;
+  --app-theme-side: #080b0f;
+  --app-theme-rail: #030507;
+  --app-theme-card: #10151b;
+  --app-theme-input: #06080b;
+  --app-theme-border: #23313d;
+  --app-theme-border-strong: rgba(226, 241, 255, 0.42);
+  --app-theme-text: #f5f9fc;
+  --app-theme-muted: #99aab8;
+  --app-theme-accent: #e2f1ff;
+  --app-theme-accent-2: #38bdf8;
+  --app-theme-accent-hover: #ffffff;
+  --app-theme-on-accent: #05090d;
+  --app-theme-soft: #19242e;
+  --app-theme-soft-2: #0d2433;
+  --app-theme-glow: rgba(226, 241, 255, 0.3);
+  --app-theme-glow-2: rgba(56, 189, 248, 0.26);
+  --app-theme-dot: rgba(226, 241, 255, 0.1);
+}
+
+/* 11. Custom · Monte seu tema (fallback até hidratação inline via applyCustomThemeToStyle) */
+html[data-theme='custom'],
+:root[data-theme='custom'] {
+  --app-theme-bg: #040605;
+  --app-theme-bg-top: #070b08;
+  --app-theme-side: #060a07;
+  --app-theme-rail: #030404;
+  --app-theme-card: #0d140f;
+  --app-theme-input: #050806;
+  --app-theme-border: #19301e;
+  --app-theme-border-strong: rgba(68, 214, 44, 0.48);
+  --app-theme-text: #f4faf5;
+  --app-theme-muted: #93ab99;
+  --app-theme-accent: #44d62c;
+  --app-theme-accent-2: #5cff42;
+  --app-theme-accent-hover: #6bff52;
+  --app-theme-on-accent: #040805;
+  --app-theme-soft: #0f2413;
+  --app-theme-soft-2: #142f18;
+  --app-theme-glow: rgba(68, 214, 44, 0.42);
+  --app-theme-glow-2: rgba(92, 255, 66, 0.25);
+  --app-theme-dot: rgba(68, 214, 44, 0.11);
+}
+
+/* ========================================================
+   ATMOSFERA STEALTH DARK (TODOS OS TEMAS EXCETO NATAL)
+   Preserva 100% do posicionamento e dimensões dos controles.
+   ======================================================== */
+@keyframes stealthLaserFlow {
+  0%,
+  100% {
+    background-position: 0% 50%;
+    opacity: 0.78;
+  }
+  50% {
+    background-position: 100% 50%;
+    opacity: 1;
+  }
+}
+
+html:not([data-theme='natal'])
+  [class*='_sidebar']:not([class*='_sidebarHeader']):not([class*='_sidebarScroll']):not(
+    [class*='_sidebarHint']
+  ) {
+  background:
+    radial-gradient(360px circle at 12% 0%, var(--app-theme-glow), transparent 62%),
+    linear-gradient(
+      180deg,
+      var(--app-theme-bg-top) 0%,
+      var(--app-theme-side) 60%,
+      var(--app-theme-rail) 100%
+    ) !important;
+  border-right: 1px solid var(--app-theme-border) !important;
+}
+
+html:not([data-theme='natal']) [class*='_sidebarHeader'] {
+  position: relative;
+  border-bottom: 1px solid var(--app-theme-border);
+}
+
+html:not([data-theme='natal']) [class*='_sidebarHeader']::before,
+html:not([data-theme='natal'])
+  [class*='_header']:not([class*='_headerSymbol']):not([class*='_headerText']):not(
+    [class*='_headerStatus']
+  )::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 4%,
+    var(--app-theme-accent-2) 28%,
+    var(--app-theme-accent) 50%,
+    var(--app-theme-accent-2) 72%,
+    transparent 96%
+  );
+  background-size: 200% 100%;
+  animation: stealthLaserFlow 6s ease-in-out infinite;
+  z-index: 3;
+}
+
+html:not([data-theme='natal'])
+  [class*='_header']:not([class*='_headerSymbol']):not([class*='_headerText']):not(
+    [class*='_headerStatus']
+  ) {
+  position: relative;
+  background:
+    radial-gradient(480px circle at 88% 0%, var(--app-theme-glow-2), transparent 58%),
+    linear-gradient(90deg, var(--app-theme-side) 0%, var(--app-theme-bg-top) 100%) !important;
+  border-bottom: 1px solid var(--app-theme-border) !important;
+}
+
+html:not([data-theme='natal']) [class*='_crest'] {
+  border-color: var(--app-theme-border-strong) !important;
+  box-shadow:
+    0 0 18px -6px var(--app-theme-glow),
+    inset 0 0 10px var(--app-theme-soft);
+}
+
+html:not([data-theme='natal']) [class*='_channel']:not([class*='_channelLabel']),
+html:not([data-theme='natal']) [class*='_friendsButton'] {
+  position: relative;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.18s ease,
+    color 0.16s ease;
+}
+
+html:not([data-theme='natal']) [class*='_channel']:not([class*='_channelLabel']):hover,
+html:not([data-theme='natal']) [class*='_friendsButton']:hover {
+  background: linear-gradient(90deg, var(--app-theme-soft), transparent) !important;
+}
+
+html:not([data-theme='natal'])
+  [class*='_channel']:not([class*='_channelLabel'])[data-active='true'],
+html:not([data-theme='natal']) [class*='_friendsButton'][data-active='true'] {
+  background: linear-gradient(
+    90deg,
+    var(--app-theme-soft) 0%,
+    var(--app-theme-soft-2) 100%
+  ) !important;
+  border-color: var(--app-theme-border-strong);
+  box-shadow:
+    inset 2.5px 0 0 var(--app-theme-accent),
+    0 0 16px -8px var(--app-theme-glow);
+  color: var(--app-theme-text) !important;
+}
+
+html:not([data-theme='natal']) [class*='_communityScreen'],
+html:not([data-theme='natal']) [class*='_main'] {
+  background:
+    radial-gradient(560px circle at 14% 0%, var(--app-theme-glow), transparent 54%),
+    radial-gradient(480px circle at 90% 96%, var(--app-theme-glow-2), transparent 58%),
+    linear-gradient(180deg, var(--app-theme-bg-top) 0%, var(--app-theme-bg) 100%);
+}
+
+html:not([data-theme='natal']) [class*='_timeline'] {
+  background-image: radial-gradient(var(--app-theme-dot) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+html:not([data-theme='natal']) [class*='_conversationHeading'] {
+  border-bottom: 1px solid var(--app-theme-border) !important;
+}
+
+html:not([data-theme='natal'])
+  [class*='_composer']:not([class*='_composerArea']):not([class*='_composerStatus']) {
+  background: var(--app-theme-input) !important;
+  border: 1px solid var(--app-theme-border) !important;
+  box-shadow: 0 8px 24px -14px rgba(0, 0, 0, 0.8);
+}
+
+html:not([data-theme='natal'])
+  [class*='_composer']:not([class*='_composerArea']):not([class*='_composerStatus']):focus-within {
+  border-color: var(--app-theme-border-strong) !important;
+  box-shadow: 0 0 20px -10px var(--app-theme-glow);
+}
+
+html:not([data-theme='natal']) [class*='_callSummary'],
+html:not([data-theme='natal']) [class*='_account'] {
+  background: var(--app-theme-card) !important;
+  border-color: var(--app-theme-border) !important;
+}
+
+html:not([data-theme='natal']) button[class*='_primary'],
+html:not([data-theme='natal']) button[data-control='joinVoiceBtn'],
+html:not([data-theme='natal']) button[class*='_theaterButton'],
+html:not([data-theme='natal']) [class*='_invite'] > button:last-child,
+html:not([data-theme='natal']) #profileSave {
+  background: linear-gradient(
+    135deg,
+    var(--app-theme-accent),
+    var(--app-theme-accent-2)
+  ) !important;
+  color: var(--app-theme-on-accent) !important;
+  border-color: transparent !important;
+  box-shadow: 0 0 20px -6px var(--app-theme-glow);
+}
+
+html:not([data-theme='natal']) button[class*='_primary']:hover,
+html:not([data-theme='natal']) button[data-control='joinVoiceBtn']:hover,
+html:not([data-theme='natal']) button[class*='_theaterButton']:hover,
+html:not([data-theme='natal']) [class*='_invite'] > button:last-child:hover,
+html:not([data-theme='natal']) #profileSave:hover {
+  filter: brightness(1.08);
+}
+
+html:not([data-theme='natal']) [class*='_controls'] button[aria-pressed='true'],
+html:not([data-theme='natal']) [class*='_voiceActions'] button[aria-pressed='true'],
+html:not([data-theme='natal']) [class*='_account'] > button[aria-pressed='true'] {
+  background: linear-gradient(
+    135deg,
+    var(--app-theme-accent),
+    var(--app-theme-accent-2)
+  ) !important;
+  color: var(--app-theme-on-accent) !important;
+  border-color: transparent !important;
+  box-shadow: 0 0 18px -4px var(--app-theme-glow);
+}
+
+html:not([data-theme='natal']) [class*='_call']:not([class*='_callSummary']) {
+  background:
+    radial-gradient(560px circle at 50% 10%, var(--app-theme-glow), transparent 58%),
+    radial-gradient(480px circle at 85% 90%, var(--app-theme-glow-2), transparent 58%),
+    linear-gradient(180deg, var(--app-theme-bg-top) 0%, var(--app-theme-bg) 100%) !important;
+}
+
+html:not([data-theme='natal']) [class*='_card'] {
+  border-color: var(--app-theme-border) !important;
+  background: var(--app-theme-card) !important;
+}
+
+html:not([data-theme='natal']) [class*='_card'][data-speaking='true'] {
+  border-color: var(--app-theme-accent) !important;
+  box-shadow:
+    0 0 0 1px var(--app-theme-accent),
+    0 0 24px -6px var(--app-theme-glow),
+    inset 0 0 14px -8px var(--app-theme-glow);
+}
+
+html:not([data-theme='natal']) [class*='_live'] {
+  background: linear-gradient(
+    135deg,
+    var(--app-theme-accent),
+    var(--app-theme-accent-2)
+  ) !important;
+  color: var(--app-theme-on-accent) !important;
+}
+
+html:not([data-theme='natal'])
+  [class*='_members']:not([class*='_membersHeader']):not([class*='_membersScroll']) {
+  background:
+    radial-gradient(320px circle at 90% 92%, var(--app-theme-glow-2), transparent 62%),
+    linear-gradient(180deg, var(--app-theme-side) 0%, var(--app-theme-rail) 100%) !important;
+  border-left: 1px solid var(--app-theme-border) !important;
+}
+
+html:not([data-theme='natal']) [class*='_onlineDot'][data-online='true'] {
+  background: var(--app-theme-accent) !important;
+  box-shadow: 0 0 7px var(--app-theme-glow);
+}
+
+html:not([data-theme='natal']) dialog,
+html:not([data-theme='natal']) [class*='_contextMenu'],
+html:not([data-theme='natal']) [class*='_panel'],
+html:not([data-theme='natal']) [class*='_emojis'],
+html:not([data-theme='natal']) [class*='_notice']:not([class*='_notices']),
+html:not([data-theme='natal']) [class*='_authCard'],
+html:not([data-theme='natal']) [class*='_gameCard'] {
+  border-color: var(--app-theme-border) !important;
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+html:not([data-theme='natal']) [class*='_dock'] {
+  border-top: 1px solid var(--app-theme-border) !important;
+}
+
+html:not([data-theme='natal']) [class*='_activeCall'] {
+  background: linear-gradient(90deg, var(--app-theme-soft), var(--app-theme-soft-2)) !important;
+  border-color: var(--app-theme-border-strong) !important;
+  color: var(--app-theme-text) !important;
 }
 
 /* ========================================================
@@ -782,11 +1151,11 @@ html[data-theme='natal'] [class*='_activeCall'] {
 /* ---------- REDUÇÃO DE MOVIMENTO & DESEMPENHO ---------- */
 @media (prefers-reduced-motion: reduce) {
   html[data-theme='natal'] body::after,
-  html[data-theme='natal'] [class*='_sidebarHeader']::before,
+  html [class*='_sidebarHeader']::before,
   html[data-theme='natal']
     [class*='_channel']:not([class*='_channelLabel'])[data-active='true']::before,
   html[data-theme='natal'] [class*='_friendsButton'][data-active='true']::before,
-  html[data-theme='natal']
+  html
     [class*='_header']:not([class*='_headerSymbol']):not([class*='_headerText']):not(
       [class*='_headerStatus']
     )::before,

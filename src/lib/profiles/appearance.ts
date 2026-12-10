@@ -1,20 +1,101 @@
 import { clearPanelDimensions, resetPanelPreferences } from '../layout/panel-preferences.ts';
+import { DEFAULT_CUSTOM_THEME, parseCustomTheme, type CustomThemeConfig } from './custom-theme.ts';
+
+export {
+  CUSTOM_THEME_SURFACES,
+  DEFAULT_CUSTOM_THEME,
+  type CustomThemeConfig,
+  type CustomThemeSurface,
+} from './custom-theme.ts';
 
 export const THEMES = [
-  { id: 'purple', color: '#a99cff', label: 'Roxo · padrão' },
-  { id: 'green', color: '#69d29b', label: 'Verde e preto' },
-  { id: 'red', color: '#f47b85', label: 'Preto e vermelho' },
-  { id: 'blue', color: '#75bdf2', label: 'Azul e preto' },
-  { id: 'yellow', color: '#efd470', label: 'Amarelo e preto' },
-  { id: 'teal', color: '#5fddcc', label: 'Turquesa e preto' },
-  { id: 'orange', color: '#ffad72', label: 'Laranja e preto' },
-  { id: 'rose', color: '#efa3cd', label: 'Rosa e preto' },
-  { id: 'indigo', color: '#99acff', label: 'Índigo e preto' },
-  { id: 'graphite', color: '#c1cad6', label: 'Grafite e preto' },
-  { id: 'natal', color: '#e63946', label: 'Natal da Corte 🎄' },
+  {
+    id: 'purple',
+    color: '#a855f7',
+    secondary: '#f43f8e',
+    base: '#06040a',
+    label: 'Roxo · padrão',
+  },
+  {
+    id: 'green',
+    color: '#44d62c',
+    secondary: '#5cff42',
+    base: '#030504',
+    label: 'Razer Venom',
+  },
+  {
+    id: 'orange',
+    color: '#ff6a00',
+    secondary: '#ffb800',
+    base: '#080504',
+    label: 'Solar Forge',
+  },
+  {
+    id: 'red',
+    color: '#ff1e42',
+    secondary: '#ff6b35',
+    base: '#080405',
+    label: 'ROG Crimson',
+  },
+  {
+    id: 'blue',
+    color: '#00d8ff',
+    secondary: '#3b82f6',
+    base: '#04070b',
+    label: 'Hyper Cyan',
+  },
+  {
+    id: 'yellow',
+    color: '#f5c438',
+    secondary: '#ff8c00',
+    base: '#070604',
+    label: 'Obsidian Gold',
+  },
+  {
+    id: 'teal',
+    color: '#10e88a',
+    secondary: '#f5c438',
+    base: '#040806',
+    label: 'Corte Esmeralda',
+  },
+  {
+    id: 'rose',
+    color: '#ff2e88',
+    secondary: '#00f0ff',
+    base: '#060408',
+    label: 'Miami Synth',
+  },
+  {
+    id: 'indigo',
+    color: '#a3ff12',
+    secondary: '#a855f7',
+    base: '#060509',
+    label: 'Unit-01 Toxic',
+  },
+  {
+    id: 'graphite',
+    color: '#e2f1ff',
+    secondary: '#38bdf8',
+    base: '#050709',
+    label: 'Arctic Titanium',
+  },
+  {
+    id: 'custom',
+    color: '#44d62c',
+    secondary: '#5cff42',
+    base: '#050706',
+    label: 'Monte seu tema',
+  },
+  {
+    id: 'natal',
+    color: '#e63946',
+    secondary: '#d6b779',
+    base: '#07110b',
+    label: 'Natal da Corte 🎄',
+  },
 ] as const;
 export type Theme = (typeof THEMES)[number]['id'];
-const theme = (value: unknown): Theme => THEMES.find((theme) => theme.id === value)?.id ?? 'purple';
+const theme = (value: unknown): Theme => THEMES.find((item) => item.id === value)?.id ?? 'purple';
 
 export const CURSORS = [
   { id: 'royal', label: 'Espada Real (32px · Tema Corte)' },
@@ -33,6 +114,7 @@ interface AppearanceOptions {
   accountId(): string | null;
   authReady: Promise<unknown>;
   applyTheme(value: Theme): void;
+  applyCustomTheme?(value: CustomThemeConfig | null): void;
   applyCursor?(value: CursorPreference): void;
   applyReducedMotion?(reduced: boolean): void;
 }
@@ -40,6 +122,7 @@ interface AppearanceOptions {
 export function createAppearancePreferences(options: AppearanceOptions) {
   let state = Object.freeze<{ theme: Theme; message: string }>({ theme: 'purple', message: '' });
   let currentCursor: CursorPreference = 'royal';
+  let currentCustomTheme: CustomThemeConfig = DEFAULT_CUSTOM_THEME;
   let baseTheme: Theme = 'purple';
   let reducedMotion = false;
   let promoDismissedOrAccepted = false;
@@ -49,12 +132,16 @@ export function createAppearancePreferences(options: AppearanceOptions) {
   const listeners = new Set<() => void>();
   const key = () => 'mnTheme:' + (options.accountId() || 'guest');
   const baseKey = () => 'mnBaseTheme:' + (options.accountId() || 'guest');
+  const customKey = () => 'mnCustomTheme:' + (options.accountId() || 'guest');
   const cursorKey = () => 'mnCursor:' + (options.accountId() || 'guest');
   const reducedMotionKey = () => 'mnReducedMotion:' + (options.accountId() || 'guest');
   const promoKey = () => 'mnChristmasPromo:' + (options.accountId() || 'guest');
   const notify = () => {
     for (const listener of listeners) listener();
   };
+  function syncCustomPresentation(activeTheme: Theme) {
+    options.applyCustomTheme?.(activeTheme === 'custom' ? currentCustomTheme : null);
+  }
   function update(next: typeof state, forceNotify = false) {
     if (disposed) return;
     const changed = next.theme !== state.theme || next.message !== state.message;
@@ -73,12 +160,14 @@ export function createAppearancePreferences(options: AppearanceOptions) {
     if (disposed) return;
     let saved: unknown,
       savedBase: unknown,
+      savedCustom: unknown,
       savedCursor: unknown,
       savedMotion: unknown,
       savedPromo: unknown;
     try {
       saved = options.storage.getItem(key());
       savedBase = options.storage.getItem(baseKey());
+      savedCustom = options.storage.getItem(customKey());
       savedCursor = options.storage.getItem(cursorKey());
       savedMotion = options.storage.getItem(reducedMotionKey());
       savedPromo = options.storage.getItem(promoKey());
@@ -89,6 +178,7 @@ export function createAppearancePreferences(options: AppearanceOptions) {
       next = theme(saved),
       parsedBase = theme(savedBase);
     baseTheme = next !== 'natal' ? next : parsedBase !== 'natal' ? parsedBase : 'purple';
+    currentCustomTheme = parseCustomTheme(savedCustom);
     currentCursor = cursor(savedCursor);
     reducedMotion = savedMotion === '1' || savedMotion === 'true';
     promoDismissedOrAccepted =
@@ -98,11 +188,13 @@ export function createAppearancePreferences(options: AppearanceOptions) {
     update({ theme: next, message: account === nextAccount ? state.message : '' }, true);
     account = nextAccount;
     options.applyTheme(next);
+    syncCustomPresentation(next);
     options.applyCursor?.(currentCursor);
     options.applyReducedMotion?.(reducedMotion);
   }
   return {
     getSnapshot: () => state,
+    getCustomTheme: () => currentCustomTheme,
     getCursor: () => currentCursor,
     getReducedMotion: () => reducedMotion,
     isChristmasActive: () => state.theme === 'natal',
@@ -136,6 +228,33 @@ export function createAppearancePreferences(options: AppearanceOptions) {
       saveItem(key(), next);
       update({ theme: next, message: 'Tema aplicado.' });
       options.applyTheme(next);
+      syncCustomPresentation(next);
+    },
+    setCustomTheme(patch: Partial<CustomThemeConfig>) {
+      if (disposed) return;
+      currentCustomTheme = parseCustomTheme(
+        { ...currentCustomTheme, ...patch },
+        currentCustomTheme,
+      );
+      baseTheme = 'custom';
+      saveItem(customKey(), JSON.stringify(currentCustomTheme));
+      saveItem(baseKey(), 'custom');
+      saveItem(key(), 'custom');
+      update({ theme: 'custom', message: 'Tema personalizado aplicado.' }, true);
+      options.applyTheme('custom');
+      syncCustomPresentation('custom');
+    },
+    resetCustomTheme() {
+      if (disposed) return;
+      currentCustomTheme = DEFAULT_CUSTOM_THEME;
+      saveItem(customKey(), JSON.stringify(currentCustomTheme));
+      if (state.theme === 'custom') {
+        update({ theme: 'custom', message: 'Tema personalizado restaurado.' }, true);
+        options.applyTheme('custom');
+        syncCustomPresentation('custom');
+      } else {
+        update({ ...state, message: 'Tema personalizado restaurado.' }, true);
+      }
     },
     setChristmasEnabled(enabled: boolean) {
       if (disposed) return;
@@ -149,12 +268,14 @@ export function createAppearancePreferences(options: AppearanceOptions) {
         saveItem(key(), 'natal');
         update({ theme: 'natal', message: 'Tema de Natal ativado na Corte.' }, true);
         options.applyTheme('natal');
+        syncCustomPresentation('natal');
         return;
       }
       const restore = baseTheme !== 'natal' ? baseTheme : 'purple';
       saveItem(key(), restore);
       update({ theme: restore, message: 'Tema original restaurado.' }, true);
       options.applyTheme(restore);
+      syncCustomPresentation(restore);
     },
     acceptChristmasPromo() {
       if (disposed) return;
@@ -167,6 +288,7 @@ export function createAppearancePreferences(options: AppearanceOptions) {
       saveItem(key(), 'natal');
       update({ theme: 'natal', message: 'Tema de Natal ativado na Corte.' }, true);
       options.applyTheme('natal');
+      syncCustomPresentation('natal');
     },
     dismissChristmasPromo() {
       if (disposed) return;

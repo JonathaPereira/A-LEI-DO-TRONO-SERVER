@@ -118,6 +118,16 @@
     --theme-line: #224833;
     --theme-soft: #173725;
   }
+  :scope[data-theme='custom'] {
+    --theme-accent: var(--app-theme-accent, #44d62c);
+    --theme-bg: var(--app-theme-bg, #040605);
+    --theme-panel: var(--app-theme-side, #060a07);
+    --theme-card: var(--app-theme-card, #0d140f);
+    --theme-text: var(--app-theme-text, #f4faf5);
+    --theme-muted: var(--app-theme-muted, #93ab99);
+    --theme-line: var(--app-theme-border, #19301e);
+    --theme-soft: var(--app-theme-soft, #0f2413);
+  }
   :scope {
     color: var(--theme-text);
   }

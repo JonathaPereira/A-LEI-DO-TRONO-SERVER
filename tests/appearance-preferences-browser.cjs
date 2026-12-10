@@ -244,7 +244,24 @@ test(
             await openAppearance();
             await expect(page.locator('[name="profileTheme"][value="green"]')).toBeChecked();
             assert.equal((await storage())['mnPanelLayout:' + secondId], legacyLayout);
+            await page.locator('[name="profileTheme"][value="custom"]').check();
+            await expect(page.locator('[data-custom-theme-builder="true"]')).toBeVisible();
+            await page.locator('input[aria-label="Cor primária do tema"]').fill('#ff6a00');
+            await page.locator('input[aria-label="Cor secundária do tema"]').fill('#ffb800');
+            await expect(page.locator('html')).toHaveAttribute('data-theme', 'custom');
+            assert.equal(
+              await page.evaluate(() =>
+                document.documentElement.style.getPropertyValue('--app-theme-accent').trim(),
+              ),
+              '#ff6a00',
+            );
             await page.locator('[name="profileTheme"][value="rose"]').check();
+            assert.equal(
+              await page.evaluate(() =>
+                document.documentElement.style.getPropertyValue('--app-theme-accent').trim(),
+              ),
+              '',
+            );
             assert.equal((await storage())['mnTheme:' + firstId], 'teal');
             assert.equal((await storage())['mnTheme:' + secondId], 'rose');
             await closeAppearance();

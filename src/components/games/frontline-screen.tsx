@@ -76,8 +76,8 @@ export function FrontlineScreen() {
         </div>
       </div>
       <p id="frontlineStatus" className="nexus-status" role="status" aria-live="polite">
-        Jogo para Windows PC hospedado no itch.io. Clique em “Baixar no itch.io” para abrir a
-        página de download.
+        Jogo para Windows PC hospedado no itch.io. Clique em “Baixar no itch.io” para abrir a página
+        de download.
       </p>
     </section>
   );

@@ -10,6 +10,7 @@ import { initializeProfileGifs } from '../../components/profiles/gif-picker-runt
 import { initializeRegisteredAccounts } from '../../components/profiles/registered-accounts-runtime';
 import { initializeFileLibrary } from '../../components/files/library-runtime';
 import { createAppearancePreferences } from './appearance';
+import { applyCustomThemeToStyle } from './custom-theme';
 interface Runtime extends Window {
   TronoAuth: AccountSession & { readonly user: NetworkAccount | null; open(mode: 'login'): void };
   TronoProfiles: ProfilesClient;
@@ -48,6 +49,12 @@ export function initializeAccountResources(target: Window) {
       const gameSurface = target.document.getElementById('gameSurface');
       if (gameSurface) gameSurface.dataset.theme = theme;
       target.dispatchEvent(new CustomEvent('trono-theme-change', { detail: { theme } }));
+    },
+    applyCustomTheme(customTheme) {
+      applyCustomThemeToStyle(target.document.documentElement.style, customTheme);
+      target.dispatchEvent(
+        new CustomEvent('trono-custom-theme-change', { detail: { customTheme } }),
+      );
     },
     applyCursor(cursor) {
       target.document.documentElement.dataset.cursor = cursor;

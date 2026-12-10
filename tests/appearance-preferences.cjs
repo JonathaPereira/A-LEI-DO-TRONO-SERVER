@@ -131,3 +131,202 @@ test('reduced motion preference toggles and persists per account', async t => {
   auth('a');
   assert.equal(client.getReducedMotion(), true);
 });
+test('stealth dark themes preserve existing ids with dual-color metadata and include custom builder', async () => {
+  const { THEMES } = await modulePromise;
+  const ids = THEMES.map((item) => item.id);
+  for (const required of [
+    'purple',
+    'green',
+    'red',
+    'blue',
+    'yellow',
+    'teal',
+    'orange',
+    'rose',
+    'indigo',
+    'graphite',
+    'custom',
+    'natal',
+  ]) {
+    assert(ids.includes(required), `expected theme ${required}`);
+  }
+  assert.equal(THEMES[0].id, 'purple');
+  const green = THEMES.find((item) => item.id === 'green');
+  assert.equal(green.color, '#44d62c');
+  assert.equal(green.secondary, '#5cff42');
+  for (const item of THEMES) {
+    assert.match(item.color, /^#[0-9a-f]{6}$/i);
+    assert.match(item.secondary, /^#[0-9a-f]{6}$/i);
+    assert.match(item.base, /^#[0-9a-f]{6}$/i);
+  }
+});
+test('custom theme generator normalizes colors, guarantees WCAG contrast, and applies/clears style vars cleanly', async () => {
+  const customModule = await import('../src/lib/profiles/custom-theme.ts');
+  const {
+    CUSTOM_THEME_SURFACES,
+    DEFAULT_CUSTOM_THEME,
+    normalizeHexColor,
+    parseCustomTheme,
+    contrastRatio,
+    pickReadableText,
+    buildCustomThemeVariables,
+    applyCustomThemeToStyle,
+  } = customModule;
+
+  assert.deepEqual(
+    CUSTOM_THEME_SURFACES.map((item) => item.id),
+    ['pure', 'warm', 'cool', 'tinted'],
+  );
+  assert.equal(normalizeHexColor(' #0F8 ', '#112233'), '#00ff88');
+  assert.equal(normalizeHexColor('javascript:alert(1)', '#112233'), '#112233');
+
+  const parsedInvalid = parseCustomTheme('{broken-json');
+  assert.deepEqual(parsedInvalid, DEFAULT_CUSTOM_THEME);
+  assert(Object.isFrozen(parsedInvalid));
+
+  const parsedPartial = parseCustomTheme(
+    JSON.stringify({ primary: '#f60', secondary: '#FFB800', surface: 'warm' }),
+  );
+  assert.deepEqual(parsedPartial, {
+    primary: '#ff6600',
+    secondary: '#ffb800',
+    surface: 'warm',
+  });
+
+  for (const color of ['#44d62c', '#5cff42', '#e2f1ff', '#f5c438', '#ff1e42', '#3b82f6', '#7c3aed', '#000000', '#ffffff']) {
+    const fg = pickReadableText(color);
+    assert(
+      contrastRatio(color, fg) >= 4.5,
+      `expected WCAG >= 4.5 contrast for ${color} with ${fg}`,
+    );
+  }
+
+  for (const surface of ['pure', 'warm', 'cool', 'tinted']) {
+    const vars = buildCustomThemeVariables({ primary: '#ffffff', secondary: '#00ffb3', surface });
+    assert.equal(vars['--app-theme-accent'], '#ffffff');
+    assert.equal(vars['--app-theme-accent-2'], '#00ffb3');
+    assert(
+      contrastRatio(vars['--app-theme-bg'], vars['--app-theme-text']) >= 10,
+      `surface ${surface} must stay dark and legible even with bright primary`,
+    );
+    assert(
+      contrastRatio(vars['--app-theme-accent'], vars['--app-theme-on-accent']) >= 4.5,
+      'button text on accent must satisfy WCAG contrast',
+    );
+  }
+
+  const props = new Map([['--layout-keep', '1px']]);
+  const fakeStyle = {
+    setProperty: (k, v) => props.set(k, v),
+    removeProperty: (k) => props.delete(k),
+  };
+  applyCustomThemeToStyle(fakeStyle, parsedPartial);
+  assert.equal(props.get('--app-theme-accent'), '#ff6600');
+  assert.equal(props.get('--app-theme-accent-2'), '#ffb800');
+  assert.equal(props.get('--layout-keep'), '1px');
+
+  applyCustomThemeToStyle(fakeStyle, null);
+  assert.equal(props.has('--app-theme-accent'), false);
+  assert.equal(props.has('--app-theme-accent-2'), false);
+  assert.equal(props.get('--layout-keep'), '1px');
+});
+test('custom theme persists per account, clears inline overrides on preset switch, resets cleanly, and survives christmas toggle', async t => {
+  const { createAppearancePreferences } = await modulePromise;
+  const saved = new Map();
+  const events = new EventTarget();
+  const appliedThemes = [];
+  const appliedCustom = [];
+  let account = 'a';
+  const client = createAppearancePreferences({
+    storage: {
+      getItem: (k) => saved.get(k) ?? null,
+      setItem: (k, v) => saved.set(k, v),
+      removeItem: (k) => saved.delete(k),
+    },
+    style: { removeProperty: () => {} },
+    events,
+    authReady: Promise.resolve(),
+    accountId: () => account,
+    applyTheme: (value) => appliedThemes.push(value),
+    applyCustomTheme: (config) => appliedCustom.push(config),
+  });
+  t.after(client.dispose);
+  const auth = (next) => {
+    account = next;
+    events.dispatchEvent(new Event('trono-auth-change'));
+  };
+
+  client.start();
+  assert.equal(appliedCustom.at(-1), null);
+
+  client.setCustomTheme({ primary: '#ff6a00', secondary: '#ffb800', surface: 'warm' });
+  assert.equal(client.getSnapshot().theme, 'custom');
+  assert.equal(saved.get('mnTheme:a'), 'custom');
+  assert.deepEqual(JSON.parse(saved.get('mnCustomTheme:a')), {
+    primary: '#ff6a00',
+    secondary: '#ffb800',
+    surface: 'warm',
+  });
+  assert.deepEqual(appliedCustom.at(-1), {
+    primary: '#ff6a00',
+    secondary: '#ffb800',
+    surface: 'warm',
+  });
+
+  // Switching to a preset clears custom CSS vars
+  client.selectTheme('green');
+  assert.equal(appliedThemes.at(-1), 'green');
+  assert.equal(appliedCustom.at(-1), null);
+
+  // Switching back to custom re-applies account a's saved custom config
+  client.selectTheme('custom');
+  assert.deepEqual(appliedCustom.at(-1), {
+    primary: '#ff6a00',
+    secondary: '#ffb800',
+    surface: 'warm',
+  });
+
+  // Christmas toggle from custom clears custom vars during natal, then restores custom on disable
+  client.setChristmasEnabled(true);
+  assert.equal(client.getSnapshot().theme, 'natal');
+  assert.equal(saved.get('mnBaseTheme:a'), 'custom');
+  assert.equal(appliedCustom.at(-1), null);
+  client.setChristmasEnabled(false);
+  assert.equal(client.getSnapshot().theme, 'custom');
+  assert.deepEqual(appliedCustom.at(-1), {
+    primary: '#ff6a00',
+    secondary: '#ffb800',
+    surface: 'warm',
+  });
+
+  // Account isolation
+  auth('b');
+  assert.equal(client.getSnapshot().theme, 'purple');
+  assert.equal(appliedCustom.at(-1), null);
+  client.setCustomTheme({ primary: '#00d8ff', secondary: '#3b82f6', surface: 'cool' });
+  assert.deepEqual(client.getCustomTheme(), {
+    primary: '#00d8ff',
+    secondary: '#3b82f6',
+    surface: 'cool',
+  });
+
+  // Back to account a retains its own custom theme
+  auth('a');
+  assert.equal(client.getSnapshot().theme, 'custom');
+  assert.deepEqual(client.getCustomTheme(), {
+    primary: '#ff6a00',
+    secondary: '#ffb800',
+    surface: 'warm',
+  });
+
+  // Reset restores defaults without touching account b
+  client.resetCustomTheme();
+  assert.equal(client.getSnapshot().theme, 'custom');
+  assert.equal(client.getCustomTheme().primary, '#44d62c');
+  assert.deepEqual(JSON.parse(saved.get('mnCustomTheme:b')), {
+    primary: '#00d8ff',
+    secondary: '#3b82f6',
+    surface: 'cool',
+  });
+});
+
