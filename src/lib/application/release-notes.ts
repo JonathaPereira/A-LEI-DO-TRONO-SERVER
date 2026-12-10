@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '3.0.1';
+export const APP_RELEASE_VERSION = '3.0.2';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 

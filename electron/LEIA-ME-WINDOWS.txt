@@ -1,3 +1,11 @@
+M&N · A Lei do Trono — Windows & Android 3.0.2
+
+Novidades 3.0.2:
+- Polimento visual dos temas Stealth Dark:
+  - Brilho ambiente suavizado nos cantos (eliminando manchas fortes no fundo da chamada e laterais).
+  - Cartões de participantes com elevação e borda sutil (sem áreas pretas chapadas).
+  - Botão de desligar chamada restaurado em vermelho e controles internos integrados à paleta do tema.
+
 M&N · A Lei do Trono — Windows & Android 3.0.1
 
 Novidades 3.0.1:
