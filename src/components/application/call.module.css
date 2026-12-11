@@ -596,6 +596,50 @@
   display: block;
 }
 
+.playerVolume {
+  display: none;
+  position: absolute;
+  z-index: 4;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: auto;
+  width: min(340px, calc(100% - 32px));
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid #ffffff42;
+  border-radius: 8px;
+  background: #131519f2;
+  color: #fff;
+  font-size: 12px;
+  transition:
+    opacity 0.18s ease,
+    visibility 0.18s ease;
+}
+.playerVolume input {
+  flex: 1;
+  min-width: 0;
+  accent-color: #d6b779;
+}
+.playerVolume output {
+  min-width: 4ch;
+  text-align: right;
+}
+:global(.screen-share-tile):fullscreen > .playerVolume,
+:global(.screen-share-tile.media-maximized) > .playerVolume {
+  display: flex;
+}
+:global(.screen-share-tile.screen-controls-idle) > .playerVolume {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .playerVolume {
+    transition: none;
+  }
+}
+
 .grid:not([data-focus='true']) > .card:only-child {
   grid-column: 1/-1;
   justify-self: center;

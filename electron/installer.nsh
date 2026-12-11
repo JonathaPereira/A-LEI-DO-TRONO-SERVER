@@ -49,3 +49,9 @@
     Pop $R1
     Pop $R0
 !macroend
+
+!macro customUnInstall
+  ${IfNot} ${isUpdated}
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "com.jonatha.mn.trono"
+  ${EndIf}
+!macroend

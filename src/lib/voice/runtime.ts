@@ -11,7 +11,10 @@ import { createScreenOptions } from './screen-options';
 import { getMosaicSources } from './mosaic';
 import { createScreenCapture } from './screen-capture';
 import { createScreenPublication } from './screen-publication';
-import { getActiveNativeScreenStats } from './native-screen-publisher';
+import {
+  getActiveNativeScreenStats,
+  getDesktopScreenPublisherBridge,
+} from './native-screen-publisher';
 import { createCamera } from './camera';
 import { createDevicePublication } from './device-publication';
 import { createP2pPeers } from './p2p-peers';
@@ -134,6 +137,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
         /Android|iPhone|iPad|iPod|Mobile/i.test(navigator?.userAgent || '')));
   const callQuality: ReturnType<typeof createCallQuality> = createCallQuality({
     storage,
+    nativeScreenAvailable: !!getDesktopScreenPublisherBridge(),
     policy: () => ({
       sfu: transportIsSfu(),
       maxQuality: realtime.getSnapshot().status?.maxQuality,
@@ -393,6 +397,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     playback: audioPlayback,
     alerts: callAlerts,
     refreshMicrophone: refreshMicPipeline,
+    androidEvents: window.TronoAndroid ? window : undefined,
     documentEvents: document,
     onChange: updateAudioRecoveryUI,
   });

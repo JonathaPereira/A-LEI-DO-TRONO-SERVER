@@ -1,10 +1,15 @@
 package br.com.mntrono.app;
 
 import android.Manifest;
+import android.app.Activity;
 import android.content.*;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
+import android.os.ResultReceiver;
 import android.provider.Settings;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
@@ -173,11 +178,27 @@ public class TronoAndroidPlugin extends Plugin {
       try {
         CallService.lease = lease;
         String roomName = call.getString("roomName", "");
-        Intent start = new Intent(getContext(), CallService.class).putExtra("lease", lease);
+        ResultReceiver ready =
+            new ResultReceiver(new Handler(Looper.getMainLooper())) {
+              @Override
+              protected void onReceiveResult(int resultCode, Bundle resultData) {
+                synchronized (cancelled) {
+                  if (resultCode == Activity.RESULT_OK
+                      && lease.equals(CallService.lease)
+                      && CallService.isVoiceReady()) {
+                    call.resolve();
+                  } else {
+                    call.reject("Não foi possível manter a chamada em segundo plano.");
+                  }
+                }
+              }
+            };
+        Intent start =
+            new Intent(getContext(), CallService.class)
+                .putExtra("lease", lease)
+                .putExtra(CallService.EXTRA_READY, ready);
         if (roomName != null && !roomName.isEmpty()) start.putExtra("roomName", roomName);
-        if (Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(start);
-        else getContext().startService(start);
-        call.resolve();
+        getContext().startForegroundService(start);
       } catch (Exception error) {
         if (lease.equals(CallService.lease)) CallService.lease = null;
         call.reject("Não foi possível manter a chamada em segundo plano.", error);

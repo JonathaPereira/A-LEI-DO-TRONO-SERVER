@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '3.0.2';
+export const APP_RELEASE_VERSION = '3.0.3';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -19,29 +19,42 @@ export interface ReleaseNotesEntry {
 export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
-  subtitle:
-    'Rework visual dos temas em estética Stealth Dark com combos de duas cores vibrantes e o novo construtor "Monte seu tema" em Aparência.',
+  subtitle: 'Volume em tela cheia, melhorias nas chamadas e novos indicadores de transmissão.',
   items: Object.freeze([
     Object.freeze({
-      id: 'stealth-dark-themes-301',
-      tag: 'Aparência',
-      title: 'Temas Stealth Dark com combos de duas cores e identidade própria',
+      id: 'fullscreen-stream-volume',
+      tag: 'Transmissão',
+      title: 'Controle de volume em tela cheia',
       description:
-        'Todos os temas foram elevados para superfícies em preto fosco profundo temperado por tema com degradês duplos, linha laser sutil, bordas de alto contraste e anel de voz (incluindo Roxo padrão · Royal Phantom, Razer Venom, Solar Forge, ROG Crimson, Hyper Cyan, Obsidian Gold, Corte Esmeralda, Miami Synth, Unit-01 Toxic e Arctic Titanium), preservando o tema de Natal e todo o posicionamento atual dos botões.',
+        'Ajuste o áudio da transmissão sem sair da tela cheia. O controle some após três segundos de inatividade e reaparece com o mouse, o toque ou o teclado.',
     }),
     Object.freeze({
-      id: 'custom-theme-builder-301',
-      tag: 'Personalização',
-      title: 'Novo modo "Monte seu tema" com contraste automático',
+      id: 'windows-startup',
+      tag: 'Windows',
+      title: 'MN Trono ao iniciar a sessão do Windows',
       description:
-        'Escolha sua Cor Primária, Cor Secundária e o tom da Base Escura (Obsidiana Pura, Carbono Quente, Abismo Frio ou Tintado pela Cor 1) com prévia instantânea, salvamento individual por conta e ajuste automático de contraste WCAG nos botões.',
+        'Depois da primeira abertura dessa versão, o aplicativo inicia com o Windows. A opção pode ser desativada nos Aplicativos de Inicialização do sistema.',
     }),
     Object.freeze({
-      id: 'reduced-motion-stealth-301',
-      tag: 'Conforto',
-      title: 'Compatível com Redução de Animações e todas as plataformas',
+      id: 'native-gpu-default',
+      tag: 'Windows',
+      title: 'Nativo GPU como codec inicial',
       description:
-        'Os novos temas e o modo personalizado funcionam imediatamente na Web, no aplicativo Windows e no Android, respeitando a opção de reduzir animações decorativas.',
+        'O transmissor nativo é priorizado quando disponível. Preferências de codec já salvas são respeitadas e o WebRTC atende os demais casos.',
+    }),
+    Object.freeze({
+      id: 'android-background-calls',
+      tag: 'Android',
+      title: 'Proteção da chamada com a tela apagada',
+      description:
+        'O serviço em primeiro plano é confirmado antes da entrada na chamada. Conceda as permissões de microfone e notificações e permita bateria sem restrições para chamadas em segundo plano.',
+    }),
+    Object.freeze({
+      id: 'live-badge',
+      tag: 'Chamada',
+      title: 'Selo Ao Vivo junto ao nome',
+      description:
+        'Identifique quem está compartilhando tela na sala de voz e na sobreposição do Windows. Na lista de membros, a presença aparece junto ao avatar.',
     }),
   ]),
 });

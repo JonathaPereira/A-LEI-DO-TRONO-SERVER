@@ -42,7 +42,7 @@ class Tile extends EventTarget {
     return this.classList.contains('camera-tile') || this.classList.contains('screen-share-tile');
   }
 }
-async function setup(t) {
+async function setup(t, kind) {
   const { createMediaFocus } = await modulePromise;
   const doc = new EventTarget(),
     calls = [],
@@ -56,7 +56,7 @@ async function setup(t) {
     doc.dispatchEvent(new Event('fullscreenchange'));
   };
   const call = { joined: true, generation: 1 },
-    tile = new Tile();
+    tile = new Tile(kind);
   const client = createMediaFocus({
     document: doc,
     call: () => call,
@@ -185,7 +185,7 @@ test('an old fullscreen completion cannot exit a newer request using the same ti
   assert.equal(calls.length, count);
 });
 test('video fullscreen fallback releases its end listener and restores quality without touching the stream', async (t) => {
-  const { client, tile, calls } = await setup(t);
+  const { client, tile, calls } = await setup(t, 'camera-tile');
   tile.video.webkitEnterFullscreen = () => calls.push('webkit-enter');
   tile.video.webkitExitFullscreen = () => calls.push('webkit-exit');
   await client.toggle(tile);
@@ -200,6 +200,13 @@ test('video fullscreen fallback releases its end listener and restores quality w
   await client.release(tile);
   assert(calls.includes('webkit-exit'));
   assert.deepEqual(tile.video.srcObject, { borrowed: true });
+});
+test('screen fullscreen on a WebKit video-only host keeps the HTML controls on the tile', async (t) => {
+  const { client, tile, calls } = await setup(t);
+  tile.video.webkitEnterFullscreen = () => calls.push('video-fullscreen');
+  await client.toggle(tile);
+  assert.equal(tile.classList.contains('media-maximized'), true);
+  assert.equal(calls.includes('video-fullscreen'), false);
 });
 test('visibility detaches a borrowed player immediately while awaiting native exit', async (t) => {
   const { createMediaVisibility } = await visibilityPromise;

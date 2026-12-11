@@ -335,13 +335,12 @@ function Navigation({
                       : 'Microfone silenciado';
                     return (
                       <div className={styles.voicePerson} key={p.id} data-voice-person={p.id}>
-                        <DirectProfileBanner
-                          accountId={
-                            stage.participants.find((person) => person.id === p.id)?.accountId ?? ''
-                          }
-                        />
+                        <DirectProfileBanner accountId={participant?.accountId ?? ''} />
                         <Avatar person={p} className={styles.tinyAvatar} />
                         <span className={styles.voiceName}>{p.name}</span>
+                        {participant?.screen && call.voiceRoom?.id === c.id && (
+                          <span className={styles.voiceLive}>AO VIVO</span>
+                        )}
                         {muted && (
                           <span
                             className={styles.voiceMuteState}
@@ -681,12 +680,6 @@ function Members({ runtime }: { runtime: ApplicationServices }) {
                       <strong>{person.name}</strong>
                       <small>{subtitle}</small>
                     </span>
-                    <i
-                      className={styles.onlineDot}
-                      data-online={person.online}
-                      data-status={badgeStatus}
-                      aria-hidden="true"
-                    />
                   </button>
                   {management.canManageRoles &&
                     !person.guest &&

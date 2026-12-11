@@ -16,6 +16,7 @@ export interface OverlayParticipant {
   readonly speaking: boolean;
   readonly muted: boolean;
   readonly deafened: boolean;
+  readonly sharingScreen: boolean;
   readonly avatarUrl?: string;
 }
 

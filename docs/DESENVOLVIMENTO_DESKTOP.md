@@ -18,6 +18,19 @@ desktop:start usa a exportação estática. Conforme a configuração, esses mod
 acessam o backend publicado: mensagens, arquivos e perfis afetam dados reais.
 Desenvolvimento usa identidade/perfil separados da instalação do usuário.
 
+No Windows instalado, a primeira abertura registra o MN Trono para iniciar
+no login da conta. O usuário pode desligar a opção em Aplicativos de
+Inicialização do Windows. O codec inicial é Nativo GPU quando há ponte para o
+transmissor nativo. A escolha salva é preservada e o WebRTC é usado quando o
+transmissor ou o transporte SFU está indisponível.
+
+No Android, conceda microfone, notificações e bateria sem restrições pelas
+configurações de chamadas em segundo plano. A chamada entra após a promoção do
+serviço de voz a primeiro plano. Para aceitar a continuidade no aparelho, deixe
+a tela apagar e verifique com um segundo cliente se ambos continuam ouvindo e
+transmitindo durante o período de ociosidade. Confirme também a liberação do
+serviço ao desligar.
+
 Alterações em electron exigem reinício; alterações C++ exigem recompilar o
 helper. HMR não comprova continuidade de dispositivos após qualquer edição.
 

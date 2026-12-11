@@ -25,6 +25,7 @@ interface QualityOptions {
   subscriptions(): Iterable<{ key: string; kind: VoiceMediaKind }>;
   setLayer(key: string, rid: SfuRid): Promise<void>;
   mobile?(): boolean;
+  nativeScreenAvailable?: boolean;
   warn?(error: unknown): void;
 }
 const keys: Record<keyof QualityPreferences, string> = {
@@ -49,7 +50,11 @@ export function createCallQuality(options: QualityOptions) {
     screenFormat: isScreenFormat(initialFormat) ? initialFormat : '1080-60',
     screenBitrateMbps: SCREEN_BITRATES.includes(initialBitrate) ? initialBitrate : 8,
     screenContent: storage.getItem(keys.screenContent) === 'detail' ? 'detail' : 'motion',
-    screenCodec: isScreenCodec(initialCodec) ? initialCodec : 'auto',
+    screenCodec: isScreenCodec(initialCodec)
+      ? initialCodec
+      : options.nativeScreenAvailable
+        ? 'native-h264'
+        : 'auto',
     adaptiveEnabled: storage.getItem(keys.adaptiveEnabled) !== '0',
   });
   let revision = 0;

@@ -156,7 +156,8 @@ export function createP2pPeers(options: PeerOptions) {
       if (!transceiver) continue;
       if (kind === 'screen') {
         // A mesh encodes once per viewer; never force a software VP9 encode per link.
-        const codec = options.getScreenCodec?.() ?? 'auto';
+        const preferredCodec = options.getScreenCodec?.() ?? 'auto';
+        const codec = preferredCodec === 'native-h264' ? 'auto' : preferredCodec;
         const hardware = codec === 'auto' ? efficientHardwareScreenCodec() : null;
         if (codec !== 'auto' || hardware) prioritizeScreenCodec(transceiver, codec, hardware);
       }

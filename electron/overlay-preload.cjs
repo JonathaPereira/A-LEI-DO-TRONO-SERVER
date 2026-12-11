@@ -107,6 +107,12 @@ function renderOverlay(payload) {
       label.className = 'ov-voice-name';
       label.textContent = String(person.name || '').slice(0, 18);
       row.appendChild(label);
+      if (person.sharingScreen === true) {
+        const live = document.createElement('span');
+        live.className = 'ov-live';
+        live.textContent = 'AO VIVO';
+        row.appendChild(live);
+      }
       if (person.muted || person.deafened) {
         row.appendChild(createMicSlashIcon());
       }

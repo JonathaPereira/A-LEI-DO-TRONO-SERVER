@@ -267,8 +267,8 @@ export function createSfuSession(options: SfuOptions) {
       if (!current()) throw sfuCancelled();
     };
     const initialSettings = options.getSettings();
-    const initialScreenCodec = initialSettings.screenCodec ?? 'auto';
-    if (kind === 'screen' && initialScreenCodec === 'native-h264') {
+    const requestedScreenCodec = initialSettings.screenCodec ?? 'auto';
+    if (kind === 'screen' && requestedScreenCodec === 'native-h264') {
       const nativePub = ensureNativeScreen();
       if (nativePub) {
         const res = await nativePub.publish({
@@ -301,6 +301,8 @@ export function createSfuSession(options: SfuOptions) {
         );
       }
     }
+    const initialScreenCodec =
+      requestedScreenCodec === 'native-h264' ? 'auto' : requestedScreenCodec;
     const hasMediaCapabilities =
       typeof navigator !== 'undefined' &&
       typeof navigator.mediaCapabilities?.encodingInfo === 'function';
@@ -326,7 +328,8 @@ export function createSfuSession(options: SfuOptions) {
       try {
         const settings = options.getSettings();
         const init: RTCRtpTransceiverInit = { direction: 'sendonly' };
-        const screenCodec = settings.screenCodec ?? 'auto';
+        const screenCodec =
+          settings.screenCodec === 'native-h264' ? 'auto' : (settings.screenCodec ?? 'auto');
         const effectiveScreenCodec = screenCodec === 'auto' ? resolvedAutoCodec : screenCodec;
         if (simulcast && kind === 'camera') init.sendEncodings = cameraEncodings(settings);
         else if (simulcast && kind === 'screen') init.sendEncodings = screenEncodings(settings);

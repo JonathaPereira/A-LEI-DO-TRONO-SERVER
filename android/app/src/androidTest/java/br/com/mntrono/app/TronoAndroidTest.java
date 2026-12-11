@@ -83,7 +83,21 @@ public class TronoAndroidTest {
         "window.TronoSocial.voiceJoined && window.TronoSocial.getLocalAudioTrack()?.readyState ==="
             + " 'live'");
     js("window.__androidTrack = window.TronoSocial.getLocalAudioTrack()");
-    assertNotNull("Call service was not started", CallService.lease);
+    assertTrue("Call service was not promoted before capture", CallService.isVoiceReady());
+    var automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+    try {
+      automation.executeShellCommand("input keyevent KEYCODE_SLEEP").close();
+      SystemClock.sleep(5000);
+      assertTrue("Call service ended when the screen turned off", CallService.isVoiceReady());
+      await(
+          "window.TronoSocial.voiceJoined && window.__androidTrack ==="
+              + " window.TronoSocial.getLocalAudioTrack() && window.__androidTrack.readyState ==="
+              + " 'live' && window.__androidTrack.enabled && !window.__androidTrack.muted &&"
+              + " !window.TronoSocial.micMuted && !window.TronoSocial.deafened");
+    } finally {
+      automation.executeShellCommand("input keyevent KEYCODE_WAKEUP").close();
+      automation.executeShellCommand("wm dismiss-keyguard").close();
+    }
     InstrumentationRegistry.getInstrumentation()
         .getUiAutomation()
         .executeShellCommand("input keyevent KEYCODE_HOME")

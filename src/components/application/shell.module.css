@@ -651,34 +651,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.onlineDot {
-  position: relative;
-  width: 8px;
-  height: 8px;
-  background: #3ba55d;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.onlineDot[data-status='away'] {
-  background: #faa61a;
-}
-.onlineDot[data-status='dnd'] {
-  background: #ed4245;
-}
-.onlineDot[data-status='dnd']::after {
-  content: '';
-  position: absolute;
-  left: 1.5px;
-  right: 1.5px;
-  top: 3px;
-  height: 2px;
-  border-radius: 1px;
-  background: #191919;
-}
-.onlineDot[data-online='false'],
-.onlineDot[data-status='offline'] {
-  background: #7b7b7b;
-}
 .avatarWrap {
   position: relative;
   display: inline-flex;
@@ -1734,6 +1706,16 @@
 .voiceName,
 .account > div > span > button strong {
   text-shadow: 0 1px 4px #000;
+}
+.voiceLive {
+  flex: none;
+  border-radius: 4px;
+  padding: 2px 4px;
+  background: #ae2440;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 .voiceMuteState {
   display: inline-flex;

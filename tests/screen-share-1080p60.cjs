@@ -280,7 +280,7 @@ test('Slice 2: CallQuality defaults to 1080p 60fps @ 8 Mbps with auto hardware c
   const { createCallQuality } = await import('../src/lib/voice/quality.ts');
   const store = new Map();
   const policy = { sfu: true, highAllowed: true };
-  const quality = createCallQuality({
+  const options = {
     storage: {
       getItem: (k) => store.get(k) ?? null,
       setItem: (k, v) => store.set(k, v),
@@ -292,7 +292,8 @@ test('Slice 2: CallQuality defaults to 1080p 60fps @ 8 Mbps with auto hardware c
     senders: () => [],
     subscriptions: () => [],
     setLayer: async () => {},
-  });
+  };
+  const quality = createCallQuality(options);
 
   const snap = quality.getSnapshot();
   assert.equal(snap.preferences.screenFormat, '1080-60');
@@ -301,6 +302,12 @@ test('Slice 2: CallQuality defaults to 1080p 60fps @ 8 Mbps with auto hardware c
   assert.equal(snap.preferences.screenContent, 'motion');
   assert.deepEqual(snap.profile.screen, { width: 1920, height: 1080, fps: 60 });
   assert.equal(snap.screenBitrate, 8_000_000);
+
+  const windows = { ...options, nativeScreenAvailable: true };
+  const windowsQuality = createCallQuality(windows);
+  assert.equal(windowsQuality.getSnapshot().preferences.screenCodec, 'native-h264');
+  windowsQuality.configure({ screenCodec: 'auto' });
+  assert.equal(createCallQuality(windows).getSnapshot().preferences.screenCodec, 'auto');
 
   // When SFU highAllowed budget brake activates, effective screen profile clamps to 720p30 @ 6 Mbps without overwriting preference
   policy.highAllowed = false;

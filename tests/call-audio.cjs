@@ -287,6 +287,26 @@ test('visibility recovery refreshes existing players without resuming contexts i
   assert.deepEqual(h.order, ['playback-refresh', 'change']);
   assert.equal(h.contexts.length, 0);
 });
+test('Android background recovery unlocks existing call audio only while joined', async (t) => {
+  const androidEvents = new EventTarget();
+  const h = await audioSetup(t, { desktop: false, androidEvents });
+  const context = h.audio.ensureContext();
+  const wake = () => androidEvents.dispatchEvent(new Event('trono:android-call-background'));
+  h.settings.visible = false;
+  h.settings.joined = false;
+  h.audio.start();
+  wake();
+  assert.deepEqual(h.order, []);
+  h.settings.joined = true;
+  wake();
+  assert(h.order.includes('playback-unlock'));
+  assert.equal(h.audio.ensureContext(), context);
+  assert.equal(h.contexts.length, 1);
+  h.audio.dispose();
+  h.order.length = 0;
+  wake();
+  assert.deepEqual(h.order, []);
+});
 test('dispose detaches gestures and state listeners and closes only its owned microphone context', async (t) => {
   const h = await audioSetup(t),
     ctx = h.audio.ensureContext(),

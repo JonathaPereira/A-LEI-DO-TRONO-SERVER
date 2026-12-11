@@ -70,6 +70,7 @@ export function initializeDesktopOverlay(target: Window): () => void {
         speaking: p.speaking === true,
         muted: p.muted === true || p.serverMuted === true,
         deafened: p.deafened === true,
+        sharingScreen: p.screen === true,
         ...(avatarUrl ? { avatarUrl } : {}),
       };
     });

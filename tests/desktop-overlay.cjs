@@ -132,6 +132,7 @@ test('overlay payload validators enforce strict bounds and reject malformed inpu
         id: 'p1',
         name: 'Alice',
         speaking: true,
+        sharingScreen: true,
         muted: false,
         avatarUrl: 'https://cdn.example.test/a.png',
       },
@@ -148,6 +149,8 @@ test('overlay payload validators enforce strict bounds and reject malformed inpu
   assert.equal(validState.participants[0].avatarUrl, 'https://cdn.example.test/a.png');
   assert.equal(validState.participants[1].avatarUrl, undefined);
   assert.equal(validState.watchers.length, 1);
+  assert.equal(validState.participants[0].sharingScreen, true);
+  assert.equal(validState.participants[1].sharingScreen, false);
 
   const html = buildOverlayHtml();
   assert.match(html, /Content-Security-Policy/);

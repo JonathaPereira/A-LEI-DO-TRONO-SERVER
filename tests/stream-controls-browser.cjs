@@ -58,6 +58,15 @@ test(
             localStorage.setItem('tronoMusicEnabled', '0');
             localStorage.setItem('tronoSfxEnabled', '0');
             localStorage.setItem('tronoNoiseSuppression', '0');
+            const display = navigator.mediaDevices.getDisplayMedia;
+            navigator.mediaDevices.getDisplayMedia = async (options) => {
+              const stream = await display(options);
+              if (options.audio) {
+                const audio = await navigator.mediaDevices.getUserMedia({ audio: true });
+                stream.addTrack(audio.getAudioTracks()[0]);
+              }
+              return stream;
+            };
             const Peer = window.RTCPeerConnection;
             window.RTCPeerConnection = class extends Peer {
               constructor(config) {
@@ -85,6 +94,7 @@ test(
       const owner = await client(1),
         viewer = await client(2);
       await owner.evaluate(() => window.TronoCallToolbar.activate('screenShareBtn'));
+      await owner.locator('#shareAudio').check();
       await owner.locator('#screenOptionsConfirm').click();
       await expect.poll(() => owner.evaluate(() => window.TronoSocial.screenSharing)).toBe(true);
       const id = await owner.evaluate(() => window.TronoNetwork.clientId);
@@ -128,6 +138,49 @@ test(
       await expect(
         tile.getByRole('button', { name: 'Assistir stream', exact: true }),
       ).toBeVisible();
+      // The main call stage uses the same borrowed media with its own fullscreen controls.
+      await viewer.evaluate(() => {
+        window.TronoPortal.showOnly('chatOnlyScreen');
+        window.TronoCallNavigation.showCall();
+      });
+      const row = viewer.locator(`[data-voice-person="${id}"]`);
+      await expect(row.getByText('AO VIVO', { exact: true })).toBeVisible();
+      const members = viewer.getByRole('complementary', { name: 'Membros da Corte' });
+      await expect(members.locator('[class*="_onlineDot"]')).toHaveCount(0);
+      await expect(members.locator('[class*="_avatarBadge"]').first()).toBeVisible();
+      const screenCard = viewer.locator(`[data-call-screen="${id}"]`);
+      const callTile = screenCard.locator('.screen-share-tile');
+      const fullscreen = async () => {
+        await screenCard.getByRole('button', { name: 'Opções da transmissão de Idle 1' }).click();
+        await viewer.getByRole('button', { name: 'Tela cheia', exact: true }).click();
+      };
+      await screenCard.getByRole('button', { name: 'Assistir transmissão', exact: true }).click();
+      await expect(callTile).toHaveClass(/has-video/, { timeout: 15000 });
+      const volume = callTile.getByRole('slider', { name: 'Volume da transmissão', exact: true });
+      await expect(volume).toBeHidden();
+      await fullscreen();
+      await expect.poll(() => viewer.evaluate(() => !!document.fullscreenElement)).toBe(true);
+      await expect(volume).toBeVisible();
+      await expect(volume).toBeEnabled();
+      await volume.fill('45');
+      await expect
+        .poll(() =>
+          viewer.evaluate(
+            (peer) =>
+              window.TronoCallStage.getSnapshot().participants.find((p) => p.id === peer).screenVolume,
+            id,
+          ),
+        )
+        .toBe(45);
+      await expect(volume).toBeHidden({ timeout: 5500 });
+      await viewer.mouse.move(20, 20);
+      await expect(volume).toBeVisible();
+      await expect(volume).toHaveValue('45');
+      await viewer.keyboard.press('Escape');
+      await expect(volume).toBeHidden();
+
+      await owner.evaluate(() => window.TronoSocial.stopScreenShare());
+      await expect(row.getByText('AO VIVO', { exact: true })).toHaveCount(0);
       assert.deepEqual(errors, []);
     } finally {
       await browser?.close();

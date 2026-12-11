@@ -98,7 +98,7 @@ export function MediaTile({
     };
     place();
     window.addEventListener('trono:call-hosts', place);
-    idle.current?.update(!external && live && !p.collapsed && !paused);
+    idle.current?.update(live && (!p.collapsed || external) && !paused);
     return () => window.removeEventListener('trono:call-hosts', place);
   }, [
     tile,
@@ -134,6 +134,22 @@ export function MediaTile({
   );
   const fullscreen = () => void client.fullscreen(tile);
   const volume = (value: string) => void client.setScreenVolume(p.id, value);
+  const streamVolume = (className: string, label: string) => (
+    <label className={className} hidden={p.self || !watching}>
+      <span>{label}</span>
+      <input
+        type="range"
+        aria-label={label}
+        min="0"
+        max="300"
+        step="5"
+        value={p.screenVolume}
+        disabled={!p.hasScreenAudio}
+        onInput={(event) => volume(event.currentTarget.value)}
+      />
+      <output>{p.screenVolume}%</output>
+    </label>
+  );
   const collapseTitle = p.collapsed ? 'Restaurar compartilhamento' : 'Minimizar compartilhamento';
   const measureViewerFps = screen && !p.self && watching && live;
   const fpsBadgeText = measureViewerFps ? formatViewerFpsBadge(viewerStats) : '';
@@ -168,6 +184,11 @@ export function MediaTile({
           <Icon name="close" />
         </button>
       )}
+      {screen &&
+        !p.self &&
+        watching &&
+        live &&
+        streamVolume(presentation.playerVolume, 'Volume da transmissão')}
       {!external &&
         (screen ? (
           <>
@@ -231,20 +252,7 @@ export function MediaTile({
             >
               ⇄ Trocar tela
             </button>
-            <label className="mn-stream-volume" hidden={p.self || !watching}>
-              <span>Áudio da stream</span>
-              <input
-                type="range"
-                min="0"
-                max="300"
-                step="5"
-                value={p.screenVolume}
-                disabled={!p.hasScreenAudio}
-                onInput={(event) => volume(event.currentTarget.value)}
-                onChange={(event) => volume(event.currentTarget.value)}
-              />
-              <output>{p.screenVolume}%</output>
-            </label>
+            {streamVolume('mn-stream-volume', 'Áudio da stream')}
             <small className="mn-stream-audio-state" hidden={!watching}>
               {p.hasScreenAudio
                 ? 'Áudio da stream disponível'

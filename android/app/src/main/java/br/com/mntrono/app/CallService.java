@@ -10,6 +10,7 @@ import android.media.AudioManager;
 import android.net.wifi.WifiManager;
 import android.os.*;
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.IntentCompat;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -24,7 +25,10 @@ public class CallService extends Service {
   static final String ACTION_LEAVE_CALL = "br.com.mntrono.app.ACTION_LEAVE_CALL";
   static final String ACTION_UPDATE_STATE = "br.com.mntrono.app.ACTION_UPDATE_STATE";
 
+  static final String EXTRA_READY = "ready";
   static volatile String lease;
+  private static volatile String foregroundLease;
+
   static volatile String activeRoomName = "Chamada no Trono";
   static volatile boolean activeMuted = false;
   static volatile String activeAudioRoute = "speaker";
@@ -37,6 +41,11 @@ public class CallService extends Service {
   private AudioFocusRequest audioFocusRequest;
   private BroadcastReceiver noisyReceiver;
   private String ownedLease;
+
+  static boolean isVoiceReady() {
+    String current = lease;
+    return current != null && current.equals(foregroundLease);
+  }
 
   @Override
   public void onCreate() {
@@ -246,22 +255,34 @@ public class CallService extends Service {
     }
 
     String requested = intent == null ? null : intent.getStringExtra("lease");
+    ResultReceiver ready =
+        intent == null
+            ? null
+            : IntentCompat.getParcelableExtra(intent, EXTRA_READY, ResultReceiver.class);
     if (requested == null || !requested.equals(lease)) {
-      stopSelf(startId);
+      if (ready != null) ready.send(Activity.RESULT_CANCELED, null);
+      if (lease == null) stopSelf(startId);
       return START_NOT_STICKY;
     }
     String roomExtra = intent.getStringExtra("roomName");
     if (roomExtra != null && !roomExtra.trim().isEmpty()) activeRoomName = roomExtra.trim();
     ownedLease = requested;
 
-    Notification notice = buildCallNotification();
-    if (Build.VERSION.SDK_INT >= 29)
-      startForeground(
-          ID,
-          notice,
-          ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-              | (Build.VERSION.SDK_INT >= 30 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0));
-    else startForeground(ID, notice);
+    try {
+      Notification notice = buildCallNotification();
+      if (Build.VERSION.SDK_INT >= 29)
+        startForeground(
+            ID,
+            notice,
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                | (Build.VERSION.SDK_INT >= 30 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0));
+      else startForeground(ID, notice);
+    } catch (RuntimeException error) {
+      android.util.Log.w("CallService", "Unable to enter foreground", error);
+      if (ready != null) ready.send(Activity.RESULT_CANCELED, null);
+      stopSelf(startId);
+      return START_NOT_STICKY;
+    }
 
     if (cpu == null) {
       cpu =
@@ -275,11 +296,9 @@ public class CallService extends Service {
         WifiManager wifiManager =
             (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         if (wifiManager != null) {
-          int mode =
-              Build.VERSION.SDK_INT >= 29
-                  ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-                  : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
-          wifi = wifiManager.createWifiLock(mode, "MNTrono:CallWifi");
+          // LOW_LATENCY is active only with the display on. Use the high-performance
+          // request for devices that still support it during screen-off calls.
+          wifi = wifiManager.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "MNTrono:CallWifi");
           wifi.setReferenceCounted(false);
           wifi.acquire();
         }
@@ -318,6 +337,8 @@ public class CallService extends Service {
         registerReceiver(noisyReceiver, filter);
       }
     }
+    foregroundLease = requested;
+    if (ready != null) ready.send(Activity.RESULT_OK, null);
     return START_NOT_STICKY; // Never restore a phantom call after the process was killed.
   }
 
@@ -362,6 +383,7 @@ public class CallService extends Service {
     }
     previousAudioMode = null;
     previousSpeakerphone = null;
+    if (ownedLease != null && ownedLease.equals(foregroundLease)) foregroundLease = null;
     if (ownedLease != null && ownedLease.equals(lease)) lease = null;
     stopForeground(STOP_FOREGROUND_REMOVE);
     super.onDestroy();

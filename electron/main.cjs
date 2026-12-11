@@ -22,6 +22,7 @@ const path = require('node:path'),
   crypto = require('node:crypto'),
   { pathToFileURL } = require('node:url');
 const { APP_ORIGIN, BACKEND_ORIGIN, isAppURL, bundlePath } = require('./policy.cjs');
+const { registerWindowsStartup } = require('./windows-startup.cjs');
 const { DesktopPreferences } = require('./preferences.cjs');
 const { DesktopActivity } = require('./activity.cjs');
 const { DesktopPushToTalk } = require('./push-to-talk.cjs');
@@ -183,6 +184,11 @@ async function start() {
   );
   preferences = new DesktopPreferences(app.getPath('userData'), safeStorage);
   await preferences.load();
+  try {
+    registerWindowsStartup(app);
+  } catch (error) {
+    console.warn('[Desktop] Inicialização no Windows:', error.message);
+  }
   const browserSession = session.fromPartition('persist:mn-trono');
   const gameManifest = JSON.parse(
     await fs.readFile(path.join(root, 'roguelite/asset-manifest.json'), 'utf8'),

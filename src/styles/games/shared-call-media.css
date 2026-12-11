@@ -40,6 +40,9 @@
     visibility: hidden !important;
     pointer-events: none !important;
   }
+  .screen-share-tile:is(:fullscreen, .media-maximized) > .mn-stream-volume {
+    display: none !important;
+  }
   .screen-share-tile:focus-visible {
     outline: 2px solid var(--theme-accent);
     outline-offset: 3px;

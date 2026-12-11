@@ -7,6 +7,7 @@ interface CallAudioOptions {
   playback: { unlock(): void; refresh(): void };
   alerts: { prime(): void; unlock(): void };
   refreshMicrophone(): Promise<void>;
+  androidEvents?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
   documentEvents: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
   onChange(): void;
   warn?(error: unknown): void;
@@ -92,6 +93,9 @@ export function createCallAudio(options: CallAudioOptions) {
     if (disposed) return;
     if (options.getSettings().joined) unlock();
   };
+  const onAndroidBackground: EventListener = () => {
+    if (!disposed && options.getSettings().joined) unlock();
+  };
   const onVisibility: EventListener = () => {
     if (disposed) return;
     const settings = options.getSettings();
@@ -110,6 +114,7 @@ export function createCallAudio(options: CallAudioOptions) {
       options.documentEvents.addEventListener('pointerdown', onPointer);
       options.documentEvents.addEventListener('keydown', onKey);
       options.documentEvents.addEventListener('visibilitychange', onVisibility);
+      options.androidEvents?.addEventListener('trono:android-call-background', onAndroidBackground);
     },
     dispose() {
       if (disposed) return;
@@ -118,6 +123,10 @@ export function createCallAudio(options: CallAudioOptions) {
         options.documentEvents.removeEventListener('pointerdown', onPointer);
         options.documentEvents.removeEventListener('keydown', onKey);
         options.documentEvents.removeEventListener('visibilitychange', onVisibility);
+        options.androidEvents?.removeEventListener(
+          'trono:android-call-background',
+          onAndroidBackground,
+        );
       }
       const ctx = context;
       context = null;

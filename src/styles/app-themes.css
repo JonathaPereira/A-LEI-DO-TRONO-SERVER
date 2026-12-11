@@ -627,11 +627,6 @@ html:not([data-theme='natal'])
   border-left: 1px solid var(--app-theme-border) !important;
 }
 
-html:not([data-theme='natal']) [class*='_onlineDot'][data-online='true'] {
-  background: var(--app-theme-accent) !important;
-  box-shadow: 0 0 7px var(--app-theme-glow);
-}
-
 html:not([data-theme='natal']) dialog,
 html:not([data-theme='natal']) [class*='_contextMenu'],
 html:not([data-theme='natal']) [class*='_panel'],
@@ -1175,13 +1170,6 @@ html[data-theme='natal'] [class*='_member'][data-online='true']:hover {
 html[data-theme='natal'] [class*='_member'][data-online='true'] [class*='_avatar'] {
   border-color: rgba(214, 183, 121, 0.58) !important;
   box-shadow: 0 0 10px rgba(214, 183, 121, 0.18);
-}
-
-html[data-theme='natal'] [class*='_onlineDot'][data-online='true'] {
-  background: #55d98e !important;
-  box-shadow:
-    0 0 6px rgba(85, 217, 142, 0.75),
-    0 0 0 2px rgba(214, 183, 121, 0.28);
 }
 
 /* ---------- JANELAS, MENUS, MODAIS E NOTIFICAÇÕES ---------- */

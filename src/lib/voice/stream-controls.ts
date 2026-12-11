@@ -86,6 +86,8 @@ export function bindStreamControls(tile: HTMLElement, options: Options = {}): St
     if (!pressed.delete(event.pointerId)) return;
     arm();
   };
+  tile.addEventListener('fullscreenchange', reveal, { signal });
+  tile.addEventListener('trono:media-maximized', reveal, { signal });
   tile.addEventListener('pointerenter', pointerActivity, { signal });
   tile.addEventListener('pointermove', pointerActivity, { signal });
   tile.addEventListener(

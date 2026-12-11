@@ -2,6 +2,7 @@
   "browser": [
     "tests/mobile-browser.cjs",
     "tests/voice-recovery-browser.cjs",
+    "tests/stream-controls-browser.cjs",
     "tests/similo-browser.cjs",
     "tests/similo-crowd-browser.cjs",
     "tests/application-shell-browser.cjs",

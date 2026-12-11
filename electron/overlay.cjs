@@ -59,6 +59,7 @@ function readParticipant(value) {
     speaking: value.speaking === true,
     muted: value.muted === true,
     deafened: value.deafened === true,
+    sharingScreen: value.sharingScreen === true,
     ...(avatarUrl ? { avatarUrl } : {}),
   };
 }
@@ -157,6 +158,7 @@ function buildOverlayHtml() {
     '.ov-avatar-xs{width:18px;height:18px;font-size:8px;border:1px solid rgba(16,17,22,0.9);margin-left:-4px}' +
     '.ov-avatar-xs:first-child{margin-left:0}' +
     '.ov-voice-name{max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#f1f3f5;text-shadow:0 1px 2px rgba(0,0,0,0.65)}' +
+    '.ov-live{flex-shrink:0;border-radius:4px;padding:2px 4px;background:#ae2440;color:#fff;font-size:9px;font-weight:700;white-space:nowrap}' +
     '.ov-muted-icon{width:13px;height:13px;color:#f87171;flex-shrink:0;opacity:0.92}' +
     '.ov-watchers-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;background:rgba(20,22,30,0.78);border:1px solid rgba(214,183,121,0.34);max-width:255px}' +
     '.ov-eye-icon{width:13px;height:13px;color:#e0c07f;flex-shrink:0}' +

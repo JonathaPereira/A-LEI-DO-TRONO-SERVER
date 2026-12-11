@@ -42,6 +42,10 @@ O aceite não substitui as verificações técnicas registradas na migração.
   câmera, compartilhar e sair permanecem acessíveis.
 - Desativar áudio silencia também o microfone efetivo; reativar respeita mute
   manual anterior. Volume local não é moderação do servidor.
+- Em tela cheia, o volume local da transmissão tem um controle próprio que
+  reaparece com interação e desaparece após três segundos de inatividade.
+- Na sala de voz e na sobreposição do Windows, AO VIVO acompanha a tela
+  compartilhada pelo participante. A lista de membros indica presença no avatar.
 - Compartilhamento permite escolher fonte e configurar capacidades realmente
   suportadas pela plataforma. Controle de uma stream afeta só essa stream.
 - Configurações pessoais categorizadas; administração separada; fechar acessível

@@ -1,3 +1,12 @@
+M&N · A Lei do Trono — Windows & Android 3.0.3
+
+Novidades 3.0.3:
+- Volume da transmissão em tela cheia, com ocultação após três segundos de inatividade.
+- Inicialização automática após o login do Windows, ajustável nos Aplicativos de Inicialização.
+- Codec Nativo GPU como padrão onde o transmissor está disponível, com fallback WebRTC.
+- Reforço da chamada Android em segundo plano e com a tela apagada.
+- Selo AO VIVO na sala de voz e na sobreposição do Windows. Presença junto ao avatar.
+
 M&N · A Lei do Trono — Windows & Android 3.0.2
 
 Novidades 3.0.2:

@@ -1,9 +1,14 @@
 package br.com.mntrono.app;
 
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -11,12 +16,29 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
   private final Handler keepAliveHandler = new Handler(Looper.getMainLooper());
-  private final Runnable keepAliveTask = this::keepCallWebViewAliveNow;
+  private final Runnable keepAliveTask =
+      () -> {
+        if (!keepCallWebViewAliveNow()) return;
+        bridge.getWebView().evaluateJavascript(
+            "window.dispatchEvent(new Event('trono:android-call-background'))", null);
+      };
+  private final BroadcastReceiver screenOff =
+      new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+          keepCallWebViewAlive();
+        }
+      };
 
   @Override
   public void onCreate(Bundle state) {
     registerPlugin(TronoAndroidPlugin.class);
     super.onCreate(state);
+    ContextCompat.registerReceiver(
+        this,
+        screenOff,
+        new IntentFilter(Intent.ACTION_SCREEN_OFF),
+        ContextCompat.RECEIVER_NOT_EXPORTED);
     WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
     WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
         .setAppearanceLightStatusBars(false);
@@ -64,17 +86,15 @@ public class MainActivity extends BridgeActivity {
             });
   }
 
-  private void keepCallWebViewAliveNow() {
-    if (CallService.lease == null || bridge == null || bridge.getWebView() == null) return;
-    // Capacitor's BridgeActivity pauses the WebView on screen-off/background, which suspends
-    // WebRTC audio and JS timers. Resume the WebView while CallService holds an active call lease.
+  private boolean keepCallWebViewAliveNow() {
+    if (!CallService.isVoiceReady() || bridge == null || bridge.getWebView() == null) return false;
     bridge.getWebView().onResume();
     bridge.getWebView().resumeTimers();
+    return true;
   }
 
   private void keepCallWebViewAlive() {
-    if (CallService.lease == null) return;
-    keepCallWebViewAliveNow();
+    if (!keepCallWebViewAliveNow()) return;
     // Android 12+ fires onWindowVisibilityChanged(GONE) slightly after onStop() when turning off
     // the display; re-assert WebView resume right after the transition completes.
     keepAliveHandler.removeCallbacks(keepAliveTask);
@@ -101,6 +121,7 @@ public class MainActivity extends BridgeActivity {
 
   @Override
   public void onDestroy() {
+    unregisterReceiver(screenOff);
     keepAliveHandler.removeCallbacks(keepAliveTask);
     super.onDestroy();
   }

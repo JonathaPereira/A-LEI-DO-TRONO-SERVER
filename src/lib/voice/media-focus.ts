@@ -116,7 +116,10 @@ export function createMediaFocus(options: FocusOptions) {
         await layer(tile, true);
         return;
       }
-      const video = tile.querySelector<FullscreenVideo>('video');
+      // Fullscreen video on WebKit hides HTML overlays. Keep stream volume on the tile.
+      const video = tile.classList.contains('camera-tile')
+        ? tile.querySelector<FullscreenVideo>('video')
+        : null;
       if (video?.webkitEnterFullscreen) {
         const end = () => {
           ++revision;
@@ -140,6 +143,7 @@ export function createMediaFocus(options: FocusOptions) {
     if (!current()) return;
     fallback = tile;
     tile.classList.add('media-maximized');
+    tile.dispatchEvent(new Event('trono:media-maximized'));
     syncClasses();
     options.onChange();
     await layer(tile, true);
