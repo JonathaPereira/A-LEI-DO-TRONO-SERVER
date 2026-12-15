@@ -1,5 +1,13 @@
 # Reconstrução do frontend e Infraestrutura MeN Games
 
+Atualização **v3.0.4** (`codex/sfu-voice-stability`): correção de bugs e qualidade de chamada —
+Opus In-Band FEC (`useinbandfec=1;usedtx=0;stereo=0;sprop-stereo=0`), prioridade alta de rede
+para voz no SFU e perfil `balanced` em 64 kbps mono (mantendo `screen-audio` em 192 kbps estéreo);
+correção da cópia de diagnóstico (limite IPC `mn:copy-diagnostics` ampliado para 64 KB, permissão
+automática `clipboard-write` no Electron e fallback de cópia no navegador web); e barra superior
+temática no desktop (`titleBarStyle: 'hidden'` + `DesktopTitlebar`) com botões de minimizar,
+maximizar/restaurar e fechar disponíveis inclusive em tela cheia.
+
 Atualização **v3.0.3** (`codex/release-3.0.3`): volume local da transmissão em
 tela cheia com ocultação por inatividade, inicialização no login do Windows,
 codec Nativo GPU como padrão nos hosts com o transmissor, reforço do serviço de

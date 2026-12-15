@@ -16,6 +16,7 @@ import {
   prioritizeScreenCodec,
   screenEncodings,
   screenStartupOffer,
+  voiceAudioSdp,
 } from './sfu-encoding.ts';
 import {
   createNativeScreenPublisher,
@@ -344,6 +345,13 @@ export function createSfuSession(options: SfuOptions) {
                 : {}),
             } as RTCRtpEncodingParameters,
           ];
+        else if (kind === 'audio')
+          init.sendEncodings = [
+            {
+              networkPriority: 'high',
+              priority: 'high',
+            } as RTCRtpEncodingParameters,
+          ];
         let tr: RTCRtpTransceiver;
         try {
           tr = pc.addTransceiver(track, init);
@@ -354,6 +362,8 @@ export function createSfuSession(options: SfuOptions) {
             };
             delete fallbackEnc.scalabilityMode;
             tr = pc.addTransceiver(track, { ...init, sendEncodings: [fallbackEnc] });
+          } else if (kind === 'audio' && init.sendEncodings) {
+            tr = pc.addTransceiver(track, { direction: 'sendonly' });
           } else {
             throw error;
           }
@@ -386,7 +396,9 @@ export function createSfuSession(options: SfuOptions) {
           const remoteDesc =
             kind === 'screen'
               ? screenStartupOffer(reply.description, settings.screenBitrate)
-              : reply.description;
+              : kind === 'audio'
+                ? voiceAudioSdp(reply.description)
+                : reply.description;
           await abortable(pc.setRemoteDescription(remoteDesc), r.controller.signal);
           ensure();
         }
@@ -543,7 +555,9 @@ export function createSfuSession(options: SfuOptions) {
       };
       r.subscription = sub;
       subscriptions.set(key, sub);
-      await abortable(pc.setRemoteDescription(reply.description), r.controller.signal);
+      const remoteOffer =
+        pub.kind === 'audio' ? voiceAudioSdp(reply.description) : reply.description;
+      await abortable(pc.setRemoteDescription(remoteOffer), r.controller.signal);
       ensure();
       const answer = await abortable(pc.createAnswer(), r.controller.signal);
       ensure();

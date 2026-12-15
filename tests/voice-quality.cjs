@@ -175,7 +175,7 @@ test('microphone and application audio budgets survive both adaptation levels', 
   quality.sample({ limiter: 'cpu' }, 32000);
   await quality.applySender(mic, 'audio');
   await quality.applySender(screenAudio, 'screen-audio');
-  assert.equal(mic.applied[0].encodings[0].maxBitrate, 96000);
+  assert.equal(mic.applied[0].encodings[0].maxBitrate, 64000);
   assert.equal(screenAudio.applied[0].encodings[0].maxBitrate, 192000);
 });
 test('camera retains existing simulcast bitrate floors and adapted FPS for all RIDs', async () => {

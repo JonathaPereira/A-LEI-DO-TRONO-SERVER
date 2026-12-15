@@ -2,24 +2,29 @@ export interface DesktopWindowPort {
   getWindowState(): Promise<unknown>;
   onWindowState(listener: (state: unknown) => void): (() => void) | void;
   toggleFullscreen(): Promise<unknown>;
+  minimizeWindow?(): Promise<unknown>;
+  toggleMaximizeWindow?(): Promise<unknown>;
+  closeWindow?(): Promise<unknown>;
 }
 interface WindowSnapshot {
   readonly fullscreen: boolean;
+  readonly maximized: boolean;
   readonly fullscreenPending: boolean;
   readonly fullscreenError: string | null;
 }
-function fullscreen(value: unknown): boolean | null {
+function readFlag(value: unknown, key: 'fullscreen' | 'maximized'): boolean | null {
   return value &&
     typeof value === 'object' &&
-    'fullscreen' in value &&
-    typeof value.fullscreen === 'boolean'
-    ? value.fullscreen
+    key in value &&
+    typeof (value as Record<string, unknown>)[key] === 'boolean'
+    ? ((value as Record<string, unknown>)[key] as boolean)
     : null;
 }
 /** Owns the native window subscription and one pending IPC operation, independently of presentation. */
 export function createDesktopWindow(native: DesktopWindowPort) {
   let state: WindowSnapshot = Object.freeze({
     fullscreen: false,
+    maximized: false,
     fullscreenPending: false,
     fullscreenError: null,
   });
@@ -35,9 +40,13 @@ export function createDesktopWindow(native: DesktopWindowPort) {
     listeners.forEach((fn) => fn());
   };
   const apply = (value: unknown) => {
-    const next = fullscreen(value);
-    if (next === null) return false;
-    update({ fullscreen: next, fullscreenError: null });
+    const nextFullscreen = readFlag(value, 'fullscreen');
+    const nextMaximized = readFlag(value, 'maximized');
+    if (nextFullscreen === null && nextMaximized === null) return false;
+    update({
+      ...(nextFullscreen !== null ? { fullscreen: nextFullscreen, fullscreenError: null } : {}),
+      ...(nextMaximized !== null ? { maximized: nextMaximized } : {}),
+    });
     return true;
   };
   return {
@@ -52,7 +61,11 @@ export function createDesktopWindow(native: DesktopWindowPort) {
       if (started || disposed) return;
       started = true;
       release = native.onWindowState((value) => {
-        if (disposed || fullscreen(value) === null) return;
+        if (
+          disposed ||
+          (readFlag(value, 'fullscreen') === null && readFlag(value, 'maximized') === null)
+        )
+          return;
         revision++;
         apply(value);
       });
@@ -89,6 +102,27 @@ export function createDesktopWindow(native: DesktopWindowPort) {
         }
       })();
       return result;
+    },
+    minimize(): Promise<void> {
+      if (disposed || typeof native.minimizeWindow !== 'function') return Promise.resolve();
+      return Promise.resolve(native.minimizeWindow())
+        .then(() => undefined)
+        .catch(() => undefined);
+    },
+    toggleMaximize(): Promise<void> {
+      if (disposed || typeof native.toggleMaximizeWindow !== 'function') return Promise.resolve();
+      const current = revision;
+      return Promise.resolve(native.toggleMaximizeWindow())
+        .then((value) => {
+          if (!disposed && current === revision) apply(value);
+        })
+        .catch(() => undefined);
+    },
+    close(): Promise<void> {
+      if (disposed || typeof native.closeWindow !== 'function') return Promise.resolve();
+      return Promise.resolve(native.closeWindow())
+        .then(() => undefined)
+        .catch(() => undefined);
     },
     dispose() {
       if (disposed) return;

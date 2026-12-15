@@ -305,6 +305,9 @@ async function start() {
     minWidth: 480,
     minHeight: 520,
     fullscreenable: true,
+    ...(process.platform === 'win32' || process.platform === 'darwin'
+      ? { titleBarStyle: 'hidden' }
+      : {}),
     show: false,
     backgroundColor: '#141727',
     webPreferences: {
@@ -442,7 +445,7 @@ async function start() {
   app.on('will-quit', () => notifications.dispose());
   ipcMain.handle('mn:copy-diagnostics', (event, text) => {
     trusted(event);
-    if (typeof text !== 'string' || text.length > 12000) throw Error('Invalid diagnostic report');
+    if (typeof text !== 'string' || text.length > 64000) throw Error('Invalid diagnostic report');
     clipboard.writeText(text);
     return { copied: true };
   });
@@ -673,6 +676,7 @@ async function start() {
   }
   const windowState = () => ({
     fullscreen: Boolean(window && !window.isDestroyed() && window.isFullScreen()),
+    maximized: Boolean(window && !window.isDestroyed() && window.isMaximized()),
   });
   // On Windows, isFullScreen() may still contain the previous value inside the event.
   for (const [name, fullscreen] of [
@@ -681,7 +685,21 @@ async function start() {
   ])
     window.on(name, () => {
       if (window && !window.isDestroyed())
-        window.webContents.send('mn:window-state', { fullscreen });
+        window.webContents.send('mn:window-state', {
+          fullscreen,
+          maximized: window.isMaximized(),
+        });
+    });
+  for (const [name, maximized] of [
+    ['maximize', true],
+    ['unmaximize', false],
+  ])
+    window.on(name, () => {
+      if (window && !window.isDestroyed())
+        window.webContents.send('mn:window-state', {
+          fullscreen: window.isFullScreen(),
+          maximized,
+        });
     });
   ipcMain.handle('mn:window-state', (event) => {
     trusted(event);
@@ -691,7 +709,31 @@ async function start() {
     trusted(event);
     const fullscreen = !window.isFullScreen();
     window.setFullScreen(fullscreen);
-    return { fullscreen };
+    return { fullscreen, maximized: window.isMaximized() };
+  });
+  ipcMain.handle('mn:window-minimize', (event) => {
+    trusted(event);
+    if (window && !window.isDestroyed()) window.minimize();
+    return windowState();
+  });
+  ipcMain.handle('mn:window-maximize', (event) => {
+    trusted(event);
+    if (!window || window.isDestroyed()) return { fullscreen: false, maximized: false };
+    if (window.isFullScreen()) {
+      window.setFullScreen(false);
+      return { fullscreen: false, maximized: window.isMaximized() };
+    }
+    if (window.isMaximized()) {
+      window.unmaximize();
+      return { fullscreen: false, maximized: false };
+    }
+    window.maximize();
+    return { fullscreen: false, maximized: true };
+  });
+  ipcMain.handle('mn:window-close', (event) => {
+    trusted(event);
+    if (window && !window.isDestroyed()) window.close();
+    return { closed: true };
   });
   window.on('close', (event) => {
     if (tray && !quitting) {
@@ -844,6 +886,7 @@ async function start() {
       'fullscreen',
       'speaker-selection',
       'clipboard-sanitized-write',
+      'clipboard-write',
     ].includes(permission);
   });
   browserSession.setPermissionRequestHandler(async (contents, permission, callback, details) => {
@@ -854,7 +897,11 @@ async function start() {
     )
       return callback(false);
     if (permission === 'fullscreen') return callback(true);
-    if (permission === 'speaker-selection' || permission === 'clipboard-sanitized-write')
+    if (
+      permission === 'speaker-selection' ||
+      permission === 'clipboard-sanitized-write' ||
+      permission === 'clipboard-write'
+    )
       return callback(true);
     // This authorizes opening our picker, not a screen source. The separate
     // display handler still requires the main frame and explicit selection.

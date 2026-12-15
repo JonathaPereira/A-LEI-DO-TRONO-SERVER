@@ -49,3 +49,39 @@ test('headless native window ignores stale reads, deduplicates IPC and releases 
   assert.equal(released, 1);
   assert.equal(client.getSnapshot().fullscreen, false);
 });
+
+test('desktop window tracks maximized state and forwards minimize, toggleMaximize and close commands', async () => {
+  const { createDesktopWindow } = require('../src/lib/desktop/window.ts');
+  let listener;
+  const actions = [];
+  const client = createDesktopWindow({
+    getWindowState: async () => ({ fullscreen: false, maximized: false }),
+    onWindowState: (fn) => {
+      listener = fn;
+      return () => {};
+    },
+    toggleFullscreen: async () => ({ fullscreen: true, maximized: false }),
+    minimizeWindow: async () => {
+      actions.push('minimize');
+    },
+    toggleMaximizeWindow: async () => {
+      actions.push('maximize');
+      return { fullscreen: false, maximized: true };
+    },
+    closeWindow: async () => {
+      actions.push('close');
+    },
+  });
+  client.start();
+  await new Promise(setImmediate);
+  assert.equal(client.getSnapshot().maximized, false);
+  await client.toggleMaximize();
+  assert.equal(client.getSnapshot().maximized, true);
+  listener({ fullscreen: true, maximized: false });
+  assert.equal(client.getSnapshot().fullscreen, true);
+  assert.equal(client.getSnapshot().maximized, false);
+  await client.minimize();
+  await client.close();
+  assert.deepEqual(actions, ['maximize', 'minimize', 'close']);
+  client.dispose();
+});

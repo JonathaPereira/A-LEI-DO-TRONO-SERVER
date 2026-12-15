@@ -1,3 +1,10 @@
+M&N · A Lei do Trono — Windows & Android 3.0.4
+
+Novidades 3.0.4 (correção de bugs e qualidade de chamada):
+- Estabilidade de voz no SFU com Opus In-Band FEC, prioridade alta de rede e perfil padrão em 64 kbps mono (preservando áudio de tela em estéreo).
+- Barra superior temática com botões de minimizar, maximizar/restaurar e fechar sempre disponíveis, inclusive em tela cheia.
+- Correção da cópia de relatórios de diagnóstico para a área de transferência no desktop e no navegador.
+
 M&N · A Lei do Trono — Windows & Android 3.0.3
 
 Novidades 3.0.3:

@@ -1686,10 +1686,31 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
       telemetry: voiceTelemetry,
       quality: callQuality,
       report: diagnostics,
-      copy: (report) =>
-        window.TronoDesktop?.copyDiagnostics
-          ? window.TronoDesktop.copyDiagnostics(report)
-          : navigator.clipboard.writeText(report),
+      copy: async (report) => {
+        if (window.TronoDesktop?.copyDiagnostics) {
+          await window.TronoDesktop.copyDiagnostics(report);
+          return;
+        }
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(report);
+            return;
+          }
+        } catch {
+          // Fall through to legacy selection copy when async collect() expired user activation.
+        }
+        const area = document.createElement('textarea');
+        area.value = report;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        area.style.pointerEvents = 'none';
+        document.body.appendChild(area);
+        area.select();
+        const copied = document.execCommand('copy');
+        area.remove();
+        if (!copied) throw new Error('Clipboard copy failed');
+      },
       onOpen: (open) =>
         window.dispatchEvent(new CustomEvent('trono-telemetry-change', { detail: { open } })),
       onQualityChanged: () => voiceSettings.refresh(),

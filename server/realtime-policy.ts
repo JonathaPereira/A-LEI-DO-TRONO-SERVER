@@ -20,7 +20,7 @@ export const PROFILE: Record<
   { audio: number; camera: Record<RealtimeRid, number>; screen: number }
 > = {
   economy: { audio: 64000, camera: { f: 900000, h: 450000, q: 180000 }, screen: 4000000 },
-  balanced: { audio: 96000, camera: { f: 2200000, h: 950000, q: 350000 }, screen: 8000000 },
+  balanced: { audio: 64000, camera: { f: 2200000, h: 950000, q: 350000 }, screen: 8000000 },
   high: { audio: 128000, camera: { f: 3500000, h: 1400000, q: 450000 }, screen: 10000000 },
 };
 export interface RealtimeSettings {

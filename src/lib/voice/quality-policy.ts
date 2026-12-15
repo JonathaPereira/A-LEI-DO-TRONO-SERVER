@@ -50,7 +50,7 @@ export const QUALITY_PROFILES: Readonly<Record<TransmissionQuality, QualityProfi
       screen: format,
       videoBitrate: 2200000,
       screenBitrate: 8000000,
-      audioBitrate: 96000,
+      audioBitrate: 64000,
       hint: '720p/30 FPS.',
     }),
     high: Object.freeze({

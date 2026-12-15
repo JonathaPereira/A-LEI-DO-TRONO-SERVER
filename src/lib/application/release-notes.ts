@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '3.0.3';
+export const APP_RELEASE_VERSION = '3.0.4';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -19,42 +19,28 @@ export interface ReleaseNotesEntry {
 export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
-  subtitle: 'Volume em tela cheia, melhorias nas chamadas e novos indicadores de transmissão.',
+  subtitle: 'Correção de bugs e melhorias de estabilidade e qualidade de chamada.',
   items: Object.freeze([
     Object.freeze({
-      id: 'fullscreen-stream-volume',
-      tag: 'Transmissão',
-      title: 'Controle de volume em tela cheia',
+      id: 'sfu-voice-stability',
+      tag: 'Qualidade de chamada',
+      title: 'Estabilidade e clareza da voz no SFU',
       description:
-        'Ajuste o áudio da transmissão sem sair da tela cheia. O controle some após três segundos de inatividade e reaparece com o mouse, o toque ou o teclado.',
+        'Ativação de correção de erros em banda (Opus FEC), prioridade alta de rede para voz e perfil padrão em 64 kbps mono para reduzir cortes e voz robotizada em rotas instáveis, preservando o áudio da transmissão em estéreo.',
     }),
     Object.freeze({
-      id: 'windows-startup',
-      tag: 'Windows',
-      title: 'MN Trono ao iniciar a sessão do Windows',
+      id: 'desktop-window-controls',
+      tag: 'Correção de bugs',
+      title: 'Controles de janela integrados ao tema',
       description:
-        'Depois da primeira abertura dessa versão, o aplicativo inicia com o Windows. A opção pode ser desativada nos Aplicativos de Inicialização do sistema.',
+        'Botões de minimizar, maximizar/restaurar e fechar integrados à borda superior do tema no aplicativo desktop, permanecendo acessíveis mesmo em tela cheia.',
     }),
     Object.freeze({
-      id: 'native-gpu-default',
-      tag: 'Windows',
-      title: 'Nativo GPU como codec inicial',
+      id: 'diagnostics-clipboard-fix',
+      tag: 'Correção de bugs',
+      title: 'Cópia de diagnóstico da chamada',
       description:
-        'O transmissor nativo é priorizado quando disponível. Preferências de codec já salvas são respeitadas e o WebRTC atende os demais casos.',
-    }),
-    Object.freeze({
-      id: 'android-background-calls',
-      tag: 'Android',
-      title: 'Proteção da chamada com a tela apagada',
-      description:
-        'O serviço em primeiro plano é confirmado antes da entrada na chamada. Conceda as permissões de microfone e notificações e permita bateria sem restrições para chamadas em segundo plano.',
-    }),
-    Object.freeze({
-      id: 'live-badge',
-      tag: 'Chamada',
-      title: 'Selo Ao Vivo junto ao nome',
-      description:
-        'Identifique quem está compartilhando tela na sala de voz e na sobreposição do Windows. Na lista de membros, a presença aparece junto ao avatar.',
+        'Corrigido o erro que impedia copiar relatórios completos de diagnóstico para a área de transferência no desktop e no navegador.',
     }),
   ]),
 });

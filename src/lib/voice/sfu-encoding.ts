@@ -85,6 +85,38 @@ export function screenStartupOffer(
       .join(''),
   };
 }
+// Enable Opus in-band FEC, disable DTX and keep microphone voice mono so packet loss or edge jitter
+// recovers cleanly instead of triggering robotic PLC; never applied to stereo screen-audio.
+export function voiceAudioSdp(desc: RTCSessionDescriptionInit): RTCSessionDescriptionInit {
+  if (!desc?.sdp) return desc;
+  const voiceHint = 'useinbandfec=1;usedtx=0;stereo=0;sprop-stereo=0';
+  const parts = desc.sdp.split(/(?=m=)/);
+  return {
+    type: desc.type,
+    sdp: parts
+      .map((part) => {
+        if (!part.startsWith('m=audio')) return part;
+        const ids = [...part.matchAll(/^a=rtpmap:(\d+) opus\/48000/gim)].map((m) => m[1]);
+        for (const id of ids) {
+          const re = new RegExp('^a=fmtp:' + id + ' ([^\\r\\n]*)', 'm');
+          if (re.test(part))
+            part = part.replace(re, (_: string, params: string) => {
+              const cleaned = params
+                .replace(/;?\s*(?:useinbandfec|usedtx|stereo|sprop-stereo)=\d+/gi, '')
+                .replace(/^[\s;]+|[\s;]+$/g, '');
+              return `a=fmtp:${id} ${cleaned ? `${cleaned};${voiceHint}` : voiceHint}`;
+            });
+          else
+            part = part.replace(
+              new RegExp('(^a=rtpmap:' + id + ' [^\\r\\n]+\\r?\\n)', 'm'),
+              `$1a=fmtp:${id} ${voiceHint}\r\n`,
+            );
+        }
+        return part;
+      })
+      .join(''),
+  };
+}
 export function advertisedRids(transceiver: RTCRtpTransceiver, pc: RTCPeerConnection): SfuRid[] {
   const allowed = new Set(['f', 'h', 'q']),
     rids: SfuRid[] = [];

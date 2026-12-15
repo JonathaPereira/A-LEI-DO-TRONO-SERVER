@@ -967,3 +967,50 @@ test('disconnected SFU subscription recovers cleanly only if disconnected exceed
   assert.equal(subPc.connectionState, 'closed');
   assert.equal(subPc.closes, 1);
 });
+
+test('voiceAudioSdp enables Opus in-band FEC, disables DTX, forces mono on m=audio and leaves video untouched', async () => {
+  const { voiceAudioSdp } = await import('../src/lib/voice/sfu-encoding.ts');
+  const withoutFmtp = {
+    type: 'answer',
+    sdp: 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtpmap:111 opus/48000/2\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=rtpmap:96 VP8/90000\r\n',
+  };
+  const added = voiceAudioSdp(withoutFmtp);
+  assert.match(added.sdp, /a=fmtp:111 .*useinbandfec=1.*usedtx=0.*stereo=0.*sprop-stereo=0/);
+  assert.doesNotMatch(added.sdp, /m=video[\s\S]*useinbandfec/);
+
+  const withExisting = {
+    type: 'offer',
+    sdp: 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtpmap:111 opus/48000/2\r\na=fmtp:111 minptime=10;usedtx=1;stereo=1;useinbandfec=0;foo=bar\r\n',
+  };
+  const replaced = voiceAudioSdp(withExisting);
+  assert.match(replaced.sdp, /minptime=10/);
+  assert.match(replaced.sdp, /foo=bar/);
+  assert.match(replaced.sdp, /useinbandfec=1/);
+  assert.match(replaced.sdp, /usedtx=0/);
+  assert.match(replaced.sdp, /stereo=0/);
+  assert.match(replaced.sdp, /sprop-stereo=0/);
+  assert.doesNotMatch(replaced.sdp, /usedtx=1|useinbandfec=0|stereo=1/);
+});
+
+test('SFU voice audio publish/subscribe applies Opus FEC/mono tuning and high network priority while keeping screen-audio untouched', async (t) => {
+  const h = await setup(t);
+  const mic = new Track('audio');
+  const pub = await h.session.publish('audio', mic);
+  assert.ok(pub);
+  assert.equal(h.pcs[0].init.sendEncodings?.[0]?.networkPriority, 'high');
+  assert.match(h.pcs[0].remoteDescription.sdp, /useinbandfec=1/);
+  assert.match(h.pcs[0].remoteDescription.sdp, /usedtx=0/);
+  assert.match(h.pcs[0].remoteDescription.sdp, /stereo=0/);
+
+  const screenAudio = new Track('audio');
+  const screenPub = await h.session.publish('screen-audio', screenAudio);
+  assert.ok(screenPub);
+  assert.doesNotMatch(h.pcs[1].remoteDescription.sdp, /stereo=0/);
+
+  h.session.setPublications([metadata('audio', 'a1')]);
+  await h.session.syncSubscriptions();
+  const sub = h.session.subscriptions.get('peer:audio');
+  assert.ok(sub);
+  assert.match(sub.pc.remoteDescription.sdp, /useinbandfec=1/);
+  assert.match(sub.pc.remoteDescription.sdp, /usedtx=0/);
+});
