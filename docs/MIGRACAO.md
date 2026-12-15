@@ -1,5 +1,13 @@
 # Reconstrução do frontend e Infraestrutura MeN Games
 
+Atualização **v3.0.5** (`codex/platform-improvements-3.0.5`): botão de download para Windows e
+Android no site (login e barra lateral, oculto nos apps nativos); correção do atualizador
+Android (`AndroidUpdater.java` + `android-updates.ts`) com fallback verificado por SHA-256 para
+releases `android-preview-v*` quando não há release estável assinada; volume padrão da
+transmissão de tela em 30% ao abrir (ajustável pelo usuário e resetado ao fechar); e correção
+das notificações balão nativas no Windows em segundo plano (ícone do app, banner não silencioso
+e sem bloqueio pelo overlay).
+
 Atualização **v3.0.4** (`codex/sfu-voice-stability`): correção de bugs e qualidade de chamada —
 Opus In-Band FEC (`useinbandfec=1;usedtx=0;stereo=0;sprop-stereo=0`), prioridade alta de rede
 para voz no SFU e perfil `balanced` em 64 kbps mono (mantendo `screen-audio` em 192 kbps estéreo);

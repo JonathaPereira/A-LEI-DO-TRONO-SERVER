@@ -343,6 +343,7 @@ for (const rejectOld of [false, true]) {
 test('an unavailable device moves every native player and the amplification context back to default', async (t) => {
   const h = await setup(t);
   h.player.attach('p', track());
+  h.player.setGain('stream:p', 100);
   h.player.attach('stream:p', track('screen'));
   h.player.setVolume(200);
   await tick();
@@ -405,4 +406,18 @@ test('reset closes the context, ignores old sink and state callbacks, and preser
   assert.equal(ctx.onstatechange, null);
   assert.equal(source.stops, 0);
   assert.deepEqual(h.fallbacks, []);
+});
+
+test('screen-share audio defaults to 30% while voice defaults to 100%, and clearGain restores 30%', async (t) => {
+  const h = await setup(t);
+  assert.equal(h.player.getGain('peer-1'), 100);
+  assert.equal(h.player.getGain('stream:peer-1'), 30);
+  h.player.attach('stream:peer-1', track('screen'));
+  assert.equal(h.audios[0].volume, 0.3);
+  h.player.setGain('stream:peer-1', 80);
+  assert.equal(h.player.getGain('stream:peer-1'), 80);
+  assert.equal(h.audios[0].volume, 0.8);
+  h.player.clearGain('stream:peer-1');
+  assert.equal(h.player.getGain('stream:peer-1'), 30);
+  assert.equal(h.audios[0].volume, 0.3);
 });

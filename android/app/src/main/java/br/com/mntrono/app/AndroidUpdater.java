@@ -348,28 +348,68 @@ final class AndroidUpdater {
     activity.startActivity(intent);
   }
 
+  private static final Pattern PREVIEW_TAG =
+      Pattern.compile("^android-preview-v(\\d+\\.\\d+\\.\\d+)-run-(\\d+)$");
+
   private ReleaseCandidate selectLatestRelease(JSONArray releases, String installedVersion)
       throws Exception {
-    String bestVersion = null;
-    String bestApkName = null;
-    String bestApkUrl = null;
-    String bestChecksumUrl = null;
-    String bestReleaseUrl = null;
+    boolean hasStableRelease = false;
+    String bestStableVersion = null;
+    String bestStableApkName = null;
+    String bestStableApkUrl = null;
+    String bestStableChecksumUrl = null;
+    String bestStableReleaseUrl = null;
+
+    String bestPreviewVersion = null;
+    long bestPreviewRunId = -1L;
+    String bestPreviewApkName = null;
+    String bestPreviewApkUrl = null;
+    String bestPreviewChecksumUrl = null;
+    String bestPreviewReleaseUrl = null;
 
     for (int i = 0; i < releases.length(); i++) {
       JSONObject item = releases.optJSONObject(i);
-      if (item == null || item.optBoolean("draft", false) || item.optBoolean("prerelease", false)) {
+      if (item == null || item.optBoolean("draft", false)) {
         continue;
       }
+      boolean isPrerelease = item.optBoolean("prerelease", false);
       String tag = item.optString("tag_name", "").trim();
-      if (!tag.startsWith("android-v")) continue;
-      String version = tag.substring("android-v".length());
+
+      String version;
+      long runId = 0L;
+      String primaryApk;
+      String fallbackApk = null;
+      if (!isPrerelease && tag.startsWith("android-v")) {
+        hasStableRelease = true;
+        version = tag.substring("android-v".length());
+        primaryApk = "MN-Trono-" + version + "-Android.apk";
+      } else if (isPrerelease) {
+        Matcher matcher = PREVIEW_TAG.matcher(tag);
+        if (!matcher.matches()) continue;
+        version = matcher.group(1);
+        try {
+          runId = Long.parseLong(matcher.group(2));
+        } catch (NumberFormatException ignored) {
+          runId = 0L;
+        }
+        primaryApk = "MN-Trono-" + version + "-Android.apk";
+        fallbackApk = "MN-Trono-" + version + "-Android-teste.apk";
+      } else {
+        continue;
+      }
+
       if (compareSemver(version, installedVersion) <= 0) continue;
-      if (bestVersion != null && compareSemver(version, bestVersion) <= 0) continue;
+      if (!isPrerelease && bestStableVersion != null && compareSemver(version, bestStableVersion) <= 0) {
+        continue;
+      }
+      if (isPrerelease && bestPreviewVersion != null) {
+        int cmpPreview = compareSemver(version, bestPreviewVersion);
+        if (cmpPreview < 0 || (cmpPreview == 0 && runId <= bestPreviewRunId)) continue;
+      }
 
       JSONArray assets = item.optJSONArray("assets");
       if (assets == null) continue;
-      String expectedApk = "MN-Trono-" + version + "-Android.apk";
+      String apkName = null;
       String apkUrl = null;
       String sumUrl = null;
       for (int j = 0; j < assets.length(); j++) {
@@ -378,18 +418,42 @@ final class AndroidUpdater {
         String name = asset.optString("name", "").trim();
         String url = asset.optString("browser_download_url", "").trim();
         if (!isAllowedUrl(url)) continue;
-        if (expectedApk.equals(name)) apkUrl = url;
+        if (primaryApk.equals(name)) {
+          apkName = name;
+          apkUrl = url;
+        } else if (fallbackApk != null && fallbackApk.equals(name) && apkUrl == null) {
+          apkName = name;
+          apkUrl = url;
+        }
         if ("SHA256SUMS.txt".equals(name)) sumUrl = url;
       }
-      if (apkUrl == null || sumUrl == null) continue;
+      if (apkUrl == null || apkName == null || sumUrl == null) continue;
 
       String htmlUrl = item.optString("html_url", "").trim();
-      bestVersion = version;
-      bestApkName = expectedApk;
-      bestApkUrl = apkUrl;
-      bestChecksumUrl = sumUrl;
-      bestReleaseUrl = isAllowedUrl(htmlUrl) ? htmlUrl : DEFAULT_RELEASE_PAGE;
+      String releaseUrl = isAllowedUrl(htmlUrl) ? htmlUrl : DEFAULT_RELEASE_PAGE;
+      if (!isPrerelease) {
+        bestStableVersion = version;
+        bestStableApkName = apkName;
+        bestStableApkUrl = apkUrl;
+        bestStableChecksumUrl = sumUrl;
+        bestStableReleaseUrl = releaseUrl;
+      } else {
+        bestPreviewVersion = version;
+        bestPreviewRunId = runId;
+        bestPreviewApkName = apkName;
+        bestPreviewApkUrl = apkUrl;
+        bestPreviewChecksumUrl = sumUrl;
+        bestPreviewReleaseUrl = releaseUrl;
+      }
     }
+
+    String bestVersion = hasStableRelease ? bestStableVersion : bestPreviewVersion;
+    String bestApkName = hasStableRelease ? bestStableApkName : bestPreviewApkName;
+    String bestApkUrl = hasStableRelease ? bestStableApkUrl : bestPreviewApkUrl;
+    String bestChecksumUrl =
+        hasStableRelease ? bestStableChecksumUrl : bestPreviewChecksumUrl;
+    String bestReleaseUrl =
+        hasStableRelease ? bestStableReleaseUrl : bestPreviewReleaseUrl;
 
     if (bestVersion == null) return null;
     String sumsContent = fetchText(bestChecksumUrl, "text/plain");

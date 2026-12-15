@@ -42,18 +42,21 @@ function escapeXml(value) {
     }
   });
 }
-function buildWindowsToastXml({ title, body, imagePath }) {
+function buildWindowsToastXml({ title, body, imagePath, iconPath }) {
+  const logoTag = iconPath
+    ? `<image placement="appLogoOverride" hint-crop="circle" src="${escapeXml(pathToFileURL(iconPath).href)}"/>`
+    : '';
   const imageTag = imagePath
     ? `<image placement="hero" src="${escapeXml(pathToFileURL(imagePath).href)}"/>`
     : '';
   return (
     `<toast>` +
     `<visual><binding template="ToastGeneric">` +
+    logoTag +
     `<text>${escapeXml(title)}</text>` +
     `<text>${escapeXml(body)}</text>` +
     imageTag +
     `</binding></visual>` +
-    `<audio silent="true"/>` +
     `</toast>`
   );
 }
@@ -93,6 +96,7 @@ function createNotifications({
   Notification,
   window,
   activate,
+  icon = undefined,
   now = Date.now,
   isDnd = () => false,
   platform = process.platform,
@@ -143,8 +147,20 @@ function createNotifications({
     if (disposed) return { shown: false, reason: 'disposed' };
     const options =
       platform === 'win32' && imagePath
-        ? { toastXml: buildWindowsToastXml({ title: data.title, body: data.body, imagePath }) }
-        : { title: data.title, body: data.body, silent: true };
+        ? {
+            toastXml: buildWindowsToastXml({
+              title: data.title,
+              body: data.body,
+              imagePath,
+              iconPath: icon,
+            }),
+          }
+        : {
+            title: data.title,
+            body: data.body,
+            ...(icon ? { icon } : {}),
+            silent: false,
+          };
     const toast = new Notification(options);
     active.add(toast);
     toast.on('click', () => activate(data.target));

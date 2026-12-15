@@ -1,3 +1,10 @@
+M&N · A Lei do Trono — Windows & Android 3.0.5
+
+Novidades 3.0.5:
+- Notificações balão nativas do Windows em segundo plano com ícone do app, sem bloqueio pela sobreposição de jogos.
+- Botão de download para Windows e Android disponível tanto no login quanto dentro do site.
+- Correção na verificação automática de atualizações no aplicativo Android.
+
 M&N · A Lei do Trono — Windows & Android 3.0.4
 
 Novidades 3.0.4 (correção de bugs e qualidade de chamada):

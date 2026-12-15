@@ -807,7 +807,11 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     isSfu: () => transportIsSfu(),
     cameraTracks: (id) => remoteMedia.getStreams(id).av.getVideoTracks(),
     unlockAudio: unlockCallAudio,
-    removeScreenAudio: (id) => removeRemoteAudio(streamAudioKey(id)),
+    removeScreenAudio: (id) => {
+      const key = streamAudioKey(id);
+      removeRemoteAudio(key);
+      audioPlayback.clearGain(key);
+    },
     attachScreenAudio: (id) => attachRemoteAudio(streamAudioKey(id)),
     cancelRecovery: (id) => remoteMedia.cancelRecovery(id),
     clearCameraRetry: (id) => clearSfuRetry(sfuKey(id, 'camera')),

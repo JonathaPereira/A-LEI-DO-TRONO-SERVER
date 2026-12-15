@@ -382,6 +382,7 @@ async function start() {
   const notifications = createNotifications({
     Notification,
     window,
+    icon: path.join(__dirname, 'assets/icon.png'),
     isDnd: () => activePresenceStatus === 'dnd',
     cacheDir: path.join(app.getPath('userData'), 'notification-images'),
     fetchImage: (url, init) => net.fetch(url, init),
@@ -397,13 +398,12 @@ async function start() {
       return { shown: false, reason: 'dnd' };
     }
     if (!validated.preview && overlay?.shouldDisplayToast()) {
-      const shown = overlay.pushToast({
+      overlay.pushToast({
         key: validated.key,
         title: validated.title,
         body: validated.body,
         imageUrl: validated.imageUrl,
       });
-      if (shown.shown) return { shown: true, via: 'overlay' };
     }
     return notifications.notify(value);
   });

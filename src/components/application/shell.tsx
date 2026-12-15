@@ -24,6 +24,7 @@ import { MediaSettings } from './media-settings';
 import { ApplicationNotices } from './notices';
 import { DesktopUpdateSidebarBanner } from './desktop-updates';
 import { AndroidUpdateSidebarBanner } from './android-updates';
+import { SidebarAppDownload } from './app-download';
 import { CallSurface } from './call';
 import { Conversation } from './conversation';
 import { useModel, useServices, type ApplicationServices } from './services';
@@ -426,6 +427,7 @@ function Navigation({
       {runtime.TronoAndroidUpdates && (
         <AndroidUpdateSidebarBanner client={runtime.TronoAndroidUpdates} />
       )}
+      <SidebarAppDownload runtime={runtime} />
       <CallSummary runtime={runtime} />
       <footer className={styles.account} data-account-card>
         <DirectProfileBanner accountId={auth.user?.id ?? ''} />

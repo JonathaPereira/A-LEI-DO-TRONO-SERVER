@@ -50,7 +50,8 @@ export function createAudioPlayback(options: PlaybackOptions) {
     deafened = false,
     context: PlaybackContext | null = null;
   const current = (entry: Entry) => entries.get(entry.key) === entry;
-  const gainFor = (key: string) => gains.get(key) ?? 100;
+  const defaultGainFor = (key: string) => (key.startsWith('stream:') ? 30 : 100);
+  const gainFor = (key: string) => gains.get(key) ?? defaultGainFor(key);
   const effectiveGain = (key: string) => (volume / 100) * (gainFor(key) / 100);
   const outputMatches = (ctx: PlaybackContext) =>
     typeof ctx.setSinkId === 'function' ? ctx.sinkId === output : !output;
@@ -285,6 +286,11 @@ export function createAudioPlayback(options: PlaybackOptions) {
     },
     getGain: gainFor,
     hasGain: (key: string) => gains.has(key),
+    clearGain(key: string) {
+      if (!gains.delete(key)) return;
+      const entry = entries.get(key);
+      if (entry) update(entry);
+    },
     clearVoiceGains() {
       for (const key of gains.keys()) if (!key.startsWith('stream:')) gains.delete(key);
       refresh();

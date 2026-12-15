@@ -19,3 +19,13 @@ test('a user-requested Windows preview works in focus while normal messages rema
   assert.equal(notices.notify({...value,preview:true}).shown,true);
   assert.equal(created.length,1);assert.equal(notices.notify({...value,key:'ordinary'}).reason,'focused');notices.dispose();
 });
+test('Windows toast notifications include app icon and non-silent popup behavior',()=>{
+  const created=[];
+  class Fake extends EventEmitter{static isSupported(){return true;}constructor(value){super();created.push(value);}show(){}close(){}}
+  const notices=createNotifications({Notification:Fake,icon:'/app/icon.png',window:{isFocused:()=>false,isVisible:()=>false},activate(){}});
+  const target={type:'direct',id:'10000000-0000-4000-8000-000000000001',accountId:'10000000-0000-4000-8000-000000000002'};
+  assert.equal(notices.notify({key:'bg-1',title:'Amigo',body:'Oi',target}).shown,true);
+  assert.equal(created[0].icon,'/app/icon.png');
+  assert.equal(created[0].silent,false);
+  notices.dispose();
+});

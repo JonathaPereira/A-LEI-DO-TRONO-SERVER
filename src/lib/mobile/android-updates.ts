@@ -123,27 +123,58 @@ export function verifySha256Hex(expectedHex: string, actualHex: string): boolean
   return diff === 0;
 }
 
+const PREVIEW_TAG_PATTERN = /^android-preview-v(\d+\.\d+\.\d+)-run-(\d+)$/;
+
 export function selectAndroidRelease(
   releases: unknown,
   currentVersion: string,
 ): AndroidReleaseCandidate | null {
   if (!Array.isArray(releases) || !parseSemver(currentVersion)) return null;
-  let best: AndroidReleaseCandidate | null = null;
+  let hasStableRelease = false;
+  let bestStable: AndroidReleaseCandidate | null = null;
+  let bestPreview: (AndroidReleaseCandidate & { readonly runId: number }) | null = null;
   for (const entry of releases) {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
     const item = entry as Record<string, unknown>;
-    if (item.draft === true || item.prerelease === true) continue;
+    if (item.draft === true) continue;
+    const isPrerelease = item.prerelease === true;
     const tag = typeof item.tag_name === 'string' ? item.tag_name.trim() : '';
-    if (!tag.startsWith('android-v')) continue;
-    const version = tag.slice('android-v'.length);
+
+    let version = '';
+    let runId = 0;
+    let expectedApkNames: string[] = [];
+    if (!isPrerelease && tag.startsWith('android-v')) {
+      hasStableRelease = true;
+      version = tag.slice('android-v'.length);
+      expectedApkNames = [`MN-Trono-${version}-Android.apk`];
+    } else if (isPrerelease) {
+      const match = PREVIEW_TAG_PATTERN.exec(tag);
+      if (!match) continue;
+      version = match[1];
+      runId = Number(match[2]) || 0;
+      expectedApkNames = [
+        `MN-Trono-${version}-Android.apk`,
+        `MN-Trono-${version}-Android-teste.apk`,
+      ];
+    } else {
+      continue;
+    }
+
     const cmpCurrent = compareSemver(version, currentVersion);
     if (cmpCurrent === null || cmpCurrent <= 0) continue;
-    if (best) {
-      const cmpBest = compareSemver(version, best.version);
+
+    if (!isPrerelease && bestStable) {
+      const cmpBest = compareSemver(version, bestStable.version);
       if (cmpBest === null || cmpBest <= 0) continue;
     }
+    if (isPrerelease && bestPreview) {
+      const cmpBest = compareSemver(version, bestPreview.version);
+      if (cmpBest === null || cmpBest < 0 || (cmpBest === 0 && runId <= bestPreview.runId)) {
+        continue;
+      }
+    }
+
     const assets = Array.isArray(item.assets) ? item.assets : [];
-    const expectedApkName = `MN-Trono-${version}-Android.apk`;
     let apkAsset: { name: string; url: string } | null = null;
     let sumAssetUrl = '';
     for (const rawAsset of assets) {
@@ -152,7 +183,9 @@ export function selectAndroidRelease(
       const name = typeof asset.name === 'string' ? asset.name.trim() : '';
       const url = typeof asset.browser_download_url === 'string' ? asset.browser_download_url : '';
       if (!isAllowedUpdateUrl(url)) continue;
-      if (name === expectedApkName) apkAsset = { name, url };
+      if (expectedApkNames.includes(name) && (!apkAsset || name === expectedApkNames[0])) {
+        apkAsset = { name, url };
+      }
       if (name === 'SHA256SUMS.txt') sumAssetUrl = url;
     }
     const releaseUrl =
@@ -160,7 +193,8 @@ export function selectAndroidRelease(
         ? item.html_url
         : `https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/releases/tag/${tag}`;
     if (!apkAsset || !sumAssetUrl) continue;
-    best = Object.freeze({
+
+    const candidate: AndroidReleaseCandidate = Object.freeze({
       version,
       tag,
       apkName: apkAsset.name,
@@ -168,8 +202,13 @@ export function selectAndroidRelease(
       checksumUrl: sumAssetUrl,
       releaseUrl,
     });
+    if (!isPrerelease) bestStable = candidate;
+    else bestPreview = { ...candidate, runId };
   }
-  return best;
+  if (hasStableRelease) return bestStable;
+  if (!bestPreview) return null;
+  const { runId: _runId, ...previewCandidate } = bestPreview;
+  return Object.freeze(previewCandidate);
 }
 
 function parseState(value: unknown): AndroidUpdateState | null {

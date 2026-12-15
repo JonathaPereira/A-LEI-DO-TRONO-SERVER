@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { authModes } from '../../lib/auth/forms';
 import { passwordChecks } from '../../lib/auth/password';
-import { version } from '../../../electron/package.json';
+import { AuthAppDownloads } from './app-download';
 import { useModel, type ApplicationServices } from './services';
 import { AppIcon as Icon } from './icons';
 import styles from './shell.module.css';
@@ -223,21 +223,7 @@ export function AccountForm({ runtime }: { runtime: ApplicationServices }) {
               Jogar como convidado
             </button>
           )}
-          {!runtime.TronoDesktop && (
-            <a
-              className={styles.download}
-              href={
-                'https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/releases/download/v' +
-                version +
-                '/MN-Trono-' +
-                version +
-                '-Windows.exe'
-              }
-              download
-            >
-              Baixar para Windows
-            </a>
-          )}
+          <AuthAppDownloads runtime={runtime} />
         </>
       )}
     </div>

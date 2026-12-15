@@ -19,14 +19,16 @@ test('compareSemver compares versions accurately and rejects malformed values', 
 test('parseSha256Sums extracts exact matching lowercase SHA-256 and rejects invalid digests', async () => {
   const { parseSha256Sums, verifySha256Hex } = await load();
   const validHash = 'A'.repeat(64);
-  const content = [
-    `${'b'.repeat(64)}  other.apk`,
-    `${validHash}  MN-Trono-2.3.0-Android.apk`,
-  ].join('\n');
+  const content = [`${'b'.repeat(64)}  other.apk`, `${validHash}  MN-Trono-2.3.0-Android.apk`].join(
+    '\n',
+  );
 
   assert.equal(parseSha256Sums(content, 'MN-Trono-2.3.0-Android.apk'), 'a'.repeat(64));
   assert.equal(parseSha256Sums(content, 'missing.apk'), null);
-  assert.equal(parseSha256Sums('deadbeef  MN-Trono-2.3.0-Android.apk\n', 'MN-Trono-2.3.0-Android.apk'), null);
+  assert.equal(
+    parseSha256Sums('deadbeef  MN-Trono-2.3.0-Android.apk\n', 'MN-Trono-2.3.0-Android.apk'),
+    null,
+  );
 
   assert.equal(verifySha256Hex(validHash, 'a'.repeat(64)), true);
   assert.equal(verifySha256Hex(validHash, 'c'.repeat(64)), false);
@@ -36,12 +38,19 @@ test('parseSha256Sums extracts exact matching lowercase SHA-256 and rejects inva
 test('isAllowedUpdateUrl permits only allowlisted HTTPS hosts', async () => {
   const { isAllowedUpdateUrl } = await load();
   assert.equal(
-    isAllowedUpdateUrl('https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/releases/download/android-v2.3.0/MN-Trono-2.3.0-Android.apk'),
+    isAllowedUpdateUrl(
+      'https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/releases/download/android-v2.3.0/MN-Trono-2.3.0-Android.apk',
+    ),
     true,
   );
   assert.equal(isAllowedUpdateUrl('https://objects.githubusercontent.com/file.apk'), true);
   assert.equal(isAllowedUpdateUrl('https://release-assets.githubusercontent.com/file.apk'), true);
-  assert.equal(isAllowedUpdateUrl('https://api.github.com/repos/JonathaPereira/A-LEI-DO-TRONO-SERVER/releases'), true);
+  assert.equal(
+    isAllowedUpdateUrl(
+      'https://api.github.com/repos/JonathaPereira/A-LEI-DO-TRONO-SERVER/releases',
+    ),
+    true,
+  );
   assert.equal(isAllowedUpdateUrl('http://github.com/file.apk'), false);
   assert.equal(isAllowedUpdateUrl('https://evil.example.com/file.apk'), false);
   assert.equal(isAllowedUpdateUrl('https://user:pass@github.com/file.apk'), false);
@@ -55,9 +64,13 @@ test('selectAndroidRelease picks highest stable signed android-v* release newer 
       tag_name: 'android-preview-v2.5.0-run-99',
       draft: false,
       prerelease: true,
-      html_url: 'https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/releases/tag/android-preview-v2.5.0-run-99',
+      html_url:
+        'https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/releases/tag/android-preview-v2.5.0-run-99',
       assets: [
-        { name: 'MN-Trono-2.5.0-Android-teste.apk', browser_download_url: 'https://github.com/preview.apk' },
+        {
+          name: 'MN-Trono-2.5.0-Android-teste.apk',
+          browser_download_url: 'https://github.com/preview.apk',
+        },
         { name: 'SHA256SUMS.txt', browser_download_url: 'https://github.com/preview-sums.txt' },
       ],
     },
@@ -65,9 +78,13 @@ test('selectAndroidRelease picks highest stable signed android-v* release newer 
       tag_name: 'android-v2.3.0',
       draft: false,
       prerelease: false,
-      html_url: 'https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/releases/tag/android-v2.3.0',
+      html_url:
+        'https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/releases/tag/android-v2.3.0',
       assets: [
-        { name: 'MN-Trono-2.3.0-Android.apk', browser_download_url: 'https://github.com/v2.3.0.apk' },
+        {
+          name: 'MN-Trono-2.3.0-Android.apk',
+          browser_download_url: 'https://github.com/v2.3.0.apk',
+        },
         { name: 'SHA256SUMS.txt', browser_download_url: 'https://github.com/v2.3.0-sums.txt' },
       ],
     },
@@ -75,9 +92,13 @@ test('selectAndroidRelease picks highest stable signed android-v* release newer 
       tag_name: 'android-v2.4.0',
       draft: true,
       prerelease: false,
-      html_url: 'https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/releases/tag/android-v2.4.0',
+      html_url:
+        'https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/releases/tag/android-v2.4.0',
       assets: [
-        { name: 'MN-Trono-2.4.0-Android.apk', browser_download_url: 'https://github.com/v2.4.0.apk' },
+        {
+          name: 'MN-Trono-2.4.0-Android.apk',
+          browser_download_url: 'https://github.com/v2.4.0.apk',
+        },
         { name: 'SHA256SUMS.txt', browser_download_url: 'https://github.com/v2.4.0-sums.txt' },
       ],
     },
@@ -101,6 +122,46 @@ test('selectAndroidRelease picks highest stable signed android-v* release newer 
 
   assert.equal(selectAndroidRelease(releases, '2.3.0'), null);
   assert.equal(selectAndroidRelease(releases, '2.3.1'), null);
+});
+
+test('selectAndroidRelease falls back to highest verified android-preview-v*-run-* when no stable android-v* exists', async () => {
+  const { selectAndroidRelease } = await load();
+  const previewOnly = [
+    {
+      tag_name: 'android-preview-v3.0.4-run-100',
+      draft: false,
+      prerelease: true,
+      html_url:
+        'https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/releases/tag/android-preview-v3.0.4-run-100',
+      assets: [
+        {
+          name: 'MN-Trono-3.0.4-Android-teste.apk',
+          browser_download_url: 'https://github.com/v3.0.4-run-100.apk',
+        },
+        { name: 'SHA256SUMS.txt', browser_download_url: 'https://github.com/v3.0.4-run-100.txt' },
+      ],
+    },
+    {
+      tag_name: 'android-preview-v3.0.4-run-250',
+      draft: false,
+      prerelease: true,
+      html_url:
+        'https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/releases/tag/android-preview-v3.0.4-run-250',
+      assets: [
+        {
+          name: 'MN-Trono-3.0.4-Android-teste.apk',
+          browser_download_url: 'https://github.com/v3.0.4-run-250.apk',
+        },
+        { name: 'SHA256SUMS.txt', browser_download_url: 'https://github.com/v3.0.4-run-250.txt' },
+      ],
+    },
+  ];
+  const picked = selectAndroidRelease(previewOnly, '3.0.3');
+  assert.ok(picked);
+  assert.equal(picked.version, '3.0.4');
+  assert.equal(picked.tag, 'android-preview-v3.0.4-run-250');
+  assert.equal(picked.apkName, 'MN-Trono-3.0.4-Android-teste.apk');
+  assert.equal(selectAndroidRelease(previewOnly, '3.0.4'), null);
 });
 
 test('createAndroidUpdates manages check, download with SHA-256 progress, permission_required, install, and dispose', async () => {
