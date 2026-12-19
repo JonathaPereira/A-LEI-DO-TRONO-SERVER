@@ -365,3 +365,13 @@ test('screen simulcast h layer always rounds to even width/height (never odd 853
   mobile.quality.configure({ transmissionQuality: 'economy' });
   assert.equal(mobile.quality.preferredRid('screen', false), 'q');
 });
+
+test('sustained voice loss expedites adaptive video reduction without reacting to one spike', async () => {
+  const { CallStability } = await import('../src/lib/voice/quality-policy.ts');
+  const a = new CallStability();
+  assert.equal(a.sample({ audioLossPct: 6 }, 0), false);
+  assert.equal(a.sample({}, 3000), false);
+  assert.equal(a.sample({ audioLossPct: 6 }, 6000), false);
+  assert.equal(a.sample({ audioLossPct: 6 }, 12000), true);
+  assert.equal(a.sample({ audioLossPct: 6 }, 18000), false);
+});

@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '3.0.5';
+export const APP_RELEASE_VERSION = '3.0.6';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -19,28 +19,28 @@ export interface ReleaseNotesEntry {
 export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
-  subtitle: 'Notificações nativas no Windows, downloads no site e melhorias no Android.',
+  subtitle: 'Recuperação de voz e diagnóstico de rede.',
   items: Object.freeze([
     Object.freeze({
-      id: 'windows-background-notifications',
-      tag: 'Windows',
-      title: 'Notificações balão do Windows em segundo plano',
+      id: 'voice-repair',
+      tag: 'Chamada',
+      title: 'Recuperação individual de áudio',
       description:
-        'As notificações nativas do Windows agora aparecem como balão com o ícone do aplicativo mesmo minimizado ou em segundo plano, sem serem bloqueadas pela sobreposição de jogos.',
+        'Se uma voz parar de chegar pelo SFU, o app tenta reconectar apenas esse áudio. A sala e a transmissão continuam ativas.',
     }),
     Object.freeze({
-      id: 'web-download-buttons',
-      tag: 'Site',
-      title: 'Botão de download para Windows e Android',
+      id: 'voice-priority',
+      tag: 'Transmissão',
+      title: 'Prioridade para a conversa',
       description:
-        'Novo atalho com ícone de download disponível tanto na tela de login quanto dentro do site para baixar os aplicativos Windows e Android.',
+        'Com a qualidade adaptativa ligada, o vídeo reduz a carga mais cedo quando a voz sofre perda de pacotes ou variação de atraso.',
     }),
     Object.freeze({
-      id: 'android-auto-update-fix',
-      tag: 'Android',
-      title: 'Correção na verificação de atualizações do Android',
+      id: 'voice-history',
+      tag: 'Diagnóstico',
+      title: 'Histórico técnico local',
       description:
-        'O atualizador do aplicativo Android agora identifica corretamente novas versões publicadas com validação SHA-256.',
+        'Copiar diagnóstico inclui até 120 registros técnicos recentes da conta neste dispositivo. O histórico guarda métricas e horários, sem gravar conversas.',
     }),
   ]),
 });

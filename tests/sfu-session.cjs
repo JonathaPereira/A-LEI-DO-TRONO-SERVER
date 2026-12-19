@@ -1014,3 +1014,44 @@ test('SFU voice audio publish/subscribe applies Opus FEC/mono tuning and high ne
   assert.match(sub.pc.remoteDescription.sdp, /useinbandfec=1/);
   assert.match(sub.pc.remoteDescription.sdp, /usedtx=0/);
 });
+
+test('voice repairs a sustained disconnect quickly without disturbing screen', async (t) => {
+  const h = await setup(t);
+  h.session.setPublications([metadata('audio', 'v1'), metadata('screen', 's1')]);
+  await h.session.syncSubscriptions();
+  const pc = h.session.subscriptions.get('peer:audio').pc,
+    screen = h.session.subscriptions.get('peer:screen');
+  pc.connectionState = 'disconnected';
+  pc.onconnectionstatechange();
+  await h.advance(1900);
+  assert.equal(pc.closes, 0);
+  await h.advance(101);
+  assert.equal(pc.closes, 1);
+  await h.advance(400);
+  assert.ok(h.session.subscriptions.get('peer:audio'));
+  assert.equal(h.session.subscriptions.get('peer:screen'), screen);
+});
+test('connected SFU repairs only sustained missing audio packets, ignoring mute and old PCs', async (t) => {
+  const h = await setup(t);
+  h.session.setPublications([metadata('audio', 'v1')]);
+  await h.session.syncSubscriptions();
+  const pc = h.session.subscriptions.get('peer:audio').pc;
+  const sample = (n, time, active = true) =>
+    h.session.observeAudio('peer:audio', pc, n, active, time);
+  sample(10, 0);
+  sample(10, 5000);
+  sample(10, 10000, false);
+  sample(10, 15000);
+  sample(11, 20000);
+  sample(11, 25000);
+  assert.equal(pc.closes, 0);
+  sample(11, 30000);
+  assert.equal(pc.closes, 1);
+  await h.advance(500);
+  const next = h.session.subscriptions.get('peer:audio');
+  assert.ok(next);
+  sample(11, 35000);
+  sample(11, 40000);
+  sample(11, 45000);
+  assert.equal(next.pc.closes, 0);
+});

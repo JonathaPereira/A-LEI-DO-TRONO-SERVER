@@ -15,24 +15,42 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Ping Render backend and Supabase database
+      - name: Render HTTP
+        id: render
         env:
           RENDER_HEALTH_URL: ${{ vars.RENDER_HEALTH_URL }}
+        run: |
+          set -euo pipefail
+          target="${RENDER_HEALTH_URL:-https://a-lei-do-trono-server.onrender.com/health?keepalive=1}"
+          curl --fail --silent --show-error --location --retry 2 --retry-delay 5 --retry-all-errors --max-time 45 \
+            --write-out 'Render HTTP %{http_code} / %{time_total}s\n' --output "$RUNNER_TEMP/health.json" "$target"
+          jq -e '.ok == true' "$RUNNER_TEMP/health.json"
+          jq '{version, uptime}' "$RUNNER_TEMP/health.json"
+      - name: Cloudflare SFU and TURN credentials
+        if: steps.render.outcome == 'success'
+        run: |
+          set -euo pipefail
+          file="$RUNNER_TEMP/health.json"
+          jq '.realtime | {configured, enabled, hardBlocked, turnEnabled, turnConfigured, turnCredentials}' "$file"
+          jq -e '.realtime | (.enabled != true or (.configured and (.hardBlocked != true))) and
+            (.turnEnabled != true or (.turnConfigured and .turnCredentials != "failed" and .turnCredentials != "expired"))' "$file"
+          if ! jq -e '.realtime.turnCredentials == "ready"' "$file" >/dev/null; then
+            echo "::warning::TURN sem credenciais confirmadas nesta verificação"
+          fi
+      - name: Supabase via Render
+        if: always() && steps.render.outcome == 'success'
+        run: jq -e '.auth.configured != true or .keepalive.ok == true' "$RUNNER_TEMP/health.json"
+      - name: Supabase Auth
+        if: always()
+        env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           set -euo pipefail
-          TARGET_URL="${RENDER_HEALTH_URL:-https://a-lei-do-trono-server.onrender.com/health?keepalive=1}"
-          echo "Pinging backend keepalive endpoint..."
-          RESPONSE="$(curl --fail --silent --show-error --location --retry 3 --retry-delay 5 --retry-all-errors --max-time 60 "$TARGET_URL")"
-          echo "$RESPONSE" | jq -e '.ok == true' > /dev/null
-          echo "$RESPONSE" | jq '{ok: .ok, version: .version, uptime: .uptime, auth: .auth, keepalive: .keepalive}'
-
-          if [ -n "${SUPABASE_URL:-}" ] && [ -n "${SUPABASE_ANON_KEY:-}" ]; then
-            SUPA_BASE="${SUPABASE_URL%/}"
-            echo "Pinging direct Supabase Auth settings endpoint..."
-            curl --fail --silent --show-error --location --retry 2 --retry-delay 3 --max-time 20 \
-              -H "apikey: ${SUPABASE_ANON_KEY}" \
-              "${SUPA_BASE}/auth/v1/settings" > /dev/null
-            echo "Direct Supabase ping succeeded."
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::notice::Verificação direta do Supabase sem configuração"
+            exit 0
           fi
+          curl --fail --silent --show-error --retry 2 --retry-delay 3 --max-time 20 \
+            -H "apikey: ${SUPABASE_ANON_KEY}" --output /dev/null --write-out 'Supabase HTTP %{http_code} / %{time_total}s\n' \
+            "${SUPABASE_URL%/}/auth/v1/settings"

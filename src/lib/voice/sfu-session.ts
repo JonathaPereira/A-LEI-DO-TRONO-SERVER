@@ -446,23 +446,26 @@ export function createSfuSession(options: SfuOptions) {
             return;
           }
           if (pc.connectionState === 'disconnected' && !r.disconnectTimer) {
-            r.disconnectTimer = setTimeout(() => {
-              r.disconnectTimer = null;
-              if (
-                owned() &&
-                !r.closed &&
-                publications.get(kind) === pub &&
-                pc.connectionState === 'disconnected'
-              )
-                void publicationRecovery
-                  .recover(
-                    kind,
-                    Object.assign(new Error('Conexão SFU estagnada em disconnected.'), {
-                      code: 'SFU_CONNECTION_STALLED',
-                    }),
-                  )
-                  .catch(warn);
-            }, 4500);
+            r.disconnectTimer = setTimeout(
+              () => {
+                r.disconnectTimer = null;
+                if (
+                  owned() &&
+                  !r.closed &&
+                  publications.get(kind) === pub &&
+                  pc.connectionState === 'disconnected'
+                )
+                  void publicationRecovery
+                    .recover(
+                      kind,
+                      Object.assign(new Error('Conexão SFU estagnada em disconnected.'), {
+                        code: 'SFU_CONNECTION_STALLED',
+                      }),
+                    )
+                    .catch(warn);
+              },
+              kind === 'audio' ? 2000 : 4500,
+            );
           }
         };
         if (kind === 'audio') {
@@ -598,18 +601,21 @@ export function createSfuSession(options: SfuOptions) {
           return;
         }
         if (pc.connectionState === 'disconnected' && !r.disconnectTimer) {
-          r.disconnectTimer = setTimeout(() => {
-            r.disconnectTimer = null;
-            if (current() && pc.connectionState === 'disconnected') {
-              void closeSubscription(key, false);
-              retry(
-                pub,
-                Object.assign(new Error('Assinatura SFU estagnada em disconnected.'), {
-                  code: 'SFU_CONNECTION_STALLED',
-                }),
-              );
-            }
-          }, 4500);
+          r.disconnectTimer = setTimeout(
+            () => {
+              r.disconnectTimer = null;
+              if (current() && pc.connectionState === 'disconnected') {
+                void closeSubscription(key, false);
+                retry(
+                  pub,
+                  Object.assign(new Error('Assinatura SFU estagnada em disconnected.'), {
+                    code: 'SFU_CONNECTION_STALLED',
+                  }),
+                );
+              }
+            },
+            pub.kind === 'audio' ? 2000 : 4500,
+          );
         }
       };
       return sub;
@@ -717,7 +723,15 @@ export function createSfuSession(options: SfuOptions) {
     const delay = stale
       ? Math.min(5000, 500 * 1.7 ** Math.min(attempt - 1, 4))
       : Math.min(12000, 900 * 2 ** Math.min(attempt - 1, 4));
-    scheduleTimer(key, pub, delay, stale);
+    const fast =
+      pub.kind === 'audio' &&
+      ['SFU_CONNECTION_STALLED', 'SFU_CONNECTION_FAILED', 'SFU_AUDIO_STALLED'].includes(code);
+    scheduleTimer(
+      key,
+      pub,
+      fast && attempt === 1 ? 350 : pub.kind === 'audio' ? Math.min(delay, 6000) : delay,
+      stale,
+    );
   }
   function syncSubscriptions(): Promise<void> {
     const epoch = generation;
@@ -788,7 +802,57 @@ export function createSfuSession(options: SfuOptions) {
     r.layerQueue = next;
     return next;
   }
+  // Only real packet progress counts. Silence, user mute and stale reports never trigger room fallback.
+  const progress = new WeakMap<
+    RTCPeerConnection,
+    { packets: number; since: number; last: number; samples: number }
+  >();
+  const repaired = new Map<string, number>();
+  function observeAudio(
+    key: string,
+    pc: RTCPeerConnection,
+    packets: number,
+    active: boolean,
+    now: number,
+  ) {
+    const sub = subscriptions.get(key);
+    if (
+      !sub ||
+      sub.pc !== pc ||
+      sub.kind !== 'audio' ||
+      sub.negotiating ||
+      !options.getSettings().enabled
+    )
+      return;
+    if (!active || pc.connectionState !== 'connected' || !Number.isFinite(packets)) {
+      progress.delete(pc);
+      return;
+    }
+    const previous = progress.get(pc);
+    if (!previous || previous.packets !== packets || now - previous.last > 7500) {
+      progress.set(pc, { packets, since: now, last: now, samples: 1 });
+      return;
+    }
+    previous.last = now;
+    if (
+      ++previous.samples < 3 ||
+      now - previous.since < 6000 ||
+      now - (repaired.get(key) ?? -Infinity) < 30000
+    )
+      return;
+    const pub = catalog.find(
+      (p) =>
+        p.kind === 'audio' &&
+        p.ownerId === sub.publisherId &&
+        p.sessionId === sub.publisherSessionId,
+    );
+    if (!pub || !options.wants(pub)) return;
+    repaired.set(key, now);
+    void closeSubscription(key, false);
+    retry(pub, { code: 'SFU_AUDIO_STALLED' });
+  }
   function reset() {
+    repaired.clear();
     generation++;
     catalogRevision++;
     catalog = Object.freeze([]);
@@ -807,6 +871,7 @@ export function createSfuSession(options: SfuOptions) {
   return {
     publications: publications as ReadonlyMap<VoiceMediaKind, SfuLocalPublication>,
     subscriptions: subscriptions as ReadonlyMap<string, SfuSubscription>,
+    observeAudio,
     getGeneration: () => generation,
     getPublications: () => catalog,
     setPublications,

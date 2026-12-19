@@ -77,3 +77,15 @@ test('keepalive workflow is scheduled every 10 minutes and pings Render + Supaba
   assert.match(content, /permissions:\s*\{\}/);
   assert.match(content, /https:\/\/a-lei-do-trono-server\.onrender\.com\/health\?keepalive=1/);
 });
+
+test('Render, TURN health and optional direct Supabase checks are independently identifiable', () => {
+  const body = fs.readFileSync(
+    path.resolve(__dirname, '../.github/workflows/keepalive.yml'),
+    'utf8',
+  );
+  assert.match(body, /name: Render HTTP/);
+  assert.match(body, /name: Cloudflare/);
+  assert.match(body, /name: Supabase Auth/);
+  assert.match(body, /if: always\(\)/);
+  assert.match(body, /turnCredentials/);
+});

@@ -136,7 +136,8 @@ export class CallStability {
       (t.rttMs ?? 0) >= 350 ||
       bandwidthCongested ||
       videoFreeze;
-    const stepDownDelay = videoFreeze ? 6000 : 12000;
+    const audioPressure = (t.audioLossPct ?? 0) >= 5 || (t.audioJitterMs ?? 0) >= 70;
+    const stepDownDelay = videoFreeze || audioPressure ? 6000 : 12000;
     if (cpu || network) {
       this.goodSince = null;
       if (this.badSince === null) this.badSince = stamp;

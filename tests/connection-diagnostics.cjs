@@ -328,3 +328,24 @@ test('dispose invalidates collection and updates without stopping borrowed media
   assert.strictEqual(client.getSnapshot(), snapshot);
   assert.deepEqual(calls, []);
 });
+
+test('voice history bounds, reloads and sanitizes technical samples', async () => {
+  const { createVoiceHistory } = await import('../src/lib/voice/voice-history.ts');
+  const values = new Map(),
+    storage = { getItem: (k) => values.get(k), setItem: (k, v) => values.set(k, v) };
+  const h = createVoiceHistory(storage, () => 'a');
+  for (let i = 0; i < 130; i++)
+    h.record(
+      'sample',
+      'sfu',
+      true,
+      { audioLossPct: i / 10, iceRoute: 'TURN relay', secret: 'private' },
+      100000 + i * 60000,
+    );
+  const restored = createVoiceHistory(storage, () => 'a').read();
+  assert.equal(restored.length, 120);
+  assert.equal(restored.at(-1).loss, 12.9);
+  assert.equal(restored.at(-1).relay, true);
+  assert.ok(!JSON.stringify(restored).includes('private'));
+  assert.deepEqual(createVoiceHistory(storage, () => 'b').read(), []);
+});

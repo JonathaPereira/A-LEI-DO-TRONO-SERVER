@@ -133,7 +133,16 @@ test('select-tests falls back to platform suite (excluding games) on shared infr
 test('test command supports --exclude-games, --retries, and --concurrency validation', () => {
   const valid = spawnSync(
     process.execPath,
-    ['scripts/test.cjs', '--list', '--concurrency', '4', '--retries', '1', '--filter', 'test-selection'],
+    [
+      'scripts/test.cjs',
+      '--list',
+      '--concurrency',
+      '4',
+      '--retries',
+      '1',
+      '--filter',
+      'test-selection',
+    ],
     { cwd: root, encoding: 'utf8' },
   );
   assert.equal(valid.status, 0, valid.stderr);
@@ -174,4 +183,14 @@ test('select-tests never schedules post-package desktop tests before packaging',
   assert.equal(plan.desktopMode, 'skip');
   assert.deepEqual(plan.desktopTests, []);
   assert.equal(plan.runInstallerTest, true);
+});
+
+test('mixed platform releases preserve real voice and screen checks on Windows', () => {
+  const plan = planForChangedFiles({
+    files: ['docs/MIGRACAO.md', 'src/lib/voice/sfu-session.ts', 'server/app.ts'],
+  });
+  assert.equal(plan.coreMode, 'platform');
+  assert.equal(plan.browserMode, 'release');
+  assert.equal(plan.desktopMode, 'release');
+  assert.equal(plan.includeGames, false);
 });

@@ -80,13 +80,42 @@ export function createIceProvider({
         (!('username' in item) || typeof item.username === 'string') &&
         (!('credential' in item) || typeof item.credential === 'string'),
     );
-    if (iceServers.length !== data.iceServers.length) throw new Error('Invalid TURN response');
+    if (
+      iceServers.length !== data.iceServers.length ||
+      !iceServers.some(
+        (s) =>
+          s.username?.trim() &&
+          s.credential?.trim() &&
+          s.urls.some((url) => /^turns?:[^\s]+$/i.test(url)),
+      )
+    )
+      throw new Error('Invalid TURN response');
     cache = { iceServers, expiresAt: now + ttl * 1000 };
     return { iceServers, turn: true };
   }
 
+  let state: 'untested' | 'ready' | 'failed' = 'untested';
   return {
-    configuration,
+    health: () =>
+      !enabled
+        ? 'disabled'
+        : !keyId || !token
+          ? 'unconfigured'
+          : cache && cache.expiresAt > Date.now() + 300000
+            ? 'ready'
+            : state === 'ready'
+              ? 'expired'
+              : state,
+    async configuration(signal?: AbortSignal) {
+      try {
+        const result = await configuration(signal);
+        if (result.turn) state = 'ready';
+        return result;
+      } catch (error) {
+        if (!signal?.aborted && !lifetime.signal.aborted) state = 'failed';
+        throw error;
+      }
+    },
     stop() {
       lifetime.abort();
       cache = undefined;

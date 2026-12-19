@@ -617,7 +617,11 @@ function computeBuildFlags(normalized, full) {
   return { changedAtalaia, changedSimilo, runInstallerTest };
 }
 
-function planFull({ includeGames, reason, buildFlags }) {
+function planFull({ includeGames, reason, buildFlags, files = [] }) {
+  // Unmapped files (including release docs) must not drop WebRTC from a voice release.
+  const release =
+    includeGames ||
+    files.some((file) => /^(src\/lib\/voice\/|server\/(ice|realtime-sfu)\.ts$)/.test(file));
   return {
     mode: includeGames ? 'full' : 'platform',
     docsOnly: false,
@@ -627,10 +631,10 @@ function planFull({ includeGames, reason, buildFlags }) {
     coreMode: includeGames ? 'full' : 'platform',
     coreFilter: '',
     coreTests: [],
-    browserMode: includeGames ? 'release' : 'platform',
+    browserMode: release ? 'release' : 'platform',
     browserFilter: '',
     browserTests: [],
-    desktopMode: includeGames ? 'release' : 'platform',
+    desktopMode: release ? 'release' : 'platform',
     desktopFilter: '',
     desktopTests: [],
     reasons: [reason],
@@ -655,6 +659,7 @@ function planForChangedFiles({
 
   if (full || !normalized.length) {
     return planFull({
+      files: normalized,
       includeGames: Boolean(includeGames),
       reason: full ? 'explicit-full' : 'no-changed-files',
       buildFlags: computeBuildFlags(normalized, true),
@@ -700,6 +705,7 @@ function planForChangedFiles({
       const versionOnly = versionOnlySet.has(file) || isVersionOnlyPackageBump(file, base, head);
       if (!versionOnly) {
         return planFull({
+          files: normalized,
           includeGames: touchedGames,
           reason: `full-trigger:${file}`,
           buildFlags,
@@ -709,6 +715,7 @@ function planForChangedFiles({
     }
     if (FULL_TRIGGER_PATTERNS.some((pattern) => pattern.test(file))) {
       return planFull({
+        files: normalized,
         includeGames: touchedGames,
         reason: `full-trigger:${file}`,
         buildFlags,
@@ -765,6 +772,7 @@ function planForChangedFiles({
 
     if (!matchedAny) {
       return planFull({
+        files: normalized,
         includeGames: touchedGames,
         reason: `unmapped:${file}`,
         buildFlags,

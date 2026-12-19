@@ -125,7 +125,12 @@ export function diagnosticPresentation(source: DiagnosticsSource) {
     telemetryJitter: t.jitterMs ? `${Math.round(t.jitterMs)} ms` : '—',
     telemetryPcState: t.pcState || '—',
     telemetryIceRoute: t.iceRoute || '—',
-    telemetryTurn: source.realtime.turn ? 'TURN disponível' : 'STUN direto',
+    telemetryTurn:
+      source.telemetry.telemetry?.iceRoute === 'TURN relay'
+        ? 'Relay TURN em uso'
+        : source.realtime.turn
+          ? 'Credenciais TURN recebidas'
+          : 'Sem credenciais TURN',
     telemetryAppVersion: source.version,
     telemetryPlayback: playback.label,
     telemetryVoiceReceivers: `${playback.count} de ${playback.expected}`,

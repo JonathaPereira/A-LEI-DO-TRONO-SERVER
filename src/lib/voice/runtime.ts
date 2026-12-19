@@ -3,6 +3,7 @@ import { createAudioPreferences } from './audio-preferences';
 import { createVoiceSettings } from './settings';
 import { createPushToTalk } from './push-to-talk';
 import { createCallQuality } from './quality';
+import { createVoiceHistory } from './voice-history';
 import { diagnosticReport } from './diagnostic-report';
 import { createMicrophone } from './microphone';
 import { createMicrophoneProcessor } from './microphone-processor';
@@ -68,6 +69,15 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
   const setVoiceProtection = desktop?.setVoiceProtection;
   const $ = (id: string) => document.getElementById(id);
   const storage = window.TronoStorage || window.localStorage;
+  const history = createVoiceHistory(storage, () => window.TronoAuth?.user?.id);
+  function note(event: Parameters<typeof history.record>[0]) {
+    history.record(
+      event,
+      voiceTransport.getSnapshot().mode,
+      realtime.getSnapshot().turn,
+      voiceTelemetry.getSnapshot().telemetry ?? undefined,
+    );
+  }
   let lastSfuError = '';
 
   const clampGain = clampAudioGain;
@@ -511,8 +521,29 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     setVoiceProtection: setVoiceProtection
       ? (active) => setVoiceProtection.call(desktop, active)
       : undefined,
-    onSample: async (snapshot, isCurrent) => {
-      if (!isCurrent()) return;
+    onSample: async (snapshot, isCurrent, packets) => {
+      if (!isCurrent() || !voiceCall.getSnapshot().joined) return;
+      history.record('sample', snapshot.transport, realtime.getSnapshot().turn, snapshot);
+      if (transportIsSfu()) {
+        const people = detailedPlayers();
+        for (const [key, sub] of sfuSubscriptions) {
+          if (sub.kind !== 'audio') continue;
+          const person = people.find((p) => p.id === sub.publisherId);
+          const active =
+            !!person?.joined &&
+            !person.muted &&
+            !person.serverMuted &&
+            !person.reconnecting &&
+            !controlState().deafened;
+          sfuSession.observeAudio(
+            key,
+            sub.pc,
+            packets.get(sub.pc) ?? NaN,
+            active,
+            performance.now(),
+          );
+        }
+      }
       const adapted = callQuality.sample(snapshot, performance.now());
       if (adapted) {
         await applyQualityToLiveMedia();
@@ -556,6 +587,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
                 ?.outgoing.getAudioTracks()
                 .find((t) => t.readyState === 'live'),
     onPublicationRetry: (kind, error, _attempt, done) => {
+      if (kind === 'audio') note('sfu-publish');
       if (errorField(error, 'code') === 'HIGH_BUDGET_BLOCKED') {
         realtime.restrictHighQuality();
       }
@@ -579,6 +611,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     onTrack: attachSfuRemoteTrack,
     onSubscriptionClosed: detachSfuRemoteMedia,
     onReady: (kind, receiving) => {
+      if (kind === 'audio') note('sfu-ready');
       if (receiving || lastSfuError.toLowerCase().includes(kind)) lastSfuError = '';
     },
     onRetry: reportSfuRetry,
@@ -1123,6 +1156,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     attempt,
   }: Parameters<Parameters<typeof createSfuSession>[0]['onRetry']>[0]) {
     const label = pub.kind === 'screen' ? 'Tela' : pub.kind === 'camera' ? 'Câmera' : 'Áudio';
+    if (pub.kind === 'audio') note(code === 'SFU_AUDIO_STALLED' ? 'stalled' : 'sfu-receive');
     lastSfuError = `${label}: ${code}`;
     if (pub.kind !== 'audio' && attempt >= 4) {
       setStatus(`${label} não conectou. A voz continua pelo SFU.`, 'warn');
@@ -1287,6 +1321,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     callStage.resetLayouts();
   }
   async function showJoinedCall() {
+    note('joined');
     updateVoiceBackgroundClass();
     void voiceTelemetry.syncPriority();
     voiceTelemetry.start();
@@ -1314,6 +1349,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     await watchLocalMicrophone(localStream);
   }
   function prepareLeaveUi() {
+    note('left');
     pushToTalk.releaseImmediate();
     void mediaFocus.reset();
     callQuality.reset();
@@ -1492,6 +1528,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
         availableRids: publicationsByKey.get(sub.key)?.rids ?? [],
       }));
     return diagnosticReport({
+      history: history.read(),
       version: window.TronoDesktop?.version || window.TronoNetwork.CLIENT_VERSION,
       platform: window.TronoDesktop ? 'Windows' : window.TronoAndroid ? 'Android' : 'Navegador',
       call: {
@@ -1903,13 +1940,15 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     closeSettings: () => toggleVoiceSettings(false),
     focusComposer: () => navigationView.focusComposer(),
     playTextSound: () => playCallSound('message', 'text'),
-    onDisconnected: (recovering) =>
+    onDisconnected: (recovering) => {
+      note(recovering ? 'reconnecting' : 'disconnected');
       setStatus(
         recovering
           ? 'Conexão instável. Mantendo a chamada e tentando reconectar por até 45 segundos…'
           : 'A conexão não foi recuperada. Entre na chamada novamente.',
         recovering ? 'warn' : 'error',
-      ),
+      );
+    },
   });
   window.TronoCallNavigation = navigation;
   const navigationView: ReturnType<typeof createCallNavigationView> = createCallNavigationView({

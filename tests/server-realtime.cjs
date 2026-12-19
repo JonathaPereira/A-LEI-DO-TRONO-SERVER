@@ -595,3 +595,28 @@ test('screen share subscriptions and set-layer use priorityOrdering none while c
     ridNotAvailable: 'asciibetical',
   });
 });
+
+test('TURN health rejects STUN-only provider success and exposes no credentials', async () => {
+  let valid = false;
+  const ice = createIceProvider({
+    enabled: true,
+    keyId: 'fixture',
+    token: 'fixture',
+    ttl: 600,
+    fetchImpl: async () =>
+      Response.json({
+        iceServers: valid
+          ? [{ urls: ['turns:example.test'], username: 'temporary', credential: 'secret' }]
+          : [{ urls: ['stun:example.test'] }],
+      }),
+  });
+  try {
+    await assert.rejects(ice.configuration());
+    assert.equal(ice.health(), 'failed');
+    valid = true;
+    await ice.configuration();
+    assert.equal(ice.health(), 'ready');
+  } finally {
+    ice.stop();
+  }
+});

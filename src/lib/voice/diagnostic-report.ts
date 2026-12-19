@@ -59,6 +59,7 @@ export interface ScreenShareDiagnosticInput {
 
 /** Only explicitly selected technical fields may leave the application. */
 interface DiagnosticInput {
+  history?: ReturnType<ReturnType<typeof import('./voice-history.ts').createVoiceHistory>['read']>;
   version?: unknown;
   platform?: unknown;
   call: Partial<
@@ -82,6 +83,7 @@ interface DiagnosticInput {
   screenShare?: ScreenShareDiagnosticInput | null;
 }
 export function diagnosticReport({
+  history,
   version,
   platform,
   call,
@@ -556,6 +558,7 @@ export function diagnosticReport({
         }
       : null,
   };
+  if (history) payload.voiceHistory = history;
   if (screenSection) payload.screenShare = screenSection;
   return JSON.stringify(payload, null, 2);
 }

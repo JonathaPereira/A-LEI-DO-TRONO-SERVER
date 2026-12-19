@@ -1,3 +1,9 @@
+M&N · A Lei do Trono — Windows & Android 3.0.6
+
+Novidades 3.0.6
+- Reconexão individual de voz no SFU e resposta adaptativa do vídeo à perda de áudio.
+- Diagnóstico com histórico local de até 120 eventos e indicação de uso de relay TURN.
+
 M&N · A Lei do Trono — Windows & Android 3.0.5
 
 Novidades 3.0.5:

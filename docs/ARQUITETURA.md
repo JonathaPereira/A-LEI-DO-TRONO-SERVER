@@ -134,6 +134,15 @@ licenças e créditos não são saídas descartáveis do build.
 
 ## Voz, captura e recursos avançados
 
+A telemetria reaproveita os relatórios WebRTC da chamada. A sessão SFU pode renovar
+uma recepção de áudio conectada após três amostras sem progresso por pelo menos 6 s,
+com intervalo mínimo de 30 s entre reparos do mesmo participante. Mute, reconexão
+e troca de peer invalidam a observação. O histórico local de voz guarda até 120
+registros por conta e entra no diagnóstico copiado pelo usuário, sem conteúdo de mídia.
+O backend consulta o provedor TURN a cada cinco minutos quando configurado, reutiliza
+credenciais válidas e expõe apenas o estado em `/health`. O uso efetivo de relay
+é identificado pelo par ICE selecionado no cliente.
+
 `src/lib/voice/runtime.ts` integra os donos existentes. Microfone,
 processamento de ruído, peers/P2P, SFU, reprodução, compartilhamento, qualidade e
 áudio por aplicativo mantêm suas responsabilidades. `microphone.ts` possui

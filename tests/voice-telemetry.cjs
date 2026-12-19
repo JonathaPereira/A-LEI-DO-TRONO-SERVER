@@ -218,7 +218,12 @@ test('screen/game audio never changes voice targets or contaminates voice diagno
 });
 
 test('SFU voice is sampled while a separate screen-audio peer is excluded', async (t) => {
-  const h = await setup(t),
+  let packets;
+  const h = await setup(t, {
+      onSample: async (_value, _current, counts) => {
+        packets = counts;
+      },
+    }),
     voice = h.attach('sfu-sub:p:audio');
   const screen = peer();
   h.connections.set('sfu-sub:p:screen-audio', screen);
@@ -230,6 +235,8 @@ test('SFU voice is sampled while a separate screen-audio peer is excluded', asyn
   assert.equal(h.telemetry.getSnapshot().rows.length, 1);
   assert.equal(h.telemetry.getSnapshot().telemetry.audioJitterMs, 5);
   assert.equal(screen.voice.jitterBufferTarget, null);
+  assert.equal(packets.get(voice), 200);
+  assert.equal(packets.has(screen), false);
 });
 
 test('unregistering a voice during getStats prevents late sampling from recreating its receive policy', async (t) => {

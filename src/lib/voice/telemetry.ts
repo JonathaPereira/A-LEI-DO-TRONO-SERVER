@@ -29,7 +29,11 @@ interface Options {
   getLocalVideo(): MediaStreamTrack | undefined;
   getResources?: () => Promise<unknown>;
   setVoiceProtection?: (active: boolean) => Promise<unknown>;
-  onSample(telemetry: MediaTelemetry, isCurrent: () => boolean): Promise<void>;
+  onSample(
+    telemetry: MediaTelemetry,
+    isCurrent: () => boolean,
+    packets: ReadonlyMap<VoicePeerConnection, number>,
+  ): Promise<void>;
   onChange(): void;
   now?: () => number;
   warn?: (error: unknown) => void;
@@ -696,6 +700,7 @@ export function createVoiceTelemetry(options: Options) {
       return;
     }
     const sampledReceivers = new Set<RTCRtpReceiver>();
+    const voicePackets = new Map<VoicePeerConnection, number>();
     let reportsAvailable = false;
     let gapEvents = 0,
       gapMs = 0,
@@ -835,6 +840,13 @@ export function createVoiceTelemetry(options: Options) {
           const packetLoss = loss(state, key, stat);
           lossLost += packetLoss.lost;
           lossTotal += packetLoss.total;
+          if (
+            kind === 'audio' &&
+            pcKey.startsWith('sfu-sub:') &&
+            pcKey.endsWith(':audio') &&
+            typeof stat.packetsReceived === 'number'
+          )
+            voicePackets.set(pc, (voicePackets.get(pc) ?? 0) + stat.packetsReceived);
           const receiver = kind === 'audio' ? voiceReceiver(pcKey, pc, stat) : null;
           if (receiver) {
             if (stat.playoutId) voicePlayoutIds.add(stat.playoutId);
@@ -881,7 +893,7 @@ export function createVoiceTelemetry(options: Options) {
             rttCount++;
           }
           const lc = stat.localCandidateId ? report.get(stat.localCandidateId) : undefined;
-          if (lc?.candidateType)
+          if (lc?.candidateType && iceRoute !== 'TURN relay')
             iceRoute =
               lc.candidateType === 'relay'
                 ? 'TURN relay'
@@ -1028,7 +1040,7 @@ export function createVoiceTelemetry(options: Options) {
       iceRoute,
       pcState,
     });
-    if (reportsAvailable) await options.onSample(telemetry, current);
+    if (reportsAvailable) await options.onSample(telemetry, current, voicePackets);
     if (current()) options.onChange();
   }
   function collect(): Promise<void> {

@@ -94,6 +94,7 @@ export class RealtimeSfuManager {
   private readonly pendingPublishers = new Map<string, Map<string, Set<object>>>();
   private readonly usageMeter: ReturnType<typeof createRealtimeUsage>;
   private readonly timer: NodeJS.Timeout;
+  private nextTurnProbe = 0;
   private lastPolicySignature = '';
   private lastRestrictionSignature = '';
   private enforcementRunning = false;
@@ -209,6 +210,7 @@ export class RealtimeSfuManager {
       month: p.month,
       maxParticipants: p.maxParticipants,
       estimateSafetyFactor: p.estimateSafetyFactor,
+      turnCredentials: this.ice.health(),
       turnConfigured: this.turnConfigured(),
       turnEnabled: this.settings.turnEnabled,
     };
@@ -270,6 +272,13 @@ export class RealtimeSfuManager {
   _tick(force = false) {
     if (this.closed) return;
     const now = Date.now();
+    // Independent of GitHub scheduling. The provider reuses valid credentials.
+    if (this.settings.turnEnabled && this.turnConfigured() && now >= this.nextTurnProbe) {
+      this.nextTurnProbe = now + 300000;
+      void this.ice.configuration().catch(() => {
+        if (!this.closed) console.warn('[voice] TURN credential check failed');
+      });
+    }
     this.usageMeter.advance(this._currentEgressBps(), now);
     if (force || now % 15000 < 5200) this.usageMeter.save(now);
     const currentPolicy = this.policy(),

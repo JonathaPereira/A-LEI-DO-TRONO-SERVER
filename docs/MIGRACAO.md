@@ -1,5 +1,9 @@
 # Reconstrução do frontend e Infraestrutura MeN Games
 
+Atualização **v3.0.6** — recuperação isolada da voz SFU, detecção de recepção parada,
+adaptação de vídeo sob pressão de áudio e histórico local limitado. O monitor distingue
+Render, Supabase e estado das credenciais TURN.
+
 Atualização **v3.0.5** (`codex/platform-improvements-3.0.5`): botão de download para Windows e
 Android no site (login e barra lateral, oculto nos apps nativos); correção do atualizador
 Android (`AndroidUpdater.java` + `android-updates.ts`) com fallback verificado por SHA-256 para
