@@ -184,8 +184,18 @@ export function createCallQuality(options: QualityOptions) {
           const q = getSnapshot().profile;
           if (kind === 'audio' || kind === 'screen-audio') {
             const targetBitrate = kind === 'screen-audio' ? 192000 : q.audioBitrate;
-            if (!force && parameters.encodings[0].maxBitrate === targetBitrate) return;
-            parameters.encodings[0].maxBitrate = targetBitrate;
+            const targetPriority = kind === 'audio' ? 'high' : undefined;
+            const enc = parameters.encodings[0] as RTCRtpEncodingParameters & {
+              networkPriority?: RTCPriorityType;
+            };
+            if (
+              !force &&
+              enc.maxBitrate === targetBitrate &&
+              (!targetPriority || enc.networkPriority === targetPriority)
+            )
+              return;
+            enc.maxBitrate = targetBitrate;
+            if (targetPriority) enc.networkPriority = targetPriority;
           } else if (kind === 'screen') {
             const targetDegradation =
               preferences.screenContent === 'detail' ? 'maintain-resolution' : 'maintain-framerate';

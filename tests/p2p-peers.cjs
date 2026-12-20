@@ -538,3 +538,35 @@ test('P2P screen offers do not inject forced bitrate SDP hints', async (t) => {
     'P2P offer should not rewrite SDP bitrate hints',
   );
 });
+
+test('P2P applies Opus FEC/mono only on the voice audio m-line and preserves stereo screen-audio', async (t) => {
+  const h = await setup(t, 'z');
+  const pc = h.peers.ensure('a');
+  const multiSdp =
+    'v=0\r\n' +
+    'm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n' +
+    'a=rtpmap:111 opus/48000/2\r\n' +
+    'm=video 9 UDP/TLS/RTP/SAVPF 96\r\n' +
+    'a=rtpmap:96 VP8/90000\r\n' +
+    'm=video 9 UDP/TLS/RTP/SAVPF 98\r\n' +
+    'a=rtpmap:98 H264/90000\r\n' +
+    'm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n' +
+    'a=rtpmap:111 opus/48000/2\r\n';
+  await h.peers.handleSignal({
+    fromId: 'a',
+    signalType: 'offer',
+    data: { type: 'offer', sdp: multiSdp },
+  });
+  const sections = (pc.remoteDescription?.sdp || '').split(/(?=m=)/);
+  const audioSections = sections.filter((s) => s.startsWith('m=audio'));
+  const videoSections = sections.filter((s) => s.startsWith('m=video'));
+  assert.equal(audioSections.length, 2);
+  assert.match(audioSections[0], /useinbandfec=1/);
+  assert.match(audioSections[0], /usedtx=0/);
+  assert.match(audioSections[0], /stereo=0/);
+  assert.doesNotMatch(audioSections[1], /stereo=0/);
+  assert.equal(videoSections.length, 2);
+  assert.doesNotMatch(videoSections[0], /x-google-start-bitrate=/);
+  assert.match(videoSections[1], /x-google-start-bitrate=/);
+});
+

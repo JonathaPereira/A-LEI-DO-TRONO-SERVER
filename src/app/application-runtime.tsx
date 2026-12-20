@@ -140,6 +140,20 @@ export function ApplicationRuntime() {
       console.error('[Application startup]', cause);
       setError(cause instanceof Error ? cause.message : 'Falha ao iniciar a interface.');
     });
+    const syncBackground = () => {
+      const bg = document.hidden || !document.hasFocus();
+      if (bg) document.documentElement.dataset.appBackground = 'true';
+      else delete document.documentElement.dataset.appBackground;
+    };
+    syncBackground();
+    window.addEventListener('focus', syncBackground);
+    window.addEventListener('blur', syncBackground);
+    document.addEventListener('visibilitychange', syncBackground);
+    return () => {
+      window.removeEventListener('focus', syncBackground);
+      window.removeEventListener('blur', syncBackground);
+      document.removeEventListener('visibilitychange', syncBackground);
+    };
   }, []);
   return error ? (
     <p className="application-load-error" role="alert">

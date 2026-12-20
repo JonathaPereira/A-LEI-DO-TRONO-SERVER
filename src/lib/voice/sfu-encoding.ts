@@ -50,17 +50,21 @@ export function screenEncodings(q: SfuSettings): RTCRtpEncodingParameters[] {
 export function screenStartupOffer(
   offer: RTCSessionDescriptionInit,
   bitrate: number,
+  options?: { videoIndex?: number },
 ): RTCSessionDescriptionInit {
   if (!offer?.sdp) return offer;
   const max = Math.round(bitrate / 1000),
     min = Math.min(500, Math.max(250, Math.round(max * 0.06))),
     start = Math.min(2500, Math.max(min, Math.round(max * 0.25)));
   const parts = offer.sdp.split(/(?=m=)/);
+  let videoSeen = 0;
   return {
     type: offer.type,
     sdp: parts
       .map((part) => {
         if (!part.startsWith('m=video')) return part;
+        const idx = videoSeen++;
+        if (options?.videoIndex !== undefined && idx !== options.videoIndex) return part;
         const ids = [...part.matchAll(/^a=rtpmap:(\d+) (?:VP8|VP9|H264|AV1)\/90000/gim)].map(
           (m) => m[1],
         );
@@ -87,15 +91,21 @@ export function screenStartupOffer(
 }
 // Enable Opus in-band FEC, disable DTX and keep microphone voice mono so packet loss or edge jitter
 // recovers cleanly instead of triggering robotic PLC; never applied to stereo screen-audio.
-export function voiceAudioSdp(desc: RTCSessionDescriptionInit): RTCSessionDescriptionInit {
+export function voiceAudioSdp(
+  desc: RTCSessionDescriptionInit,
+  options?: { firstAudioOnly?: boolean },
+): RTCSessionDescriptionInit {
   if (!desc?.sdp) return desc;
   const voiceHint = 'useinbandfec=1;usedtx=0;stereo=0;sprop-stereo=0';
   const parts = desc.sdp.split(/(?=m=)/);
+  let audioSeen = 0;
   return {
     type: desc.type,
     sdp: parts
       .map((part) => {
         if (!part.startsWith('m=audio')) return part;
+        const idx = audioSeen++;
+        if (options?.firstAudioOnly && idx > 0) return part;
         const ids = [...part.matchAll(/^a=rtpmap:(\d+) opus\/48000/gim)].map((m) => m[1]);
         for (const id of ids) {
           const re = new RegExp('^a=fmtp:' + id + ' ([^\\r\\n]*)', 'm');

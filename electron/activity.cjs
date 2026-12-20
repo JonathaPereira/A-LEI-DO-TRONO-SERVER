@@ -147,7 +147,7 @@ class DesktopActivity {
       }
     });
     child.once('close', fail);
-    this.timer = setInterval(() => this.scan(), 15000);
+    this.timer = setInterval(() => this.scan(), 30000);
     this.timer.unref();
     this.scan();
   }

@@ -5,6 +5,8 @@ import {
   detectHardwareScreenCodec,
   efficientHardwareScreenCodec,
   prioritizeScreenCodec,
+  screenStartupOffer,
+  voiceAudioSdp,
 } from './sfu-encoding.ts';
 
 type Status = 'connected' | 'reconnecting' | 'offer-timeout' | 'connection-timeout';
@@ -352,7 +354,10 @@ export function createP2pPeers(options: PeerOptions) {
         } catch {}
         if (!current(session)) return;
       }
-      await peer.setRemoteDescription(signal.data);
+      const tunedAudio = voiceAudioSdp(signal.data, { firstAudioOnly: true });
+      const screenBitrate = options.getScreenBitrate?.() ?? 8_000_000;
+      const remoteDesc = screenStartupOffer(tunedAudio, screenBitrate, { videoIndex: 1 });
+      await peer.setRemoteDescription(remoteDesc);
       if (!current(session)) return;
       if (!isOffer) clear(session, 'offer');
       if (isOffer) {

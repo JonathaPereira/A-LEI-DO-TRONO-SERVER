@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '3.0.6';
+export const APP_RELEASE_VERSION = '3.0.7';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -19,28 +19,28 @@ export interface ReleaseNotesEntry {
 export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
-  subtitle: 'Recuperação de voz e diagnóstico de rede.',
+  subtitle: 'Estabilidade de rotas e menor uso de CPU em segundo plano.',
   items: Object.freeze([
     Object.freeze({
-      id: 'voice-repair',
+      id: 'turn-persistence',
+      tag: 'Conexão',
+      title: 'Rotas TURN preservadas em reconexões',
+      description:
+        'Oscilações rápidas do servidor não perdem mais as credenciais TURN durante a chamada, e o SFU renova as rotas antes de reconectar.',
+    }),
+    Object.freeze({
+      id: 'p2p-resilience',
       tag: 'Chamada',
-      title: 'Recuperação individual de áudio',
+      title: 'Qualidade reforçada em fallback P2P',
       description:
-        'Se uma voz parar de chegar pelo SFU, o app tenta reconectar apenas esse áudio. A sala e a transmissão continuam ativas.',
+        'Voz com Opus FEC e prioridade de rede também no P2P, além da restauração automática da resolução da tela ao encerrar o transmissor nativo.',
     }),
     Object.freeze({
-      id: 'voice-priority',
-      tag: 'Transmissão',
-      title: 'Prioridade para a conversa',
+      id: 'background-cpu',
+      tag: 'Desempenho',
+      title: 'Menor uso de CPU em segundo plano e jogos',
       description:
-        'Com a qualidade adaptativa ligada, o vídeo reduz a carga mais cedo quando a voz sofre perda de pacotes ou variação de atraso.',
-    }),
-    Object.freeze({
-      id: 'voice-history',
-      tag: 'Diagnóstico',
-      title: 'Histórico técnico local',
-      description:
-        'Copiar diagnóstico inclui até 120 registros técnicos recentes da conta neste dispositivo. O histórico guarda métricas e horários, sem gravar conversas.',
+        'Animações e desfoques da janela principal pausam quando o app está em segundo plano, liberando recursos para jogos sem afetar a chamada.',
     }),
   ]),
 });

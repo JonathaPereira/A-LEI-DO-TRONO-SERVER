@@ -572,6 +572,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
       screen: qualityProfile().screen,
       ice: realtime.configuration('sfu'),
     }),
+    refreshIce: () => realtime.refreshIce(),
     createConnection: (config) => new RTCPeerConnection(config),
     request: (action, payload, timeout) => window.TronoNetwork.requestSfu(action, payload, timeout),
     wants: wantsSfuPublication,

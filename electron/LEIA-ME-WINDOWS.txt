@@ -1,3 +1,10 @@
+M&N · A Lei do Trono — Windows & Android 3.0.7
+
+Novidades 3.0.7:
+- Restauração automática das credenciais TURN/ICE após oscilações de conexão e renovação de rotas antes de reconectar no SFU.
+- Resiliência de voz e transmissão de tela no fallback P2P (Opus FEC, prioridade alta de voz e restauração da resolução da tela ao sair do transmissor nativo).
+- Redução do uso de CPU e GPU em segundo plano e durante jogos, preservando a qualidade das chamadas.
+
 M&N · A Lei do Trono — Windows & Android 3.0.6
 
 Novidades 3.0.6

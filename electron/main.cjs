@@ -124,8 +124,6 @@ const trace = (...values) => {
 // and keep D3D11 zero-copy capture active for hardware 1080p60 screen encoding.
 if (process.platform === 'win32') {
   app.commandLine.appendSwitch('disable-renderer-backgrounding');
-  app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
-  app.commandLine.appendSwitch('disable-background-timer-throttling');
   const existingFeatures = app.commandLine.getSwitchValue('enable-features');
   const d3d11Feature = 'MediaFoundationD3D11VideoCapture';
   app.commandLine.appendSwitch(
@@ -294,6 +292,9 @@ async function start() {
     trusted(event);
     const result = voicePriority.setActive(active);
     setVoicePowerSave(active === true);
+    if (window && !window.isDestroyed()) {
+      window.webContents.setBackgroundThrottling(active !== true);
+    }
     return result;
   });
   const workArea = screen.getPrimaryDisplay().workAreaSize;
@@ -322,7 +323,7 @@ async function start() {
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
-      backgroundThrottling: false,
+      backgroundThrottling: true,
     },
   });
   window.on('ready-to-show', () => {

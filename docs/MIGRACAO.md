@@ -1,5 +1,18 @@
 # Reconstrução do frontend e Infraestrutura MeN Games
 
+Atualização **v3.0.7** (`codex/voice-stability-cpu-opt`): estabilidade de conexão/rotas SFU e
+economia de CPU em segundo plano — restauração automática das credenciais ICE/TURN após reconexões
+transitórias de WebSocket durante chamadas (`realtime.ts`) e renovação de ICE antes de recuperar
+publicações/assinaturas SFU (`sfu-session.ts` + `runtime.ts`); restauração dos constraints da faixa
+de tela ao encerrar o transmissor `native-h264` (evitando travamento em 320×180 ao cair para P2P);
+Opus In-Band FEC (`useinbandfec=1;usedtx=0`) somente na m-line de voz, `screenStartupOffer` na m-line
+de tela e `networkPriority: 'high'` também no P2P (`p2p-peers.ts`, `sfu-encoding.ts`, `quality.ts`);
+e redução de CPU em repouso/segundo plano durante jogos trocando `stealthLaserFlow` para opacidade na
+GPU, pausando animações CSS e `backdrop-filter` via `html[data-app-background='true']`
+(`app-themes.css` + `application-runtime.tsx`), alternando `backgroundThrottling` dinamicamente por
+chamada no Electron (`electron/main.cjs`), removendo `backdrop-filter` do overlay transparente
+(`electron/overlay.cjs`) e espaçando a varredura de atividade para 30 s (`electron/activity.cjs`).
+
 Atualização **v3.0.6** — recuperação isolada da voz SFU, detecção de recepção parada,
 adaptação de vídeo sob pressão de áudio e histórico local limitado. O monitor distingue
 Render, Supabase e estado das credenciais TURN.

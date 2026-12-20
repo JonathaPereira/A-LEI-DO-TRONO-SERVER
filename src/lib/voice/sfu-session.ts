@@ -43,6 +43,7 @@ import {
 
 interface SfuOptions {
   getSettings(): SfuSettings;
+  refreshIce?(): Promise<void | null>;
   createConnection(config: RTCConfiguration): RTCPeerConnection;
   request(action: string, payload: Record<string, unknown>, timeout?: number): Promise<unknown>;
   wants(publication: SfuPublication): boolean;
@@ -218,6 +219,28 @@ export function createSfuSession(options: SfuOptions) {
     });
     return abortable(result, r.controller.signal);
   }
+  let reducedScreenTrack: MediaStreamTrack | null = null;
+  let reducedScreenSpec: { width: number; height: number; fps: number } | null = null;
+  function restoreReducedScreenTrack() {
+    const track = reducedScreenTrack;
+    const spec = reducedScreenSpec;
+    reducedScreenTrack = null;
+    reducedScreenSpec = null;
+    if (
+      track &&
+      spec &&
+      track.readyState === 'live' &&
+      typeof track.applyConstraints === 'function'
+    ) {
+      void track
+        .applyConstraints({
+          width: { ideal: spec.width },
+          height: { ideal: spec.height },
+          frameRate: { ideal: spec.fps },
+        })
+        .catch(() => {});
+    }
+  }
   function closePublication(kind: VoiceMediaKind, cancelRecovery = true): Promise<void> {
     if (cancelRecovery) publicationRecovery.cancel(kind);
     const token = publishTokens.get(kind);
@@ -226,8 +249,9 @@ export function createSfuSession(options: SfuOptions) {
     const cleanup = [...resources]
       .filter((r) => r.purpose === 'publish' && r.key === kind)
       .map(dispose);
-    if (kind === 'screen' && nativeScreen) {
-      cleanup.push(nativeScreen.stop());
+    if (kind === 'screen') {
+      if (nativeScreen) cleanup.push(nativeScreen.stop());
+      restoreReducedScreenTrack();
     }
     return Promise.allSettled(cleanup).then(() => {});
   }
@@ -267,6 +291,10 @@ export function createSfuSession(options: SfuOptions) {
     const ensure = () => {
       if (!current()) throw sfuCancelled();
     };
+    if (recovery && options.refreshIce) {
+      await options.refreshIce().catch(() => {});
+      ensure();
+    }
     const initialSettings = options.getSettings();
     const requestedScreenCodec = initialSettings.screenCodec ?? 'auto';
     if (kind === 'screen' && requestedScreenCodec === 'native-h264') {
@@ -285,6 +313,12 @@ export function createSfuSession(options: SfuOptions) {
         if (res.ok) {
           // Avoid duplicate 1080p60 WGC capture inside Chromium while native NVENC owns the stream.
           if (typeof track.applyConstraints === 'function') {
+            reducedScreenTrack = track;
+            reducedScreenSpec = {
+              width: initialSettings.screen.width,
+              height: initialSettings.screen.height,
+              fps: initialSettings.screen.fps,
+            };
             void track
               .applyConstraints({
                 width: { ideal: 320, max: 320 },
@@ -683,6 +717,7 @@ export function createSfuSession(options: SfuOptions) {
       if (!current()) return;
       void (async () => {
         if (refresh) await refreshPublications();
+        else if (options.refreshIce) await options.refreshIce().catch(() => {});
         if (epoch === generation && options.getSettings().enabled) await syncSubscriptions();
       })().catch(warn);
     }, delay);
@@ -867,6 +902,7 @@ export function createSfuSession(options: SfuOptions) {
     retryCounts.clear();
     for (const r of [...resources]) void dispose(r);
     void nativeScreen?.stop();
+    restoreReducedScreenTrack();
   }
   return {
     publications: publications as ReadonlyMap<VoiceMediaKind, SfuLocalPublication>,

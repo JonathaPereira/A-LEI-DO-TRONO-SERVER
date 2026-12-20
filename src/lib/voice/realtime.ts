@@ -48,7 +48,8 @@ export function createRealtimeConfiguration(options: RealtimeOptions) {
   let ice = defaultIce(),
     revision = 0,
     iceRevision = 0,
-    policyRevision = 0;
+    policyRevision = 0,
+    iceRestoreCall: number | null = null;
   let statusPending: Pending<RealtimeStatus> | undefined;
   let icePending: (Pending<void> & { call: number }) | undefined;
   let policyController = new AbortController();
@@ -113,12 +114,16 @@ export function createRealtimeConfiguration(options: RealtimeOptions) {
     })();
     return job.promise;
   }
-  function cancelIce() {
+  function clearIce(preserveRestore = false) {
+    if (!preserveRestore) iceRestoreCall = null;
     iceRevision++;
     icePending?.controller.abort();
     icePending = undefined;
     ice = defaultIce();
     update({ turn: false });
+  }
+  function cancelIce() {
+    clearIce(false);
   }
   function refreshIce(): Promise<void | null> {
     if (!options.connected()) return Promise.resolve(null);
@@ -146,6 +151,7 @@ export function createRealtimeConfiguration(options: RealtimeOptions) {
         if (!current()) return null;
         const parsed = readIceConfiguration(value);
         ice = parsed.configuration;
+        iceRestoreCall = null;
         update({ turn: parsed.turn });
       } catch (error) {
         if (current()) {
@@ -161,8 +167,10 @@ export function createRealtimeConfiguration(options: RealtimeOptions) {
   }
   function message(message: SocketMessage) {
     if (message.type === 'connection' && message.connected === false) {
+      const hadIce = snapshot.turn || !!icePending;
       invalidateStatus();
-      cancelIce();
+      clearIce(hadIce);
+      if (hadIce) iceRestoreCall = options.callGeneration();
       update({ status: null, error: 'Servidor desconectado' });
     } else if (message.type === 'realtime-status' && options.connected()) {
       try {
@@ -181,6 +189,11 @@ export function createRealtimeConfiguration(options: RealtimeOptions) {
       (message.type === 'connection' && message.connected === true)
     ) {
       void sync();
+      if (iceRestoreCall !== null) {
+        const restoreCall = iceRestoreCall;
+        iceRestoreCall = null;
+        if (restoreCall === options.callGeneration()) void refreshIce();
+      }
     }
   }
   function start() {

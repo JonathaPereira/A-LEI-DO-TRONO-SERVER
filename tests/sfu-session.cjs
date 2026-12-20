@@ -139,9 +139,13 @@ async function setup(t) {
     return { closed: true };
   };
   let request = base,
-    closed = (sub) => detached.push(sub);
+    closed = (sub) => detached.push(sub),
+    iceRefreshes = 0;
   const session = createSfuSession({
     getSettings: () => settings,
+    refreshIce: async () => {
+      iceRefreshes++;
+    },
     createConnection: () => {
       const pc = new Peer();
       pcs.push(pc);
@@ -179,6 +183,9 @@ async function setup(t) {
     warnings,
     watch,
     base,
+    get iceRefreshes() {
+      return iceRefreshes;
+    },
     onClosed(fn) {
       closed = fn;
     },
@@ -1054,4 +1061,81 @@ test('connected SFU repairs only sustained missing audio packets, ignoring mute 
   sample(11, 40000);
   sample(11, 45000);
   assert.equal(next.pc.closes, 0);
+});
+
+test('SFU publication recovery and subscription retry refresh ICE credentials before reconnecting', async (t) => {
+  const h = await setup(t);
+  const mic = new Track('audio');
+  const pub = await h.session.publish('audio', mic);
+  assert.equal(h.iceRefreshes, 0);
+
+  // Trigger publication recovery directly (e.g. after ICE failure)
+  await h.session.publish('audio', mic, true);
+  assert.equal(h.iceRefreshes, 1);
+
+  // Trigger subscription retry on connection failure
+  h.session.setPublications([metadata('audio', 'a1')]);
+  await h.session.syncSubscriptions();
+  const sub = h.session.subscriptions.get('peer:audio');
+  assert.ok(sub);
+  sub.pc.connectionState = 'failed';
+  sub.pc.onconnectionstatechange?.();
+  await h.advance(950);
+  assert.equal(h.iceRefreshes, 2);
+});
+
+test('native-h264 screen publish restores screen track constraints when closed or reset', async (t) => {
+  const h = await setup(t);
+  h.settings.screenCodec = 'native-h264';
+  const applied = [];
+  const screenTrack = new Track('video');
+  screenTrack.applyConstraints = async (c) => {
+    applied.push(c);
+  };
+  let listener = null;
+  const prevWin = globalThis.window;
+  globalThis.window = {
+    TronoDesktop: {
+      screenPublisher: {
+        probe: async () => ({ available: true, supported: true, encoders: ['NVENC'] }),
+        start: async () => {
+          queueMicrotask(() => {
+            listener?.({
+              event: 'sdp_offer',
+              sdp: 'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=mid:0\r\n',
+            });
+          });
+          return { ok: true };
+        },
+        setAnswer: async () => {
+          queueMicrotask(() => {
+            listener?.({ event: 'webrtc_state', state: 'connected' });
+          });
+          return { ok: true };
+        },
+        setBitrate: async () => ({ ok: true }),
+        requestKeyFrame: async () => ({ ok: true }),
+        stop: async () => ({ ok: true }),
+        onEvent: (fn) => {
+          listener = fn;
+          return () => {
+            if (listener === fn) listener = null;
+          };
+        },
+      },
+    },
+  };
+  t.after(() => {
+    globalThis.window = prevWin;
+  });
+  await h.session.publish('screen', screenTrack);
+  assert.equal(applied.length, 1);
+  assert.equal(applied[0].width.max, 320);
+  assert.equal(applied[0].height.max, 180);
+
+  await h.session.closePublication('screen');
+  assert.equal(applied.length, 2);
+  assert.equal(applied[1].width.ideal, 1920);
+  assert.equal(applied[1].height.ideal, 1080);
+  assert.equal(applied[1].frameRate.ideal, 60);
 });

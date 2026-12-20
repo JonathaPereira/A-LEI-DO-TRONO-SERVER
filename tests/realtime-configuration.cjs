@@ -402,3 +402,36 @@ test('a later successful refresh invalidates the previous policy guard, includin
   assert.equal(h.accepted[0].current(), false);
   assert(h.accepted[1].current());
 });
+
+test('transient socket disconnect during an active call restores TURN/ICE credentials on reconnect', async (t) => {
+  const h = await setup(t);
+  h.realtime.start();
+  await tick();
+  await h.realtime.refreshIce();
+  assert.equal(h.realtime.getSnapshot().turn, true);
+  assert.equal(h.state.iceRequests, 1);
+
+  h.state.connected = false;
+  h.emit({ type: 'connection', connected: false });
+  assert.equal(h.realtime.getSnapshot().turn, false);
+
+  h.state.connected = true;
+  h.emit({ type: 'connection', connected: true });
+  await tick();
+  await tick();
+  assert.equal(h.state.iceRequests, 2);
+  assert.equal(h.realtime.getSnapshot().turn, true);
+  assert(JSON.stringify(h.realtime.configuration('sfu')).includes('secret'));
+
+  // Leaving the call (generation changes) must not trigger stale ICE restore on later reconnect.
+  h.state.connected = false;
+  h.emit({ type: 'connection', connected: false });
+  h.state.call = 2;
+  h.state.connected = true;
+  h.emit({ type: 'connection', connected: true });
+  await tick();
+  await tick();
+  assert.equal(h.state.iceRequests, 2);
+  assert.equal(h.realtime.getSnapshot().turn, false);
+});
+
