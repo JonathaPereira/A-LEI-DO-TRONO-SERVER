@@ -6,6 +6,11 @@ Leia AGENTS.md e docs/MIGRACAO.md. Consulte arquitetura para os donos afetados e
 UX_COMUNICACAO para apresentação. Inspecione código e regressões antes de alterar.
 Preserve alterações existentes e use contribuição codex/. Commit, push, PR,
 instalação e deploy precisam de autorização compatível com a ação.
+Para novas versões sem derrubar chamadas ativas no Render, pré-valide em branch
+`codex/release-*` (dispara CI Windows e Android sem acionar o Render) e publique
+na `main` após aprovação; o job `deploy-render` em `windows-app.yml` aciona
+`RENDER_DEPLOY_HOOK` somente após publicar o instalador e apenas quando `server/`,
+`supabase/` ou `package*.json` mudarem.
 
 ## Skills e limites de teste
 

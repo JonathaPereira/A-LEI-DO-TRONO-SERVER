@@ -1,7 +1,7 @@
 name: Android app
 on:
   push:
-    branches: [main, codex/android-app]
+    branches: [main, codex/android-app, 'codex/release-*']
     paths:
       [
         'android/**',

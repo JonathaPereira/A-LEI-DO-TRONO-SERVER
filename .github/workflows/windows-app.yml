@@ -1,7 +1,7 @@
 name: Windows full app
 on:
   push:
-    branches: [main, codex/windows-app-foundation, 'codex/desktop-*', 'codex/next-*', 'codex/men-games-*']
+    branches: [main, codex/windows-app-foundation, 'codex/desktop-*', 'codex/next-*', 'codex/men-games-*', 'codex/release-*']
     paths:
       [
         '.gitattributes',
@@ -24,6 +24,10 @@ on:
         description: Publish the validated delivery to GitHub Releases and Surge automatically
         type: boolean
         default: true
+      force_render_deploy:
+        description: Trigger Render deploy hook after release publication even if server/ did not change
+        type: boolean
+        default: false
       extended_browser:
         description: Run every browser regression instead of fast smoke/release journeys
         type: boolean
@@ -341,3 +345,48 @@ jobs:
       release_tag: ${{ needs.windows.outputs.release_tag }}
     secrets:
       SURGE_TOKEN: ${{ secrets.SURGE_TOKEN }}
+
+  deploy-render:
+    name: Trigger Render deploy after release is live
+    needs: [windows, publish-surge]
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.force_render_deploy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Trigger Render Deploy Hook only when backend changed
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          BEFORE_SHA: ${{ github.event.before }}
+          FORCE_DEPLOY: ${{ github.event_name == 'workflow_dispatch' && inputs.force_render_deploy }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "RENDER_DEPLOY_HOOK secret not configured; skipping Render deploy trigger."
+            exit 0
+          fi
+          should_deploy="false"
+          if [ "$FORCE_DEPLOY" = "true" ]; then
+            should_deploy="true"
+            echo "Forced Render deploy requested via workflow_dispatch."
+          else
+            base="$BEFORE_SHA"
+            if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+              base="HEAD~1"
+            fi
+            changed=$(git diff --name-only "$base" HEAD -- server/ supabase/ package.json package-lock.json || true)
+            if [ -n "$changed" ]; then
+              should_deploy="true"
+              echo "Backend files changed since $base:"
+              echo "$changed"
+            else
+              echo "No backend files changed since $base; skipping Render restart so active calls stay uninterrupted."
+            fi
+          fi
+          if [ "$should_deploy" = "true" ]; then
+            curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK" >/dev/null
+            echo "Render deploy hook triggered successfully after release publication."
+          fi
