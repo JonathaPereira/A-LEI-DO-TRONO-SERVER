@@ -1,5 +1,6 @@
 import type { VoicePeerConnection } from '../../types/voice';
 import type {
+  CpuByProcess,
   MediaStat,
   VideoFreezeCause,
   VideoFreezeEvent,
@@ -99,6 +100,22 @@ function parsePriority(value: unknown): VoicePriority | null {
     return null;
   return Object.freeze({ active: item.active, status: item.status as VoicePriority['status'] });
 }
+function parseCpuByProcess(value: unknown): CpuByProcess | undefined {
+  const item = record(value);
+  if (
+    !item ||
+    !(['browser', 'renderer', 'gpu', 'utility'] as const).every(
+      (key) => typeof item[key] === 'number' && Number.isFinite(item[key]),
+    )
+  )
+    return undefined;
+  return Object.freeze({
+    browser: number(item.browser),
+    renderer: number(item.renderer),
+    gpu: number(item.gpu),
+    utility: number(item.utility),
+  });
+}
 function parseResources(value: unknown): VoiceResources | null {
   const item = record(value);
   if (
@@ -108,10 +125,12 @@ function parseResources(value: unknown): VoiceResources | null {
     )
   )
     return null;
+  const cpuByProcess = parseCpuByProcess(item.cpuByProcess);
   return Object.freeze({
     appCpuPercent: number(item.appCpuPercent),
     appMemoryMB: number(item.appMemoryMB),
     freeMemoryMB: number(item.freeMemoryMB),
+    ...(cpuByProcess ? { cpuByProcess } : {}),
   });
 }
 

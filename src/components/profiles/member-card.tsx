@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { MemberProfile, ProfileMediaKind } from '../../types/profiles';
 import { useFileUrl } from '../files/use-files';
+import { isAnimatedGifUrl } from '../../lib/desktop/gif-freezer';
 import { Avatar } from './avatar';
 import styles from './member-card.module.css';
 
@@ -34,7 +35,15 @@ function ProfileImage({ fileId, localUrl }: { fileId: string | null; localUrl?: 
   const url = localUrl || source?.url;
   const key = localUrl || (source?.url ? `${source.key}:${source.url}` : null);
   if (!url || !key || failed === key) return null;
-  return <img src={url} alt="" loading="lazy" onError={() => setFailed(key)} />;
+  return (
+    <img
+      src={url}
+      alt=""
+      loading="lazy"
+      data-gif={isAnimatedGifUrl(url) ? 'true' : undefined}
+      onError={() => setFailed(key)}
+    />
+  );
 }
 
 export function MemberCard({

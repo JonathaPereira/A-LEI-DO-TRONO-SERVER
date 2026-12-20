@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '3.0.7';
+export const APP_RELEASE_VERSION = '3.0.8';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -19,28 +19,28 @@ export interface ReleaseNotesEntry {
 export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
-  subtitle: 'Estabilidade de rotas e menor uso de CPU em segundo plano.',
+  subtitle: 'Atalhos de efeitos sonoros em jogos (Ctrl+Alt+1 a 6) e CPU mais leve em chamada.',
   items: Object.freeze([
     Object.freeze({
-      id: 'turn-persistence',
-      tag: 'Conexão',
-      title: 'Rotas TURN preservadas em reconexões',
+      id: 'soundboard-shortcuts',
+      tag: 'Novo · Passo a passo',
+      title: 'Atalhos de áudio durante jogos (Ctrl+Alt+1 a 6)',
       description:
-        'Oscilações rápidas do servidor não perdem mais as credenciais TURN durante a chamada, e o SFU renova as rotas antes de reconectar.',
+        '1) Abra Efeitos sonoros (ou clique em "Configurar atalhos" abaixo). 2) Escolha até 6 áudios do servidor nos slots Ctrl+Alt+1 a Ctrl+Alt+6 — ou clique na tecla para trocar (aceita Numpad). 3) Mantenha "Ativar atalhos em segundo plano (jogos)" ligado e dispare na call sem sair do jogo.',
     }),
     Object.freeze({
-      id: 'p2p-resilience',
-      tag: 'Chamada',
-      title: 'Qualidade reforçada em fallback P2P',
-      description:
-        'Voz com Opus FEC e prioridade de rede também no P2P, além da restauração automática da resolução da tela ao encerrar o transmissor nativo.',
-    }),
-    Object.freeze({
-      id: 'background-cpu',
+      id: 'voice-cpu-opt',
       tag: 'Desempenho',
-      title: 'Menor uso de CPU em segundo plano e jogos',
+      title: 'Menor uso de CPU em chamada sem perder qualidade',
       description:
-        'Animações e desfoques da janela principal pausam quando o app está em segundo plano, liberando recursos para jogos sem afetar a chamada.',
+        'Áudio do microfone sem processamento ocioso, limiter único compartilhado na amplificação, indicador de fala nativo do WebRTC e RNNoise pausado quando mutado (mantendo Push-to-Talk instantâneo).',
+    }),
+    Object.freeze({
+      id: 'background-gifs-sfu',
+      tag: 'Segundo plano',
+      title: 'GIFs pausados atrás de jogos e diagnóstico detalhado',
+      description:
+        'Avatares, banners e GIFs do chat congelam no 1º frame enquanto você joga (e no overlay), voltando a animar na hora ao retornar ao app. Diagnóstico agora detalha CPU por processo e bitrate real do transmissor nativo.',
     }),
   ]),
 });

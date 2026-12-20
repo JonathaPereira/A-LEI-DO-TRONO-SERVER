@@ -37,6 +37,7 @@ export interface SoundboardSnapshot extends Call {
   readonly accountId: string | null;
   readonly moderateFiles: boolean;
   readonly sounds: readonly SoundRecord[];
+  readonly catalogLoaded: boolean;
   readonly deleting: readonly string[];
   readonly open: boolean;
   readonly volume: number;
@@ -95,6 +96,7 @@ export function createSoundboard(options: Options) {
     deafened: false,
     roomId: null,
     sounds: empty,
+    catalogLoaded: false,
     deleting: empty,
     open: false,
     volume: readVolume(),
@@ -161,6 +163,7 @@ export function createSoundboard(options: Options) {
         accountId: source.accountId,
         moderateFiles: source.moderateFiles,
         sounds: empty,
+        catalogLoaded: false,
         deleting: empty,
         open: false,
         volume: readVolume(),
@@ -211,7 +214,10 @@ export function createSoundboard(options: Options) {
         throw Error('Paginação de efeitos inválida.');
       offset = page.nextOffset;
     }
-    update({ sounds: Object.freeze(list.filter((file) => !source.deleted[file.id])) });
+    update({
+      sounds: Object.freeze(list.filter((file) => !source.deleted[file.id])),
+      catalogLoaded: true,
+    });
   }
   async function playFile(file: SoundRecord, preview = false) {
     if (disposed || !source.accountId || source.deleted[file.id] || (!preview && !state.joined))

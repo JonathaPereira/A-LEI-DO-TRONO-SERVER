@@ -152,7 +152,7 @@ function buildOverlayHtml() {
     '.ov-voice-row{display:inline-flex;align-items:center;gap:7px;padding:3px 9px 3px 4px;border-radius:999px;background:rgba(16,17,22,0.86);border:1px solid rgba(255,255,255,0.08);transition:border-color 140ms ease,background 140ms ease}' +
     '.ov-voice-row.speaking{border-color:rgba(74,222,128,0.75);background:rgba(18,28,22,0.82)}' +
     '.ov-avatar{position:relative;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#2b2f3a;color:#e8d8b2;overflow:hidden;flex-shrink:0;font-weight:700}' +
-    '.ov-avatar img{width:100%;height:100%;object-fit:cover;display:block}' +
+    '.ov-avatar img,.ov-avatar canvas{width:100%;height:100%;object-fit:cover;display:block}' +
     '.ov-avatar-sm{width:24px;height:24px;font-size:10px;box-shadow:0 0 0 2px transparent;transition:box-shadow 120ms ease}' +
     '.ov-avatar-sm.speaking{box-shadow:0 0 0 2px #4ade80,0 0 10px rgba(74,222,128,0.55)}' +
     '.ov-avatar-xs{width:18px;height:18px;font-size:8px;border:1px solid rgba(16,17,22,0.9);margin-left:-4px}' +

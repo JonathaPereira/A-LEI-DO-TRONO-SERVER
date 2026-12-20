@@ -1,11 +1,115 @@
 'use strict';
-const { ipcRenderer } = require('electron');
+let ipcRenderer = null;
+try {
+  ({ ipcRenderer } = require('electron'));
+} catch {}
+
+const OVERLAY_AVATAR_CANVAS_SIZE = 48;
+const STATIC_AVATAR_CACHE_MAX = 64;
+const DIRECT_GIF_PATTERN = /\.gif(?:[?#]|$)/i;
+const DATA_GIF_PATTERN = /^data:image\/gif(?:[;,]|$)/i;
+const CONTENT_TYPE_GIF_PATTERN = /^image\/gif(?:;|$)/i;
+const DISPOSITION_GIF_PATTERN = /\.gif(?:["';\s]|$)/i;
+const staticAvatarCache = new Map();
 
 function safeImageSrc(value) {
   if (typeof value !== 'string' || !value || value.length > 4096) return null;
   try {
     const url = new URL(value);
     if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
+  } catch {}
+  return null;
+}
+
+function isGifUrl(value) {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.startsWith('data:image/png')) return false;
+  if (DATA_GIF_PATTERN.test(trimmed) || DIRECT_GIF_PATTERN.test(trimmed)) return true;
+  try {
+    const parsed = new URL(trimmed);
+    if (/\.gif$/i.test(parsed.pathname)) return true;
+    const contentType = parsed.searchParams.get('response-content-type');
+    if (contentType && CONTENT_TYPE_GIF_PATTERN.test(contentType.trim())) return true;
+    const disposition = parsed.searchParams.get('response-content-disposition');
+    if (disposition && DISPOSITION_GIF_PATTERN.test(disposition)) return true;
+  } catch {}
+  return false;
+}
+
+function readCachedAvatar(url) {
+  const cached = staticAvatarCache.get(url);
+  if (!cached) return null;
+  staticAvatarCache.delete(url);
+  staticAvatarCache.set(url, cached);
+  return cached;
+}
+
+function storeCachedAvatar(url, dataUrl) {
+  if (staticAvatarCache.has(url)) {
+    staticAvatarCache.delete(url);
+  } else if (staticAvatarCache.size >= STATIC_AVATAR_CACHE_MAX) {
+    const oldest = staticAvatarCache.keys().next().value;
+    if (oldest !== undefined) staticAvatarCache.delete(oldest);
+  }
+  staticAvatarCache.set(url, dataUrl);
+}
+
+function freezeAvatarImage(img, originalSrc, doc = document) {
+  if (!img || img.dataset?.ovFrozen === '1') return null;
+  if (!img.complete || img.naturalWidth <= 0 || img.naturalHeight <= 0) return null;
+  const cached = readCachedAvatar(originalSrc);
+  if (cached) {
+    if (img.dataset) img.dataset.ovFrozen = '1';
+    img.src = cached;
+    return 'data-url';
+  }
+  let canvas;
+  try {
+    canvas = doc.createElement('canvas');
+    canvas.width = OVERLAY_AVATAR_CANVAS_SIZE;
+    canvas.height = OVERLAY_AVATAR_CANVAS_SIZE;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const nw = img.naturalWidth;
+    const nh = img.naturalHeight;
+    const side = Math.min(nw, nh);
+    const sx = Math.floor((nw - side) / 2);
+    const sy = Math.floor((nh - side) / 2);
+    ctx.drawImage(
+      img,
+      sx,
+      sy,
+      side,
+      side,
+      0,
+      0,
+      OVERLAY_AVATAR_CANVAS_SIZE,
+      OVERLAY_AVATAR_CANVAS_SIZE,
+    );
+  } catch {
+    return null;
+  }
+  try {
+    const dataUrl = canvas.toDataURL('image/png');
+    if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+      storeCachedAvatar(originalSrc, dataUrl);
+      if (img.dataset) img.dataset.ovFrozen = '1';
+      img.src = dataUrl;
+      return 'data-url';
+    }
+  } catch {
+    /* Cross-origin image tainted canvas: keep the drawn static 48x48 canvas instead of animating. */
+  }
+  try {
+    if (img.parentNode) {
+      if (typeof img.replaceWith === 'function') {
+        img.replaceWith(canvas);
+      } else if (typeof img.parentNode.replaceChild === 'function') {
+        img.parentNode.replaceChild(canvas, img);
+      }
+      return 'canvas';
+    }
   } catch {}
   return null;
 }
@@ -17,21 +121,28 @@ function initials(name) {
   return (parts.length > 1 ? parts[0][0] + parts[1][0] : clean.slice(0, 2)).toUpperCase();
 }
 
-function createAvatar(person, sizeClass) {
-  const wrap = document.createElement('span');
+function createAvatar(person, sizeClass, doc = document) {
+  const wrap = doc.createElement('span');
   wrap.className = 'ov-avatar ' + sizeClass;
   if (person.speaking) wrap.classList.add('speaking');
   const src = safeImageSrc(person.avatarUrl);
   if (src) {
-    const img = document.createElement('img');
-    img.src = src;
+    const cachedStatic = readCachedAvatar(src);
+    const img = doc.createElement('img');
+    img.src = cachedStatic || src;
     img.alt = '';
     img.decoding = 'async';
     img.referrerPolicy = 'no-referrer';
+    if (cachedStatic && img.dataset) img.dataset.ovFrozen = '1';
     img.addEventListener('error', () => {
       img.remove();
       wrap.textContent = initials(person.name);
     });
+    if (!cachedStatic && isGifUrl(src)) {
+      const onLoad = () => freezeAvatarImage(img, src, doc);
+      img.addEventListener('load', onLoad, { once: true });
+      if (img.complete && img.naturalWidth > 0) onLoad();
+    }
     wrap.appendChild(img);
   } else {
     wrap.textContent = initials(person.name);
@@ -184,10 +295,23 @@ function renderOverlay(payload) {
 }
 
 let pendingPayload = null;
-ipcRenderer.on('mn:overlay-render', (_event, payload) => {
-  pendingPayload = payload;
-  if (document.readyState !== 'loading') renderOverlay(payload);
-});
-window.addEventListener('DOMContentLoaded', () => {
-  if (pendingPayload) renderOverlay(pendingPayload);
-});
+if (ipcRenderer && typeof window !== 'undefined') {
+  ipcRenderer.on('mn:overlay-render', (_event, payload) => {
+    pendingPayload = payload;
+    if (document.readyState !== 'loading') renderOverlay(payload);
+  });
+  window.addEventListener('DOMContentLoaded', () => {
+    if (pendingPayload) renderOverlay(pendingPayload);
+  });
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    createAvatar,
+    freezeAvatarImage,
+    isGifUrl,
+    renderOverlay,
+    safeImageSrc,
+    clearStaticAvatarCache: () => staticAvatarCache.clear(),
+  };
+}

@@ -25,11 +25,19 @@ export interface VoicePriority {
   readonly status: 'managed' | 'system' | 'waiting' | 'idle' | 'unavailable';
   readonly active: boolean;
 }
+export interface CpuByProcess {
+  readonly browser: number;
+  readonly renderer: number;
+  readonly gpu: number;
+  readonly utility: number;
+}
 export interface VoiceResources {
   readonly appCpuPercent: number;
   readonly appMemoryMB: number;
   readonly freeMemoryMB: number;
+  readonly cpuByProcess?: CpuByProcess;
 }
+export type DesktopResources = VoiceResources;
 export type VideoFreezeCause =
   | 'capture-interrupted'
   | 'encoder-stalled'

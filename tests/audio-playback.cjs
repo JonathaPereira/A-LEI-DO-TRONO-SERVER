@@ -421,3 +421,36 @@ test('screen-share audio defaults to 30% while voice defaults to 100%, and clear
   assert.equal(h.player.getGain('stream:peer-1'), 30);
   assert.equal(h.audios[0].volume, 0.3);
 });
+
+test('amplifying multiple participants shares one master limiter per AudioContext and disconnects it only on last close', async (t) => {
+  const h = await setup(t);
+  h.player.setVolume(200);
+  h.player.attach('a', track('a'));
+  h.player.attach('b', track('b'));
+  h.player.attach('c', track('c'));
+  await tick();
+  const ctx = h.contexts[0];
+  const limiters = ctx.nodes.filter((n) => n.kind === 'limiter');
+  const gains = ctx.nodes.filter((n) => n.kind === 'gain');
+  assert.equal(limiters.length, 1, 'should allocate exactly one shared master limiter');
+  assert.equal(gains.length, 3, 'each participant keeps an independent GainNode');
+  assert.equal(limiters[0].threshold.value, -3);
+  assert.equal(limiters[0].knee.value, 0);
+  assert.equal(limiters[0].ratio.value, 16);
+  assert.equal(limiters[0].attack.value, 0.002);
+  assert.equal(limiters[0].release.value, 0.08);
+  assert.equal(limiters[0].disconnected, 0);
+  // Removing two participants leaves the shared master limiter connected for the remaining participant.
+  h.player.remove('a');
+  h.player.remove('b');
+  assert.equal(limiters[0].disconnected, 0);
+  // Returning the last participant to direct playback disconnects the master limiter.
+  h.player.setVolume(100);
+  assert.equal(limiters[0].disconnected, 1);
+  // Amplifying again creates a fresh shared master limiter.
+  h.player.setVolume(180);
+  await tick();
+  const limitersAfter = ctx.nodes.filter((n) => n.kind === 'limiter');
+  assert.equal(limitersAfter.length, 2);
+  assert.equal(limitersAfter[1].disconnected, 0);
+});

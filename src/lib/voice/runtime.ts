@@ -182,6 +182,52 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     onChange: updateQualityUI,
     onStatus: applyRealtimeStatus,
   });
+  function remoteAudioReceiver(id: string): RTCRtpReceiver | null {
+    if (!id || id === meId()) return null;
+    const sub = sfuSubscriptions.get(sfuKey(id, 'audio'));
+    if (sub?.pc && sub.pc.connectionState !== 'closed') {
+      const receiver =
+        sub.pc
+          .getReceivers?.()
+          .find(
+            (r) =>
+              r.track?.kind === 'audio' &&
+              r.track.readyState === 'live' &&
+              (!sub.track || r.track === sub.track),
+          ) ??
+        sub.pc
+          .getReceivers?.()
+          .find((r) => r.track?.kind === 'audio' && r.track.readyState === 'live');
+      if (receiver) return receiver;
+    }
+    const pc = peers.get(id);
+    if (pc && pc.connectionState !== 'closed') {
+      const screen = pc._tronoScreenAudioTransceiver;
+      const audioReceiver =
+        pc._tronoAudioTransceiver?.receiver ??
+        pc.getTransceivers?.().find((tr) => tr !== screen && tr.receiver?.track?.kind === 'audio')
+          ?.receiver ??
+        pc
+          .getReceivers?.()
+          .find(
+            (r) =>
+              r !== screen?.receiver && r.track?.kind === 'audio' && r.track.readyState === 'live',
+          );
+      if (audioReceiver?.track?.readyState === 'live') return audioReceiver;
+    }
+    return null;
+  }
+  function getReceiverAudioLevel(id: string): number | null {
+    const receiver = remoteAudioReceiver(id);
+    if (!receiver || typeof receiver.getSynchronizationSources !== 'function') return null;
+    try {
+      const sources = receiver.getSynchronizationSources();
+      const level = sources?.[0]?.audioLevel;
+      return typeof level === 'number' && Number.isFinite(level) && level >= 0 ? level : 0;
+    } catch {
+      return null;
+    }
+  }
   const speakingIndicators: ReturnType<typeof createSpeakingIndicators> = createSpeakingIndicators({
     getSettings: () => ({
       enabled: voiceCall.getSnapshot().joined,
@@ -191,6 +237,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     }),
     getContext: ensureMediaAudioContext,
     createStream: (track) => new MediaStream([track]),
+    getReceiverAudioLevel,
     windowEvents: window,
     documentEvents: document,
     onChange: updateMediaIndicators,
@@ -207,6 +254,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
       deviceId: controlState().selectedInput,
       gain: controlState().microphoneVolume,
       muted: callControls.isMicrophoneMuted(),
+      pushToTalk: pushToTalk.getSnapshot().mode === 'ptt',
     }),
     getStream: ensureLocalStream,
     customSuppressionSupported: () => !!window.TronoNoise?.supported(ensureMediaAudioContext()),
@@ -792,6 +840,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
       }
     },
     onChange: () => {
+      callControls.syncMicrophoneMute();
       if (bound) {
         voiceSettings.refresh();
         refreshCallControls();

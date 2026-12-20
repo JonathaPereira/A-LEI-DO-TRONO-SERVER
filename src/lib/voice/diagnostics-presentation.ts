@@ -154,7 +154,11 @@ export function diagnosticPresentation(source: DiagnosticsSource) {
     telemetryConcealed: formatMetric(t.concealedPct, '%'),
     telemetryLocalLag: Math.round(snapshot.lagMs) + ' ms',
     telemetryResources: resources
-      ? `${resources.appCpuPercent}% CPU · ${resources.appMemoryMB} MB · ${resources.freeMemoryMB} MB livres`
+      ? `${resources.appCpuPercent}% CPU${
+          resources.cpuByProcess
+            ? ` (app ${resources.cpuByProcess.browser}% · ui ${resources.cpuByProcess.renderer}% · gpu ${resources.cpuByProcess.gpu}% · util ${resources.cpuByProcess.utility}%)`
+            : ''
+        } · ${resources.appMemoryMB} MB · ${resources.freeMemoryMB} MB livres`
       : 'Abra este painel no app Windows para medir recursos.',
   });
   const lines = snapshot.rows.map(

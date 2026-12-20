@@ -8,13 +8,15 @@ interface Options {
   getSettings(): Settings;
   getContext(): AudioContext | null | Promise<AudioContext | null>;
   createStream(track: MediaStreamTrack): MediaStream;
+  getReceiverAudioLevel?(id: string): number | null;
   windowEvents: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
   documentEvents: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
   onChange(): void;
   now?: () => number;
   warn?: (error: unknown) => void;
 }
-interface Meter {
+interface AnalyserMeter {
+  readonly kind: 'analyser';
   readonly context: AudioContext;
   readonly source: MediaStreamAudioSourceNode;
   readonly analyser: AnalyserNode;
@@ -23,6 +25,12 @@ interface Meter {
   lastVoice: number;
   timer: ReturnType<typeof setTimeout> | undefined;
 }
+interface ReceiverMeter {
+  readonly kind: 'receiver';
+  lastVoice: number;
+  timer: ReturnType<typeof setTimeout> | undefined;
+}
+type Meter = AnalyserMeter | ReceiverMeter;
 interface Entry {
   readonly id: string;
   readonly track: MediaStreamTrack;
@@ -65,6 +73,16 @@ export function createSpeakingIndicators(options: Options) {
     clearTimeout(meter.timer);
     meter.timer = undefined;
   }
+  function readReceiverLevel(id: string): number | null {
+    if (!options.getReceiverAudioLevel) return null;
+    try {
+      const level = options.getReceiverAudioLevel(id);
+      return typeof level === 'number' && Number.isFinite(level) && level >= 0 ? level : null;
+    } catch (error) {
+      warn(error);
+      return null;
+    }
+  }
   function syncListeners() {
     const active = entries.size > 0;
     if (active === listening) return;
@@ -94,13 +112,15 @@ export function createSpeakingIndicators(options: Options) {
     if (!meter) return;
     entry.meter = null;
     clearTimer(meter);
-    disconnect(meter.source);
-    disconnect(meter.analyser);
-    const binding = contexts.get(meter.context);
-    binding?.entries.delete(entry);
-    if (binding && !binding.entries.size) {
-      meter.context.removeEventListener('statechange', binding.onState);
-      contexts.delete(meter.context);
+    if (meter.kind === 'analyser') {
+      disconnect(meter.source);
+      disconnect(meter.analyser);
+      const binding = contexts.get(meter.context);
+      binding?.entries.delete(entry);
+      if (binding && !binding.entries.size) {
+        meter.context.removeEventListener('statechange', binding.onState);
+        contexts.delete(meter.context);
+      }
     }
   }
   function remove(id: string) {
@@ -113,14 +133,62 @@ export function createSpeakingIndicators(options: Options) {
   }
   function pause(entry: Entry, meter: Meter) {
     clearTimer(meter);
-    if (meter.connected) {
+    if (meter.kind === 'analyser' && meter.connected) {
       disconnect(meter.source);
       meter.connected = false;
     }
     meter.lastVoice = -Infinity;
     setSpeaking(entry.id, false);
   }
-  function update(entry: Entry) {
+  function startAnalyser(entry: Entry): Promise<void> {
+    const { id, track } = entry;
+    const request = (async () => {
+      let source: MediaStreamAudioSourceNode | undefined, analyser: AnalyserNode | undefined;
+      try {
+        const context = await options.getContext();
+        if (!current(entry)) return;
+        if (
+          !context ||
+          context.state === 'closed' ||
+          track.readyState !== 'live' ||
+          !options.getSettings().enabled
+        ) {
+          remove(id);
+          return;
+        }
+        source = context.createMediaStreamSource(options.createStream(track));
+        analyser = context.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.72;
+        entry.meter = {
+          kind: 'analyser',
+          context,
+          source,
+          analyser,
+          data: new Uint8Array(analyser.fftSize),
+          connected: false,
+          lastVoice: -Infinity,
+          timer: undefined,
+        };
+        bindContext(entry, context);
+        update(entry);
+      } catch (error) {
+        if (entry.meter) {
+          if (current(entry)) remove(id);
+        } else {
+          if (source) disconnect(source);
+          if (analyser) disconnect(analyser);
+          if (current(entry)) remove(id);
+        }
+        warn(error);
+      } finally {
+        entry.promise = null;
+      }
+    })();
+    entry.promise = request;
+    return request;
+  }
+  function update(entry: Entry, initialLevel?: number) {
     if (!current(entry) || !entry.meter) return;
     const meter = entry.meter,
       settings = options.getSettings();
@@ -128,13 +196,30 @@ export function createSpeakingIndicators(options: Options) {
     if (
       !settings.enabled ||
       entry.track.readyState !== 'live' ||
-      meter.context.state === 'closed'
+      (meter.kind === 'analyser' && meter.context.state === 'closed')
     ) {
       remove(entry.id);
       return;
     }
-    if (settings.hidden || meter.context.state !== 'running') {
+    if (settings.hidden || (meter.kind === 'analyser' && meter.context.state !== 'running')) {
       pause(entry, meter);
+      return;
+    }
+    if (meter.kind === 'receiver') {
+      const level = initialLevel !== undefined ? initialLevel : readReceiverLevel(entry.id);
+      if (level === null) {
+        entry.meter = null;
+        setSpeaking(entry.id, false);
+        if (current(entry)) void startAnalyser(entry);
+        return;
+      }
+      const stamp = now();
+      if (level > 0.015) meter.lastVoice = stamp;
+      setSpeaking(entry.id, stamp - meter.lastVoice < 300);
+      if (current(entry) && entry.meter === meter) {
+        const delay = !settings.foreground ? 500 : settings.lightMode ? 200 : 100;
+        meter.timer = setTimeout(() => update(entry), delay);
+      }
       return;
     }
     try {
@@ -176,7 +261,10 @@ export function createSpeakingIndicators(options: Options) {
       return Promise.resolve();
     }
     const previous = entries.get(id);
-    if (previous?.track === track && previous.meter?.context.state !== 'closed')
+    if (
+      previous?.track === track &&
+      (previous.meter?.kind === 'receiver' || previous.meter?.context.state !== 'closed')
+    )
       return previous.promise ?? Promise.resolve();
     remove(id);
     const entry: Entry = {
@@ -191,50 +279,17 @@ export function createSpeakingIndicators(options: Options) {
     entries.set(id, entry);
     track.addEventListener('ended', entry.onEnded);
     syncListeners();
-    const request = (async () => {
-      let source: MediaStreamAudioSourceNode | undefined, analyser: AnalyserNode | undefined;
-      try {
-        const context = await options.getContext();
-        if (!current(entry)) return;
-        if (
-          !context ||
-          context.state === 'closed' ||
-          track.readyState !== 'live' ||
-          !options.getSettings().enabled
-        ) {
-          remove(id);
-          return;
-        }
-        source = context.createMediaStreamSource(options.createStream(track));
-        analyser = context.createAnalyser();
-        analyser.fftSize = 256;
-        analyser.smoothingTimeConstant = 0.72;
-        entry.meter = {
-          context,
-          source,
-          analyser,
-          data: new Uint8Array(analyser.fftSize),
-          connected: false,
-          lastVoice: -Infinity,
-          timer: undefined,
-        };
-        bindContext(entry, context);
-        update(entry);
-      } catch (error) {
-        if (entry.meter) {
-          if (current(entry)) remove(id);
-        } else {
-          if (source) disconnect(source);
-          if (analyser) disconnect(analyser);
-          if (current(entry)) remove(id);
-        }
-        warn(error);
-      } finally {
-        entry.promise = null;
-      }
-    })();
-    entry.promise = request;
-    return request;
+    const initialLevel = readReceiverLevel(id);
+    if (initialLevel !== null) {
+      entry.meter = {
+        kind: 'receiver',
+        lastVoice: -Infinity,
+        timer: undefined,
+      };
+      update(entry, initialLevel);
+      return Promise.resolve();
+    }
+    return startAnalyser(entry);
   }
   function reset() {
     const retired = [...entries.values()],

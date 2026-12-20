@@ -348,3 +348,104 @@ test('runtime cleanup removes only its own facades and an old disposer cannot re
   assert.equal(old.supported(context()), false);
   await assert.rejects(old.create(context()), { name: 'AbortError' });
 });
+
+test('RNNoise filter exposes setPaused that posts pause/resume messages once per transition and ignores calls after destroy', async () => {
+  const f = fixture(),
+    ctx = context();
+  const filter = await f.owner.create(ctx);
+  assert.equal(typeof filter.setPaused, 'function');
+  filter.setPaused(false); // already unpaused -> no message
+  assert.deepEqual(f.nodes[0].messages, []);
+  filter.setPaused(true);
+  filter.setPaused(true); // deduplicated
+  filter.setPaused(false);
+  assert.deepEqual(f.nodes[0].messages, [
+    { type: 'pause', paused: true },
+    { type: 'pause', paused: false },
+  ]);
+  filter.destroy();
+  filter.setPaused(true);
+  assert.deepEqual(f.nodes[0].messages, [
+    { type: 'pause', paused: true },
+    { type: 'pause', paused: false },
+    'destroy',
+  ]);
+  f.owner.dispose();
+});
+
+test('RNNoise worklet skips WASM processFrame and outputs silence while paused, then resumes cleanly', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const source = fs
+    .readFileSync(path.resolve(__dirname, '../public/vendor/rnnoise/worklet.js'), 'utf8')
+    .replace(/^import\s+\{Rnnoise\}\s+from\s+['"]\.\/runtime\.js['"];?/m, '');
+  let Processor;
+  let processCalls = 0;
+  const Rnnoise = {
+    async loadBinary() {
+      return {
+        frameSize: 480,
+        createDenoiseState() {
+          return {
+            processFrame(frame) {
+              processCalls++;
+              for (let i = 0; i < frame.length; i++) frame[i] = frame[i] * 0.5;
+            },
+            destroy() {},
+          };
+        },
+      };
+    },
+  };
+  const posted = [];
+  vm.runInNewContext(source, {
+    Rnnoise,
+    Float32Array,
+    sampleRate: 48000,
+    AudioWorkletProcessor: class {
+      constructor() {
+        this.port = {
+          onmessage: null,
+          postMessage: (msg) => posted.push(msg),
+        };
+      }
+    },
+    registerProcessor(_name, ctor) {
+      Processor = ctor;
+    },
+  });
+  const proc = new Processor({ processorOptions: { wasmBinary: new ArrayBuffer(8) } });
+  await tick();
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].type, 'ready');
+  const block = () => {
+    const inp = new Float32Array(128).fill(0.5);
+    const out = new Float32Array(128).fill(0.99);
+    const alive = proc.process([[inp]], [[out]]);
+    return { alive, out };
+  };
+  // Running unpaused: 4 blocks = 512 samples -> 1 full 480-sample frame processed.
+  for (let i = 0; i < 4; i++) block();
+  assert.equal(processCalls, 1);
+  // Pause: subsequent blocks skip processFrame and output zeros immediately.
+  proc.port.onmessage({ data: { type: 'pause', paused: true } });
+  for (let i = 0; i < 8; i++) {
+    const { alive, out } = block();
+    assert.equal(alive, true);
+    assert(
+      out.every((v) => v === 0),
+      'paused output must be silent',
+    );
+  }
+  assert.equal(processCalls, 1, 'paused worklet must not run RNNoise inference');
+  // Unpause: resumes processing without leaking pre-pause buffered audio.
+  proc.port.onmessage({ data: { type: 'pause', paused: false } });
+  const firstAfterResume = block();
+  assert(
+    firstAfterResume.out.every((v) => v === 0),
+    'priming restarts cleanly without stale samples',
+  );
+  for (let i = 0; i < 4; i++) block();
+  assert(processCalls >= 2, 'inference resumes when unpaused');
+});

@@ -28,6 +28,7 @@ const { DesktopActivity } = require('./activity.cjs');
 const { DesktopPushToTalk } = require('./push-to-talk.cjs');
 const { createNotifications, notificationPayload } = require('./notifications.cjs');
 const { createGameOverlay } = require('./overlay.cjs');
+const { createSoundboardShortcuts } = require('./soundboard-shortcuts.cjs');
 const { GameAssets } = require('./game-assets.cjs');
 const atalaiaConfig = require('./atalaia-config.cjs');
 const { createNexusLauncher, nexusConfig } = require('./nexus.cjs');
@@ -66,6 +67,7 @@ let window,
   activity,
   pushToTalk,
   overlay,
+  soundboardShortcuts,
   activePresenceStatus = 'online';
 let remoteInput,
   remotePermit = null,
@@ -146,10 +148,12 @@ else {
   app.on('before-quit', () => {
     quitting = true;
     overlay?.dispose();
+    soundboardShortcuts?.dispose();
   });
   app.on('will-quit', () => {
     stopRemote();
     overlay?.dispose();
+    soundboardShortcuts?.dispose();
     globalShortcut.unregisterAll();
     applicationAudio?.stopAll();
     screenPublisher?.dispose();
@@ -373,12 +377,24 @@ async function start() {
     isMainFocused: () =>
       Boolean(window && !window.isDestroyed() && window.isFocused() && window.isVisible()),
     getDnd: () => activePresenceStatus === 'dnd',
-    getBlockedShortcuts: () => [],
+    getBlockedShortcuts: () => soundboardShortcuts?.getRegisteredAccelerators?.() || [],
     initialConfig: preferences.getOverlayConfig(),
     saveConfig: (next) => preferences.setOverlayConfig(next),
     onConfigChanged: (config) => {
       if (window && !window.isDestroyed()) window.webContents.send('mn:overlay-config', config);
     },
+  });
+  soundboardShortcuts = createSoundboardShortcuts({
+    globalShortcut,
+    isShortcutReserved: (acc) => acc === REMOTE_STOP || acc === overlay?.getConfig?.()?.shortcut,
+    onTrigger: (payload) => {
+      if (window && !window.isDestroyed())
+        window.webContents.send('mn:soundboard-shortcut-trigger', payload);
+    },
+  });
+  ipcMain.handle('mn:soundboard-shortcuts-set', (event, payload) => {
+    trusted(event);
+    return soundboardShortcuts.configure(payload);
   });
   const notifications = createNotifications({
     Notification,
@@ -454,14 +470,28 @@ async function start() {
     trusted(event);
     const metrics = app.getAppMetrics(),
       memory = process.getSystemMemoryInfo();
+    const buckets = { browser: 0, renderer: 0, gpu: 0, utility: 0 };
+    for (const row of metrics) {
+      const cpu = Number(row.cpu?.percentCPUUsage) || 0;
+      if (row.type === 'Browser') buckets.browser += cpu;
+      else if (row.type === 'Tab' || row.type === 'Renderer') buckets.renderer += cpu;
+      else if (row.type === 'GPU') buckets.gpu += cpu;
+      else buckets.utility += cpu;
+    }
+    const round1 = (value) => Math.round(value * 10) / 10;
     return {
-      appCpuPercent:
-        Math.round(metrics.reduce((sum, row) => sum + (row.cpu.percentCPUUsage || 0), 0) * 10) / 10,
+      appCpuPercent: round1(metrics.reduce((sum, row) => sum + (row.cpu.percentCPUUsage || 0), 0)),
       appMemoryMB: Math.round(
         metrics.reduce((sum, row) => sum + (row.memory.workingSetSize || 0), 0) / 1024,
       ),
       freeMemoryMB: Math.round(memory.free / 1024),
       voicePriority: voicePriority.snapshot(),
+      cpuByProcess: {
+        browser: round1(buckets.browser),
+        renderer: round1(buckets.renderer),
+        gpu: round1(buckets.gpu),
+        utility: round1(buckets.utility),
+      },
     };
   });
   applicationAudio = new ApplicationAudio(app, (data) => {

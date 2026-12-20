@@ -2,10 +2,25 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { createSoundboard } from '../../lib/soundboard/controller';
 import { decodeSound } from '../../lib/soundboard/decode';
+import {
+  createSoundboardShortcutsController,
+  formatAcceleratorLabel,
+  type SoundboardShortcutsDesktopBridge,
+} from '../../lib/soundboard/shortcuts';
 import type { FilesClient } from '../../lib/files/client';
 import type { NetworkClient } from '../../lib/socket/client';
 import type { PreferenceStorage } from '../../lib/storage/preferences';
 import { SoundboardView } from './view';
+
+interface DesktopSoundboardPort {
+  soundboardShortcuts?: SoundboardShortcutsDesktopBridge;
+  pushOverlayToast?(toast: {
+    key: string;
+    title: string;
+    body?: string;
+    force?: boolean;
+  }): Promise<unknown>;
+}
 
 interface Runtime extends Window {
   TronoFiles: FilesClient;
@@ -13,6 +28,7 @@ interface Runtime extends Window {
   TronoStorage: PreferenceStorage;
   TronoAuth: { open(mode: 'login'): void };
   TronoSocial?: { voiceJoined: boolean; deafened: boolean };
+  TronoDesktop?: DesktopSoundboardPort;
   TronoSoundboard?: object;
 }
 const installed = new WeakMap<Window, () => void>();
@@ -36,26 +52,114 @@ export function initializeSoundboard(target: Window, { ready = false } = {}) {
     confirm: (message) => target.confirm(message),
     warn: (error) => console.warn('[Soundboard]', error),
   });
+  const focusShortcutsListeners = new Set<() => void>();
+  const onFocusShortcuts = (listener: () => void) => {
+    focusShortcutsListeners.add(listener);
+    return () => {
+      focusShortcutsListeners.delete(listener);
+    };
+  };
   let restoreFocus = true,
     wasOpen = false,
     focus: HTMLElement | null = null,
-    disposed = false;
+    disposed = false,
+    prefetchingCatalog = false;
+  const shortcuts = createSoundboardShortcutsController({
+    storage: runtime.TronoStorage,
+    accountId: client.getSnapshot().accountId,
+    inCall: client.getSnapshot().joined,
+    desktopBridge: runtime.TronoDesktop?.soundboardShortcuts ?? null,
+    eventTarget: target,
+    onTrigger: ({ slot, fileId, accelerator, source }) => {
+      const triggerPlay = () => {
+        if (disposed) return;
+        const snapshot = client.getSnapshot();
+        if (!snapshot.joined || !snapshot.accountId) return;
+        const soundItem = snapshot.sounds.find((item) => item.id === fileId);
+        if (!soundItem) return;
+        client.play(fileId);
+        const label = soundItem.name.replace(/\.wav$/i, '');
+        const shouldToast = source === 'desktop' || doc.hidden || !doc.hasFocus();
+        if (shouldToast && runtime.TronoDesktop?.pushOverlayToast) {
+          const shortcutLabel = formatAcceleratorLabel(accelerator) || `Slot ${slot}`;
+          void runtime.TronoDesktop.pushOverlayToast({
+            key: 'soundboard-shortcut-' + slot,
+            title: 'Soundboard · ' + shortcutLabel,
+            body: label,
+          })?.catch(() => {});
+        }
+      };
+      if (client.getSnapshot().catalogLoaded) {
+        triggerPlay();
+      } else {
+        void client
+          .refresh()
+          .then(() => triggerPlay())
+          .catch(() => {});
+      }
+    },
+    onOpenRequest: () => {
+      if (disposed) return;
+      host.dataset.hover = 'false';
+      if (!client.getSnapshot().open) void client.open();
+      if (client.getSnapshot().open) {
+        focusShortcutsListeners.forEach((listener) => listener());
+      }
+    },
+  });
   const root = createRoot(host);
   const close = ({ restoreFocus: restore = true } = {}) => {
     restoreFocus = restore;
     client.close();
     restoreFocus = true;
   };
-  flushSync(() => root.render(<SoundboardView client={client} close={() => close()} />));
+  flushSync(() =>
+    root.render(
+      <SoundboardView
+        client={client}
+        shortcuts={shortcuts}
+        onFocusShortcuts={onFocusShortcuts}
+        close={() => close()}
+      />,
+    ),
+  );
+  const syncShortcutsFromClient = () => {
+    const snapshot = client.getSnapshot();
+    shortcuts.setAccount(snapshot.accountId);
+    shortcuts.setCallState(snapshot.joined);
+    shortcuts.syncCatalog(
+      snapshot.sounds.map((item) => item.id),
+      snapshot.catalogLoaded,
+    );
+    if (
+      snapshot.joined &&
+      snapshot.accountId &&
+      !snapshot.catalogLoaded &&
+      !prefetchingCatalog &&
+      shortcuts.getSnapshot().slots.some((slot) => Boolean(slot.fileId))
+    ) {
+      prefetchingCatalog = true;
+      void client
+        .refresh()
+        .catch(() => {})
+        .finally(() => {
+          prefetchingCatalog = false;
+        });
+    }
+  };
   const releaseView = client.subscribe(() => {
-    const open = client.getSnapshot().open;
+    const snapshot = client.getSnapshot();
+    const open = snapshot.open;
     if (open && !wasOpen)
       focus = doc.activeElement instanceof HTMLElement ? doc.activeElement : null;
     toggle.setAttribute('aria-expanded', String(open));
     doc.querySelector('[data-soundboard-open]')?.setAttribute('aria-expanded', String(open));
-    if (!open && wasOpen && restoreFocus && focus?.isConnected)
-      focus.focus({ preventScroll: true });
+    if (!open && wasOpen) {
+      shortcuts.cancelCapture();
+      if (restoreFocus && focus?.isConnected) focus.focus({ preventScroll: true });
+    }
     wasOpen = open;
+    syncShortcutsFromClient();
   });
   let hoverTimer: ReturnType<typeof setTimeout> | undefined;
   const open = () => client.open();
@@ -114,6 +218,11 @@ export function initializeSoundboard(target: Window, { ready = false } = {}) {
       roomId: runtime.TronoNetwork.currentRoom,
     });
   const escape = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && shortcuts.getSnapshot().capturingSlot !== null) {
+      event.preventDefault();
+      shortcuts.cancelCapture();
+      return;
+    }
     if (event.key === 'Escape' && client.getSnapshot().open) {
       event.preventDefault();
       close();
@@ -135,6 +244,7 @@ export function initializeSoundboard(target: Window, { ready = false } = {}) {
     if (disposed) return;
     client.start();
     call();
+    syncShortcutsFromClient();
     doc.addEventListener('click', clicked);
     doc.addEventListener('pointerover', over);
     doc.addEventListener('pointerout', out);
@@ -160,6 +270,8 @@ export function initializeSoundboard(target: Window, { ready = false } = {}) {
     observer.disconnect();
     unsubscribeNetwork();
     releaseView();
+    focusShortcutsListeners.clear();
+    shortcuts.dispose();
     client.dispose();
     flushSync(() => root.unmount());
     toggle.setAttribute('aria-expanded', 'false');

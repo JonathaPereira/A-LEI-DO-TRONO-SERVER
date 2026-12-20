@@ -5,6 +5,7 @@ import type { ChatAttachment } from '../../types/domain';
 import type { FilesClient } from '../../lib/files/client';
 import { formatFileSize } from '../../lib/files/client';
 import { openFile } from '../../lib/files/open';
+import { isAnimatedGifUrl } from '../../lib/desktop/gif-freezer';
 import { useFiles, useFileUrl } from './use-files';
 import { openAttachmentImage } from './image-viewer';
 
@@ -22,6 +23,7 @@ export function AttachmentContent({
   const deleted = file.deleted || Object.hasOwn(state.deleted, file.id);
   const image = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(file.mime);
   const source = useFileUrl(file.id, image && !deleted);
+  const gif = file.mime === 'image/gif' || isAnimatedGifUrl(source?.url);
   const key = `${state.epoch}:${file.id}`;
   const [status, setStatus] = useState<{ key: string; text: string } | null>(null);
   const [video, setVideo] = useState<{ key: string; url: string } | null>(null);
@@ -63,6 +65,8 @@ export function AttachmentContent({
               src={source.url}
               alt="Imagem anexada"
               loading="lazy"
+              decoding="async"
+              data-gif={gif ? 'true' : undefined}
               onError={() => notice('Não foi possível abrir a imagem.')}
             />
           )}
@@ -152,10 +156,14 @@ export function AttachmentContent({
 }
 
 export function Attachment(props: AttachmentProps) {
+  const isImage = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(props.file.mime);
   return (
     <div
-      className={`chat-attachment${['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(props.file.mime) ? ' image-attachment' : ''}`}
+      className={`chat-attachment${isImage ? ' image-attachment' : ''}`}
       data-attachment={props.file.id}
+      style={
+        isImage ? { contentVisibility: 'auto', containIntrinsicSize: 'auto 180px' } : undefined
+      }
     >
       <AttachmentContent key={props.file.id} {...props} />
     </div>

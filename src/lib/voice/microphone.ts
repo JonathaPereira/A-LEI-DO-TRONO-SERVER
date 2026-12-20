@@ -85,19 +85,21 @@ export function createMicrophone({
   }
   function mute(capture: MicrophoneCapture | null, muted: boolean) {
     if (!capture) return;
-    const enabled = !muted && getSettings().gain > 0;
+    const settings = getSettings();
+    const enabled = !muted && settings.gain > 0;
     for (const track of capture.rawStream.getAudioTracks()) track.enabled = enabled;
     capture.outgoingTrack.enabled = enabled;
     if (capture.processor?.track) capture.processor.track.enabled = enabled;
+    capture.processor?.setPaused?.(muted && !settings.pushToTalk);
   }
   function outgoingTrack(resource: Pick<Resource, 'rawStream' | 'processor'>) {
     const { processor, rawStream } = resource;
     // Native/off at unity gain can stay on WebRTC's capture path. Custom gain
     // and RNNoise still use the same owned graph, without reopening the device.
-    return processor?.ctx.state === 'running' &&
-      !(processor.rawAtUnity && getSettings().gain === 100)
-      ? processor.track
-      : rawStream.getAudioTracks()[0];
+    const needsProcessed =
+      processor?.ctx.state === 'running' && !(processor.rawAtUnity && getSettings().gain === 100);
+    if (needsProcessed && !processor.track) processor.setGain(getSettings().gain);
+    return needsProcessed && processor.track ? processor.track : rawStream.getAudioTracks()[0];
   }
   function attach(capture: MicrophoneCapture): MediaStream {
     const stream = getStream();
@@ -169,10 +171,10 @@ export function createMicrophone({
         candidate = await open(true);
         ensureCurrent();
       }
+      candidate.processor?.setGain(getSettings().gain);
       const track = outgoingTrack(candidate);
       if (!track || track.readyState !== 'live')
         throw new Error('Nenhuma trilha de microfone foi recebida.');
-      candidate.processor?.setGain(getSettings().gain);
       const capture = Object.freeze({
         rawStream: candidate.rawStream,
         processor: candidate.processor,
@@ -220,6 +222,13 @@ export function createMicrophone({
     const stream = attach(next);
     update({ capture: next });
     await onTrackChanged({ stream, track, reason: 'resume', isCurrent: current });
+    if (
+      current() &&
+      owner.processor?.rawAtUnity &&
+      getSettings().gain === 100 &&
+      track === owner.rawStream.getAudioTracks()[0]
+    )
+      owner.processor.releaseGraph?.();
   }
   function stop() {
     generation++;

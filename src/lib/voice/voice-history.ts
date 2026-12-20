@@ -81,6 +81,16 @@ export function createVoiceHistory(
         last = at;
         degraded = bad;
       } else if (event === 'joined') last = -Infinity;
+      else if (event === 'sfu-ready') {
+        const prev = entries[entries.length - 1];
+        if (
+          prev?.event === 'sfu-ready' &&
+          prev.at !== null &&
+          at - prev.at >= 0 &&
+          at - prev.at < 5000
+        )
+          return;
+      }
       entries.push(
         sanitize({
           at,

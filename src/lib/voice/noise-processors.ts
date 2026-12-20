@@ -141,6 +141,7 @@ export function createNoiseProcessors(options: Options) {
     const node = options.createNode(context, engine, binary);
     let highpass: BiquadFilterNode | undefined,
       stopped = false,
+      paused = false,
       published = false;
     let failure: Error | undefined;
     let rejectReady: (error: Error) => void = () => {};
@@ -152,6 +153,12 @@ export function createNoiseProcessors(options: Options) {
             : 'O processamento RNNoise foi interrompido.',
         ),
       );
+    const setPaused = (value: boolean) => {
+      const next = !!value;
+      if (stopped || paused === next) return;
+      paused = next;
+      attempt(() => node.port.postMessage({ type: 'pause', paused: next }));
+    };
     const destroy = () => {
       if (stopped) return;
       stopped = true;
@@ -206,7 +213,12 @@ export function createNoiseProcessors(options: Options) {
       if (failure) throw failure;
       if (disposed) throw cancelled();
       published = true;
-      return Object.freeze({ ...(highpass ? { input: highpass } : {}), node, destroy });
+      return Object.freeze({
+        ...(highpass ? { input: highpass } : {}),
+        node,
+        ...(engine === 'rnnoise' ? { setPaused } : {}),
+        destroy,
+      });
     } catch (error) {
       destroy();
       throw error;

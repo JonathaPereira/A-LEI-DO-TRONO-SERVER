@@ -126,40 +126,62 @@ async function setup(t) {
 }
 
 test('desktop native unity bypasses the graph; custom gain and mute reuse the same capture', async (t) => {
-  const h = await setup(t), raw = track(), processed = processor('native');
+  const h = await setup(t),
+    raw = track(),
+    processed = processor('native');
   processed.rawAtUnity = true;
   h.open(async () => stream(raw));
   h.process(async () => processed);
   await h.mic.acquire();
   assert.equal(h.mic.getSnapshot().capture.outgoingTrack, raw);
-  h.settings.gain = 180; h.mic.setGain(180); await h.mic.refresh();
+  h.settings.gain = 180;
+  h.mic.setGain(180);
+  await h.mic.refresh();
   assert.equal(h.mic.getSnapshot().capture.outgoingTrack, processed.track);
-  h.settings.gain = 0; h.mic.setGain(0);
-  assert.equal(raw.enabled, false); assert.equal(processed.track.enabled, false);
-  h.settings.muted = true; h.mic.setMuted(true);
-  h.settings.gain = 100; h.mic.setGain(100); await h.mic.refresh();
+  h.settings.gain = 0;
+  h.mic.setGain(0);
+  assert.equal(raw.enabled, false);
+  assert.equal(processed.track.enabled, false);
+  h.settings.muted = true;
+  h.mic.setMuted(true);
+  h.settings.gain = 100;
+  h.mic.setGain(100);
+  await h.mic.refresh();
   assert.equal(h.mic.getSnapshot().capture.outgoingTrack, raw);
   assert.equal(raw.enabled, false);
-  h.settings.muted = false; h.mic.setMuted(false);
+  h.settings.muted = false;
+  h.mic.setMuted(false);
   assert.equal(raw.enabled, true);
   assert.equal(h.requests.length, 1);
-  assert.equal(processed.stops, 0); assert.equal(h.camera.stops, 0);
+  assert.equal(processed.stops, 0);
+  assert.equal(h.camera.stops, 0);
 });
 
 test('a gain refresh invalidates publication of a superseded microphone track', async (t) => {
-  const h = await setup(t), raw = track(), processed = processor('native'), gate = deferred();
+  const h = await setup(t),
+    raw = track(),
+    processed = processor('native'),
+    gate = deferred();
   processed.rawAtUnity = true;
-  h.open(async () => stream(raw)); h.process(async () => processed);
+  h.open(async () => stream(raw));
+  h.process(async () => processed);
   await h.mic.acquire();
   let pending;
-  h.publish(async change => { pending = change; await gate.promise; });
-  h.settings.gain = 180; h.mic.setGain(180);
+  h.publish(async (change) => {
+    pending = change;
+    await gate.promise;
+  });
+  h.settings.gain = 180;
+  h.mic.setGain(180);
   const first = h.mic.refresh();
   assert.equal(pending.isCurrent(), true);
   h.publish(async () => {});
-  h.settings.gain = 100; h.mic.setGain(100); await h.mic.refresh();
+  h.settings.gain = 100;
+  h.mic.setGain(100);
+  await h.mic.refresh();
   assert.equal(pending.isCurrent(), false);
-  gate.resolve(); await first;
+  gate.resolve();
+  await first;
   assert.equal(h.output.getAudioTracks()[0], raw);
   assert.equal(h.requests.length, 1);
 });
@@ -411,4 +433,84 @@ test('observer failures and repeated disposal cannot leak resources or reopen de
   assert.equal(h.camera.stops, 0);
   await assert.rejects(h.mic.acquire(), { code: 'VOICE_CANCELLED' });
   assert.equal(h.requests.length, 1);
+});
+
+test('lazy desktop rawAtUnity processor builds graph on demand and releases it on return to 100% without reopening mic', async (t) => {
+  const h = await setup(t);
+  const raw = track();
+  let builtCount = 0;
+  let releasedCount = 0;
+  let currentTrack;
+  const lazyProcessor = {
+    ctx: { state: 'running' },
+    get track() {
+      return currentTrack;
+    },
+    mode: 'native',
+    rawAtUnity: true,
+    stops: 0,
+    setGain(percent) {
+      if (percent !== 100 && !currentTrack) {
+        builtCount++;
+        currentTrack = track();
+      }
+    },
+    releaseGraph() {
+      if (currentTrack) {
+        releasedCount++;
+        currentTrack.stop();
+        currentTrack = undefined;
+      }
+    },
+    stop() {
+      this.stops++;
+      currentTrack?.stop();
+      currentTrack = undefined;
+    },
+  };
+  h.open(async () => stream(raw));
+  h.process(async () => lazyProcessor);
+  await h.mic.acquire();
+  assert.equal(h.mic.getSnapshot().capture.outgoingTrack, raw);
+  assert.equal(builtCount, 0);
+  h.settings.gain = 180;
+  h.mic.setGain(180);
+  await h.mic.refresh();
+  assert.equal(builtCount, 1);
+  assert.equal(h.mic.getSnapshot().capture.outgoingTrack, currentTrack);
+  assert.equal(h.requests.length, 1);
+  h.settings.gain = 100;
+  h.mic.setGain(100);
+  await h.mic.refresh();
+  assert.equal(h.mic.getSnapshot().capture.outgoingTrack, raw);
+  assert.equal(releasedCount, 1);
+  assert.equal(currentTrack, undefined);
+  assert.equal(lazyProcessor.stops, 0);
+  assert.equal(h.requests.length, 1);
+});
+
+test('muting pauses RNNoise in VAD mode but keeps RNNoise active in Push-to-Talk mode', async (t) => {
+  const h = await setup(t);
+  const raw = track();
+  const processed = processor('rnnoise');
+  const pausedHistory = [];
+  processed.setPaused = (paused) => pausedHistory.push(paused);
+  h.open(async () => stream(raw));
+  h.process(async () => processed);
+  await h.mic.acquire();
+  assert.equal(pausedHistory.at(-1), false);
+  // Muting in VAD mode pauses RNNoise.
+  h.settings.muted = true;
+  h.settings.pushToTalk = false;
+  h.mic.setMuted(true);
+  assert.equal(pausedHistory.at(-1), true);
+  // Unmuting in VAD mode resumes RNNoise.
+  h.settings.muted = false;
+  h.mic.setMuted(false);
+  assert.equal(pausedHistory.at(-1), false);
+  // Muting (key released) in PTT mode keeps RNNoise unpaused so speech starts are never clipped.
+  h.settings.muted = true;
+  h.settings.pushToTalk = true;
+  h.mic.setMuted(true);
+  assert.equal(pausedHistory.at(-1), false);
 });

@@ -349,3 +349,45 @@ test('voice history bounds, reloads and sanitizes technical samples', async () =
   assert.ok(!JSON.stringify(restored).includes('private'));
   assert.deepEqual(createVoiceHistory(storage, () => 'b').read(), []);
 });
+
+test('voice history deduplicates consecutive sfu-ready events within 5000 ms', async () => {
+  const { createVoiceHistory } = await import('../src/lib/voice/voice-history.ts');
+  const values = new Map(),
+    storage = { getItem: (k) => values.get(k), setItem: (k, v) => values.set(k, v) };
+  const h = createVoiceHistory(storage, () => 'a');
+  h.record('joined', 'sfu', false, undefined, 1000);
+  h.record('sfu-ready', 'sfu', false, undefined, 1500);
+  h.record('sfu-ready', 'sfu', false, undefined, 2500); // within 5000 ms -> deduplicated
+  h.record('sfu-ready', 'sfu', false, undefined, 6499); // still within 5000 ms -> deduplicated
+  h.record('sfu-ready', 'sfu', false, undefined, 6500); // >= 5000 ms -> recorded
+  h.record('reconnecting', 'sfu', false, undefined, 7000);
+  h.record('sfu-ready', 'sfu', false, undefined, 7500); // non-consecutive -> recorded
+  const events = h.read().map((e) => [e.event, e.at]);
+  assert.deepEqual(events, [
+    ['joined', 1000],
+    ['sfu-ready', 1500],
+    ['sfu-ready', 6500],
+    ['reconnecting', 7000],
+    ['sfu-ready', 7500],
+  ]);
+});
+
+test('diagnosticPresentation formats cpuByProcess when present and preserves existing format when absent', async () => {
+  const { diagnosticPresentation: present } = await presentation;
+  const state = source();
+  state.telemetry.resources = { appCpuPercent: 12, appMemoryMB: 300, freeMemoryMB: 4000 };
+  assert.equal(present(state).fields.telemetryResources, '12% CPU · 300 MB · 4000 MB livres');
+  state.telemetry.resources = {
+    appCpuPercent: 12.5,
+    appMemoryMB: 300,
+    freeMemoryMB: 4000,
+    cpuByProcess: { browser: 1.5, renderer: 6.0, gpu: 4.0, utility: 1.0 },
+  };
+  const formatted = present(state).fields.telemetryResources;
+  assert.match(formatted, /12\.5% CPU/);
+  assert.match(formatted, /1\.5%/);
+  assert.match(formatted, /6%/);
+  assert.match(formatted, /4%/);
+  assert.match(formatted, /1%/);
+  assert.match(formatted, /300 MB · 4000 MB livres/);
+});

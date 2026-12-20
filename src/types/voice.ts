@@ -21,6 +21,8 @@ export interface MicrophoneProcessor {
   nativeSuppression?: boolean;
   rawAtUnity?: boolean;
   setGain(percent: number): void;
+  setPaused?(paused: boolean): void;
+  releaseGraph?(): void;
   stop(): void;
 }
 export interface MicrophoneCapture {
@@ -39,10 +41,12 @@ export interface MicrophoneSettings {
   readonly deviceId: string;
   readonly gain: number;
   readonly muted: boolean;
+  readonly pushToTalk?: boolean;
 }
 export interface NoiseFilter {
   readonly input?: AudioNode;
   readonly node: AudioNode;
+  setPaused?(paused: boolean): void;
   destroy(): void;
 }
 

@@ -141,17 +141,23 @@ async function setup(t) {
 
 test('desktop native/off and native fallback allow raw unity; RNNoise and browser processing do not', async (t) => {
   const h = await setup(t);
-  h.dependencies.desktop = true; h.options.nativeOnly = true;
+  h.dependencies.desktop = true;
+  h.options.nativeOnly = true;
   let processor = await h.create();
-  assert.equal(processor.rawAtUnity, true); processor.stop();
+  assert.equal(processor.rawAtUnity, true);
+  processor.stop();
   h.options.nativeOnly = false;
   processor = await h.create();
-  assert.equal(processor.mode, 'rnnoise'); assert.equal(processor.rawAtUnity, false);
-  h.fail(); await tick();
-  assert.equal(processor.rawAtUnity, true); processor.stop();
+  assert.equal(processor.mode, 'rnnoise');
+  assert.equal(processor.rawAtUnity, false);
+  h.fail();
+  await tick();
+  assert.equal(processor.rawAtUnity, true);
+  processor.stop();
   h.options.enabled = false;
   processor = await h.create();
-  assert.equal(processor.rawAtUnity, true); processor.stop();
+  assert.equal(processor.rawAtUnity, true);
+  processor.stop();
   h.dependencies.desktop = false;
   processor = await h.create();
   assert.equal(processor.rawAtUnity, false);
@@ -286,4 +292,109 @@ test('graph connection failures release the destination and disconnect construct
   assert.equal(h.output.stops, 1);
   assert.equal(h.source.disconnects, 1);
   assert.equal(h.ctx.state, 'running');
+});
+
+test('desktop rawAtUnity at 100% gain skips building the idle Web Audio graph and builds lazily on gain change', async (t) => {
+  const h = await setup(t);
+  let created = { source: 0, gain: 0, limiter: 0, destination: 0 };
+  const origSource = h.ctx.createMediaStreamSource;
+  const origGain = h.ctx.createGain;
+  const origLimiter = h.ctx.createDynamicsCompressor;
+  const origDest = h.ctx.createMediaStreamDestination;
+  h.ctx.createMediaStreamSource = () => {
+    created.source++;
+    return origSource();
+  };
+  h.ctx.createGain = () => {
+    created.gain++;
+    return origGain();
+  };
+  h.ctx.createDynamicsCompressor = () => {
+    created.limiter++;
+    return origLimiter();
+  };
+  h.ctx.createMediaStreamDestination = () => {
+    created.destination++;
+    return origDest();
+  };
+  h.dependencies.desktop = true;
+  h.options.nativeOnly = true;
+  h.options.gain = 100;
+  h.settings.noiseSuppression = true;
+  const processor = await h.create();
+  assert.equal(processor.mode, 'native');
+  assert.equal(processor.rawAtUnity, true);
+  assert.equal(processor.track, undefined);
+  assert.deepEqual(created, { source: 0, gain: 0, limiter: 0, destination: 0 });
+  // Staying at 100% gain keeps the graph unallocated.
+  processor.setGain(100);
+  assert.equal(processor.track, undefined);
+  assert.deepEqual(created, { source: 0, gain: 0, limiter: 0, destination: 0 });
+  // Changing gain away from 100% lazily creates and connects the graph.
+  processor.setGain(180);
+  assert.equal(processor.track, h.output);
+  assert.deepEqual(created, { source: 1, gain: 1, limiter: 1, destination: 1 });
+  assert.equal(h.gain.gain.value, 1.8);
+  assert.deepEqual(h.source.outputs, [h.gain]);
+  assert.deepEqual(h.gain.outputs, [h.limiter]);
+  assert.deepEqual(h.limiter.outputs, [h.destination]);
+  // Releasing the graph when returning to unity disconnects nodes without stopping the processor.
+  processor.setGain(100);
+  processor.releaseGraph?.();
+  assert.equal(processor.track, undefined);
+  assert.equal(h.output.stops, 1);
+  for (const n of [h.source, h.gain, h.limiter, h.destination]) assert.equal(n.disconnects, 1);
+  // Changing gain again lazily rebuilds the graph.
+  processor.setGain(140);
+  assert.equal(processor.track, h.output);
+  assert.deepEqual(created, { source: 2, gain: 2, limiter: 2, destination: 2 });
+  processor.stop();
+  assert.equal(h.output.stops, 2);
+});
+
+test('desktop rawAtUnity with suppression disabled at 100% gain also skips idle graph and stop is safe', async (t) => {
+  const h = await setup(t);
+  let allocations = 0;
+  h.ctx.createMediaStreamSource = () => {
+    allocations++;
+    return h.source;
+  };
+  h.dependencies.desktop = true;
+  h.options.enabled = false;
+  h.options.gain = 100;
+  const processor = await h.create();
+  assert.equal(processor.mode, 'gain-only');
+  assert.equal(processor.rawAtUnity, true);
+  assert.equal(allocations, 0);
+  assert.equal(processor.track, undefined);
+  processor.stop();
+  assert.equal(h.output.stops, 0);
+});
+
+test('processor.setPaused forwards pause state to RNNoise filter including during async startup', async (t) => {
+  const h = await setup(t);
+  const held = deferred();
+  const pauseCalls = [];
+  h.factory(() => held.promise);
+  const pending = h.create();
+  await tick();
+  const filter = {
+    node: node('rnnoise'),
+    destroys: 0,
+    setPaused(value) {
+      pauseCalls.push(value);
+    },
+    destroy() {
+      this.destroys++;
+    },
+  };
+  held.resolve(filter);
+  const processor = await pending;
+  assert.equal(processor.mode, 'rnnoise');
+  processor.setPaused(true);
+  processor.setPaused(false);
+  assert.deepEqual(pauseCalls, [true, false]);
+  processor.stop();
+  processor.setPaused(true);
+  assert.deepEqual(pauseCalls, [true, false]);
 });

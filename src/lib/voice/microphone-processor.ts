@@ -38,17 +38,16 @@ export async function createMicrophoneProcessor(
     void ctx.resume().catch(() => {});
     return null;
   }
-  const source = ctx.createMediaStreamSource(rawStream),
-    gain = ctx.createGain(),
-    limiter = ctx.createDynamicsCompressor(),
-    destination = ctx.createMediaStreamDestination();
-  gain.gain.value = options.gain / 100;
-  limiter.threshold.value = -3;
-  limiter.knee.value = 0;
-  limiter.ratio.value = 16;
-  limiter.attack.value = 0.003;
-  limiter.release.value = 0.08;
+  const audioCtx: AudioContext = ctx;
+  const rawAtUnity = desktop && (!options.enabled || options.nativeOnly);
+  let currentGain = options.gain;
+  let source: MediaStreamAudioSourceNode | null = null;
+  let gain: GainNode | null = null;
+  let limiter: DynamicsCompressorNode | null = null;
+  let destination: MediaStreamAudioDestinationNode | null = null;
+  let track: MediaStreamTrack | undefined;
   let denoiser: NoiseFilter | null = null,
+    paused = false,
     stopped = false,
     fallbackPending: Promise<void> | null = null;
   const destroyed = new WeakSet<NoiseFilter>();
@@ -61,13 +60,80 @@ export async function createMicrophoneProcessor(
       warn(error);
     }
   }
+  function releaseGraph() {
+    const owned = [source, gain, limiter, destination];
+    const ownedTrack = track;
+    source = null;
+    gain = null;
+    limiter = null;
+    destination = null;
+    track = undefined;
+    for (const node of owned) {
+      if (!node) continue;
+      try {
+        node.disconnect();
+      } catch {
+        /* Nodes may already be disconnected. */
+      }
+    }
+    ownedTrack?.stop();
+  }
+  function ensureGraph(connectSource = true): boolean {
+    if (stopped || audioCtx.state !== 'running') return false;
+    if (source && gain && limiter && destination) return true;
+    try {
+      source = audioCtx.createMediaStreamSource(rawStream);
+      gain = audioCtx.createGain();
+      limiter = audioCtx.createDynamicsCompressor();
+      destination = audioCtx.createMediaStreamDestination();
+      track = destination.stream.getAudioTracks()[0];
+      gain.gain.value = currentGain / 100;
+      limiter.threshold.value = -3;
+      limiter.knee.value = 0;
+      limiter.ratio.value = 16;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.08;
+      gain.connect(limiter);
+      limiter.connect(destination);
+      if (connectSource && !denoiser) source.connect(gain);
+      return true;
+    } catch (error) {
+      releaseGraph();
+      throw error;
+    }
+  }
   const processor: MicrophoneProcessor = {
     ctx,
-    track: destination.stream.getAudioTracks()[0],
+    get track() {
+      return track;
+    },
     mode: 'gain-only',
-    rawAtUnity: desktop && (!options.enabled || options.nativeOnly),
+    rawAtUnity,
     setGain(percent) {
-      if (!stopped) gain.gain.setTargetAtTime(percent / 100, ctx.currentTime, 0.012);
+      if (stopped) return;
+      currentGain = percent;
+      if (processor.rawAtUnity && percent === 100) {
+        if (gain) gain.gain.setTargetAtTime(1, ctx.currentTime, 0.012);
+        return;
+      }
+      if (!gain) {
+        try {
+          if (!ensureGraph(true)) return;
+        } catch (error) {
+          warn(error);
+          return;
+        }
+      }
+      gain?.gain.setTargetAtTime(percent / 100, ctx.currentTime, 0.012);
+    },
+    setPaused(value) {
+      if (stopped) return;
+      paused = !!value;
+      denoiser?.setPaused?.(paused);
+    },
+    releaseGraph() {
+      if (stopped || denoiser || !processor.rawAtUnity || currentGain !== 100) return;
+      releaseGraph();
     },
     stop() {
       if (stopped) return;
@@ -75,27 +141,20 @@ export async function createMicrophoneProcessor(
       options.signal.removeEventListener('abort', processor.stop);
       destroy(denoiser);
       denoiser = null;
-      for (const node of [source, gain, limiter, destination]) {
-        try {
-          node.disconnect();
-        } catch {
-          /* Nodes may already be disconnected. */
-        }
-      }
-      processor.track?.stop();
+      releaseGraph();
     },
   };
   options.signal.addEventListener('abort', processor.stop, { once: true });
   async function nativeFallback() {
     if (stopped) return;
     try {
-      source.disconnect();
+      source?.disconnect();
     } catch {
       /* Already detached by a failed worklet. */
     }
     destroy(denoiser);
     denoiser = null;
-    source.connect(gain);
+    if (source && gain) source.connect(gain);
     processor.rawAtUnity = desktop;
     processor.mode = 'unavailable';
     const native = await enableNativeSuppression(rawStream, nativeSuppressionSupported());
@@ -112,10 +171,8 @@ export async function createMicrophoneProcessor(
     return fallbackPending;
   }
   try {
-    gain.connect(limiter);
-    limiter.connect(destination);
     if (!options.enabled) {
-      source.connect(gain);
+      if (!rawAtUnity || currentGain !== 100) ensureGraph(true);
       return processor;
     }
     if (options.nativeOnly) {
@@ -123,10 +180,11 @@ export async function createMicrophoneProcessor(
       // so gated quiet syllables in the desktop's default microphone mode.
       processor.nativeSuppression =
         rawStream.getAudioTracks()[0]?.getSettings().noiseSuppression === true;
-      source.connect(gain);
       processor.mode = processor.nativeSuppression ? 'native' : 'unavailable';
+      if (!rawAtUnity || currentGain !== 100) ensureGraph(true);
       return processor;
     }
+    ensureGraph(false);
     try {
       let failed = false;
       let failure: Promise<void> | null = null;
@@ -146,8 +204,9 @@ export async function createMicrophoneProcessor(
         return stopped ? null : processor;
       }
       denoiser = filter;
-      source.connect(filter.node);
-      filter.node.connect(gain);
+      if (paused) filter.setPaused?.(true);
+      source!.connect(filter.node);
+      filter.node.connect(gain!);
       processor.mode = 'rnnoise';
     } catch (error) {
       if (stopped) return null;

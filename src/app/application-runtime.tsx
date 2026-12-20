@@ -5,6 +5,7 @@ import { initializeAndroidPush } from '../lib/mobile/push';
 import { initializeAndroidUpdates } from '../components/mobile/android-update-runtime';
 import { initializeAndroidBackground } from '../components/mobile/android-background-runtime';
 import { initializeDesktopWindow } from '../lib/desktop/window';
+import { initializeGifFreezer } from '../lib/desktop/gif-freezer';
 import { initializeDesktopUpdates } from '../components/desktop/update-runtime';
 import { initializeDesktopOverlay } from '../components/desktop/overlay-runtime';
 import { publishServices } from '../components/application/services';
@@ -90,6 +91,7 @@ export function ApplicationRuntime() {
       initializeDesktopUpdates(window);
       initializeAndroidUpdates(window);
       initializeDesktopWindow(window);
+      initializeGifFreezer(window);
       initializeVoiceRuntime(window);
       Object.assign(window, { TronoRules: throneRules });
       initializeThroneLobby(window);

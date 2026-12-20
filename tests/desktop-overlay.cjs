@@ -404,14 +404,29 @@ test('DesktopPreferences persists presence status per account and overlay config
 });
 
 test('custom overlay shortcut works in background while in call and detects conflicts', async () => {
-  const { buildShortcutFromKeyEvent, formatOverlayShortcut } = require('../src/lib/desktop/overlay.ts');
+  const {
+    buildShortcutFromKeyEvent,
+    formatOverlayShortcut,
+  } = require('../src/lib/desktop/overlay.ts');
   assert.deepEqual(
-    buildShortcutFromKeyEvent({ code: 'KeyK', ctrlKey: true, altKey: true, shiftKey: false, metaKey: false }),
+    buildShortcutFromKeyEvent({
+      code: 'KeyK',
+      ctrlKey: true,
+      altKey: true,
+      shiftKey: false,
+      metaKey: false,
+    }),
     { ok: true, shortcut: 'Control+Alt+K' },
   );
   assert.equal(formatOverlayShortcut('Control+Alt+K'), 'Ctrl + Alt + K');
   assert.equal(
-    buildShortcutFromKeyEvent({ code: 'F12', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false }).ok,
+    buildShortcutFromKeyEvent({
+      code: 'F12',
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      metaKey: false,
+    }).ok,
     false,
   );
 
@@ -460,4 +475,172 @@ test('custom overlay shortcut works in background while in call and detects conf
   } finally {
     overlay.dispose();
   }
+});
+
+test('overlay freezes GIF avatars into static 48x48 frames with PNG cache and safe CORS canvas fallback', () => {
+  const html = buildOverlayHtml();
+  assert.match(html, /\.ov-avatar canvas/);
+
+  const preload = require('../electron/overlay-preload.cjs');
+  assert.equal(typeof preload.createAvatar, 'function');
+  assert.equal(typeof preload.isGifUrl, 'function');
+  preload.clearStaticAvatarCache();
+
+  assert.equal(preload.isGifUrl('https://cdn.example.test/dance.gif?v=1'), true);
+  assert.equal(
+    preload.isGifUrl(
+      'https://r2.example.test/files/acc/123?response-content-type=image%2Fgif&X-Amz-Signature=abc',
+    ),
+    true,
+  );
+  assert.equal(preload.isGifUrl('https://cdn.example.test/photo.png'), false);
+
+  let drawCalls = [];
+  function createMockDocument({ taintUrls = new Set(), failDrawUrls = new Set() } = {}) {
+    function makeEl(tag) {
+      const listeners = new Map();
+      const children = [];
+      const classes = new Set();
+      const el = {
+        tagName: tag.toUpperCase(),
+        dataset: {},
+        parentNode: null,
+        children,
+        textContent: '',
+        src: '',
+        alt: '',
+        decoding: '',
+        referrerPolicy: '',
+        complete: false,
+        naturalWidth: 0,
+        naturalHeight: 0,
+        width: 0,
+        height: 0,
+        classList: {
+          add: (c) => classes.add(c),
+          contains: (c) => classes.has(c),
+        },
+        get className() {
+          return [...classes].join(' ');
+        },
+        set className(v) {
+          classes.clear();
+          for (const part of String(v).split(/\s+/).filter(Boolean)) classes.add(part);
+        },
+        appendChild(child) {
+          child.parentNode = el;
+          children.push(child);
+          return child;
+        },
+        replaceWith(replacement) {
+          if (!el.parentNode) return;
+          const idx = el.parentNode.children.indexOf(el);
+          if (idx !== -1) {
+            replacement.parentNode = el.parentNode;
+            el.parentNode.children[idx] = replacement;
+            el.parentNode = null;
+          }
+        },
+        remove() {
+          if (!el.parentNode) return;
+          const idx = el.parentNode.children.indexOf(el);
+          if (idx !== -1) el.parentNode.children.splice(idx, 1);
+          el.parentNode = null;
+        },
+        addEventListener(type, fn, opts) {
+          if (!listeners.has(type)) listeners.set(type, new Set());
+          listeners.get(type).add({ fn, once: Boolean(opts && opts.once) });
+        },
+        dispatchLoad(w = 120, h = 80) {
+          el.complete = true;
+          el.naturalWidth = w;
+          el.naturalHeight = h;
+          const set = listeners.get('load');
+          if (!set) return;
+          for (const entry of [...set]) {
+            if (entry.once) set.delete(entry);
+            entry.fn({ target: el });
+          }
+        },
+      };
+      if (tag === 'canvas') {
+        let drawnSrc = '';
+        el.getContext = (kind) =>
+          kind === '2d'
+            ? {
+                drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh) {
+                  if (failDrawUrls.has(img.src)) throw new Error('draw failed');
+                  drawnSrc = img.src;
+                  drawCalls.push({ src: img.src, sx, sy, sw, sh, dx, dy, dw, dh });
+                },
+              }
+            : null;
+        el.toDataURL = () => {
+          if (taintUrls.has(drawnSrc)) throw new Error('SecurityError: tainted canvas');
+          return `data:image/png;base64,OV_${encodeURIComponent(drawnSrc)}`;
+        };
+      }
+      return el;
+    }
+    return { createElement: makeEl };
+  }
+
+  const gifUrl = 'https://cdn.example.test/alice.gif';
+  const taintedUrl = 'https://other.example.test/bob.gif';
+  const brokenUrl = 'https://other.example.test/broken.gif';
+  const pngUrl = 'https://cdn.example.test/carol.png';
+  const doc = createMockDocument({
+    taintUrls: new Set([taintedUrl]),
+    failDrawUrls: new Set([brokenUrl]),
+  });
+
+  // 1. Standard GIF avatar -> freezes to 48x48 center-cropped PNG and caches
+  const wrap1 = preload.createAvatar({ name: 'Alice', avatarUrl: gifUrl }, 'ov-avatar-sm', doc);
+  assert.equal(wrap1.children.length, 1);
+  const img1 = wrap1.children[0];
+  assert.equal(img1.src, gifUrl);
+  img1.dispatchLoad(120, 80);
+  assert.match(img1.src, /^data:image\/png;base64,OV_/);
+  assert.equal(drawCalls.length, 1);
+  assert.deepEqual(drawCalls[0], {
+    src: gifUrl,
+    sx: 20,
+    sy: 0,
+    sw: 80,
+    sh: 80,
+    dx: 0,
+    dy: 0,
+    dw: 48,
+    dh: 48,
+  });
+
+  // Re-rendering the same GIF avatar immediately uses cached PNG (zero new draws)
+  const wrap1Again = preload.createAvatar(
+    { name: 'Alice', avatarUrl: gifUrl },
+    'ov-avatar-xs',
+    doc,
+  );
+  assert.equal(wrap1Again.children[0].src, img1.src);
+  assert.equal(drawCalls.length, 1);
+
+  // 2. Cross-origin tainted GIF -> toDataURL throws -> replaces img with static 48x48 canvas
+  const wrap2 = preload.createAvatar({ name: 'Bob', avatarUrl: taintedUrl }, 'ov-avatar-sm', doc);
+  wrap2.children[0].dispatchLoad(64, 64);
+  assert.equal(wrap2.children.length, 1);
+  assert.equal(wrap2.children[0].tagName, 'CANVAS');
+  assert.equal(wrap2.children[0].width, 48);
+  assert.equal(wrap2.children[0].height, 48);
+
+  // 3. drawImage error -> keeps original img intact so avatar still displays normally
+  const wrap3 = preload.createAvatar({ name: 'Broken', avatarUrl: brokenUrl }, 'ov-avatar-sm', doc);
+  wrap3.children[0].dispatchLoad(64, 64);
+  assert.equal(wrap3.children.length, 1);
+  assert.equal(wrap3.children[0].tagName, 'IMG');
+  assert.equal(wrap3.children[0].src, brokenUrl);
+
+  // 4. Non-GIF PNG avatar -> stays untouched
+  const wrap4 = preload.createAvatar({ name: 'Carol', avatarUrl: pngUrl }, 'ov-avatar-sm', doc);
+  wrap4.children[0].dispatchLoad(64, 64);
+  assert.equal(wrap4.children[0].tagName, 'IMG');
+  assert.equal(wrap4.children[0].src, pngUrl);
 });

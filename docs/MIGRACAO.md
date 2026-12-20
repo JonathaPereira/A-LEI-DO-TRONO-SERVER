@@ -1,5 +1,23 @@
 # Reconstrução do frontend e Infraestrutura MeN Games
 
+Atualização **v3.0.8** (`codex/release-3.0.8`): pacote consolidado de economia real de CPU em
+chamadas/jogos, congelamento de GIFs em segundo plano e atalhos globais de Efeitos Sonoros —
+(1) **Áudio e CPU em chamada** (preservando 100% da qualidade da voz): criação sob demanda do
+grafo Web Audio do microfone quando `rawAtUnity` está em 100% (`microphone.ts` +
+`microphone-processor.ts`); limiter único compartilhado por `AudioContext` na amplificação >100%
+(`audio-gain.ts`); indicador de fala remoto via `RTCRtpReceiver.getSynchronizationSources().audioLevel`
+sem `AnalyserNode` (`speaking-indicators.ts` + `runtime.ts`); pausa do worklet RNNoise quando
+mutado fora do Push-to-Talk (`public/vendor/rnnoise/worklet.js`, `noise-processors.ts`); quebra de
+`cpuByProcess` em `mn:resources` (`electron/main.cjs` + `telemetry.ts` + `diagnostic-report.ts`),
+soma do `nativePublisher.bitrateBps` no diagnóstico e deduplicação de `sfu-ready` (`voice-history.ts`);
+(2) **Congelamento de GIFs em segundo plano**: `src/lib/desktop/gif-freezer.ts` congela avatares,
+banners e anexos GIF em PNG estático quando a janela perde foco/fica oculta e restaura na hora ao
+voltar ao foco, mais avatares GIF estáticos no overlay (`electron/overlay.cjs` + `overlay-preload.cjs`)
+e `content-visibility: auto` em anexos fora da tela; (3) **Atalhos globais de Efeitos Sonoros**:
+6 slots configuráveis (`Ctrl+Alt+1` a `Ctrl+Alt+6` ou Numpad) em `electron/soundboard-shortcuts.cjs`,
+`src/lib/soundboard/shortcuts.ts` e UI no painel de Efeitos Sonoros + passo a passo e botão
+"Configurar atalhos" nas notas de atualização (`release-notes.ts` / `release-notes.tsx`).
+
 Atualização **v3.0.7** (`codex/voice-stability-cpu-opt`): estabilidade de conexão/rotas SFU e
 economia de CPU em segundo plano — restauração automática das credenciais ICE/TURN após reconexões
 transitórias de WebSocket durante chamadas (`realtime.ts`) e renovação de ICE antes de recuperar

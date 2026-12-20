@@ -418,3 +418,86 @@ test('a consumer reset during an indicator change cannot leave a retired timer r
   assert.equal(h.context.nodes[1].reads, reads);
   assert.equal(h.context.listeners + h.windowEvents.listeners + h.documentEvents.listeners, 0);
 });
+
+test('uses zero-CPU getReceiverAudioLevel without AudioContext or AnalyserNode, honoring threshold, hold, cadence and hidden pause', async (t) => {
+  const levels = new Map([['remote', 0.015]]);
+  let calls = 0;
+  const h = await setup(t, {
+    getReceiverAudioLevel(id) {
+      calls++;
+      return levels.has(id) ? levels.get(id) : null;
+    },
+  });
+  const track = new Track('remote-track');
+  await h.indicators.watch('remote', stream(track));
+  assert.equal(h.contextRequests, 0, 'must not request AudioContext for receiver audioLevel');
+  assert.equal(h.context.nodes.length, 0, 'must not create MediaStreamSource/AnalyserNode');
+  assert.equal(h.indicators.getSnapshot().meters, 1);
+  assert.equal(h.indicators.getSnapshot().running, 1);
+  assert.equal(h.indicators.isSpeaking('remote'), false, '0.015 is at threshold, not above');
+
+  // Above 0.015 triggers speaking and holds for 300 ms.
+  levels.set('remote', 0.02);
+  await h.advance(100);
+  assert.equal(h.indicators.isSpeaking('remote'), true);
+  levels.set('remote', 0);
+  await h.advance(200);
+  assert.equal(h.indicators.isSpeaking('remote'), true);
+  await h.advance(100);
+  assert.equal(h.indicators.isSpeaking('remote'), false);
+
+  // Respects lightMode (200ms) and unfocused (500ms) cadence.
+  h.settings.lightMode = true;
+  h.indicators.refresh();
+  const afterLight = calls;
+  await h.advance(199);
+  assert.equal(calls, afterLight);
+  await h.advance(1);
+  assert.equal(calls, afterLight + 1);
+
+  h.settings.foreground = false;
+  h.windowEvents.event('blur');
+  const afterBlur = calls;
+  await h.advance(499);
+  assert.equal(calls, afterBlur);
+  await h.advance(1);
+  assert.equal(calls, afterBlur + 1);
+
+  // Pauses when hidden and resumes on visibilitychange.
+  levels.set('remote', 0.1);
+  h.settings.hidden = true;
+  h.documentEvents.event('visibilitychange');
+  assert.equal(h.indicators.getSnapshot().running, 0);
+  assert.equal(h.indicators.isSpeaking('remote'), false);
+  const pausedCalls = calls;
+  await h.advance(2000);
+  assert.equal(calls, pausedCalls);
+
+  h.settings.hidden = false;
+  h.documentEvents.event('visibilitychange');
+  assert.equal(h.indicators.getSnapshot().running, 1);
+  assert.equal(h.indicators.isSpeaking('remote'), true);
+  assert.equal(h.contextRequests, 0);
+
+  track.end();
+  assert.equal(h.indicators.getSnapshot().meters, 0);
+  assert.equal(h.indicators.isSpeaking('remote'), false);
+});
+
+test('falls back to AnalyserNode when getReceiverAudioLevel returns null (e.g. local mic)', async (t) => {
+  const h = await setup(t, {
+    getReceiverAudioLevel(id) {
+      return id === 'remote' ? 0.05 : null;
+    },
+  });
+  await h.indicators.watch('remote', stream(new Track('remote')));
+  assert.equal(h.contextRequests, 0);
+  assert.equal(h.indicators.isSpeaking('remote'), true);
+  h.context.sample = 150;
+  await h.indicators.watch('local', stream(new Track('local')));
+  assert.equal(h.contextRequests, 1);
+  assert.equal(h.context.nodes.length, 2);
+  assert.equal(h.indicators.isSpeaking('local'), true);
+  assert.equal(h.indicators.getSnapshot().meters, 2);
+  assert.equal(h.indicators.getSnapshot().running, 2);
+});

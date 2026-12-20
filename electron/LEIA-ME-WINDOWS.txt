@@ -1,3 +1,11 @@
+M&N · A Lei do Trono — Windows & Android 3.0.8
+
+Novidades 3.0.8:
+- Atalhos rápidos de Efeitos Sonoros (6 slots Ctrl+Alt+1 a Ctrl+Alt+6 ou Numpad), configuráveis por áudio e ativos em segundo plano durante jogos enquanto estiver em chamada.
+- Redução real de CPU em chamada sem perder qualidade de voz: microfone sem grafo Web Audio ocioso em 100%, limiter único compartilhado na amplificação, indicador de fala via WebRTC nativo e RNNoise pausado quando mutado (mantendo Push-to-Talk instantâneo).
+- Congelamento automático de GIFs em segundo plano e no overlay de jogos, restaurando a animação ao retornar ao app.
+- Diagnóstico com quebra de CPU por processo, bitrate real do transmissor nativo e histórico SFU sem eventos duplicados.
+
 M&N · A Lei do Trono — Windows & Android 3.0.7
 
 Novidades 3.0.7:

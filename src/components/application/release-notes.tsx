@@ -8,6 +8,7 @@ import {
   markReleaseNotesSeen,
   shouldShowReleaseNotes,
 } from '../../lib/application/release-notes';
+import { OPEN_SOUNDBOARD_SHORTCUTS_EVENT } from '../../lib/soundboard/shortcuts';
 import { AppIcon as Icon } from './icons';
 import { useModel, type ApplicationServices } from './services';
 import styles from './release-notes.module.css';
@@ -33,6 +34,11 @@ export function ReleaseNotesCard({
     setOpen(false);
     setExpanded(false);
   }, []);
+
+  const openShortcutsSetup = useCallback(() => {
+    dismiss();
+    window.dispatchEvent(new Event(OPEN_SOUNDBOARD_SHORTCUTS_EVENT));
+  }, [dismiss]);
 
   useEffect(() => {
     if (!auth.user) {
@@ -82,13 +88,16 @@ export function ReleaseNotesCard({
             <span>{CURRENT_RELEASE_NOTES.subtitle}</span>
           </div>
           <div className={styles.summaryActions}>
+            <button type="button" className={styles.toggleBtn} onClick={openShortcutsSetup}>
+              Configurar atalhos
+            </button>
             <button
               type="button"
               className={styles.toggleBtn}
               aria-expanded={expanded}
               onClick={() => setExpanded((value) => !value)}
             >
-              {expanded ? 'Ocultar detalhes' : 'Ver novidades'}
+              {expanded ? 'Ocultar detalhes' : 'Ver passo a passo'}
             </button>
             <button
               type="button"
@@ -113,9 +122,14 @@ export function ReleaseNotesCard({
             </ul>
             <footer className={styles.footer}>
               <small>Você pode rever estas notas quando quiser no menu do seu perfil.</small>
-              <button type="button" className={styles.ackBtn} onClick={dismiss}>
-                Entendi
-              </button>
+              <div className={styles.summaryActions}>
+                <button type="button" className={styles.toggleBtn} onClick={openShortcutsSetup}>
+                  Configurar atalhos agora
+                </button>
+                <button type="button" className={styles.ackBtn} onClick={dismiss}>
+                  Entendi
+                </button>
+              </div>
             </footer>
           </>
         )}

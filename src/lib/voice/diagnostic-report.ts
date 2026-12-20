@@ -116,6 +116,20 @@ export function diagnosticReport({
   for (const key of fields)
     if (typeof telemetry?.[key] === 'number' && Number.isFinite(telemetry[key]))
       numbers[key] = Math.round(Math.max(0, telemetry[key] as number) * 100) / 100;
+  const nativePub =
+    screenShare?.nativePublisher && typeof screenShare.nativePublisher === 'object'
+      ? (screenShare.nativePublisher as Record<string, unknown>)
+      : null;
+  if (
+    nativePub &&
+    nativePub.state === 'connected' &&
+    typeof nativePub.bitrateBps === 'number' &&
+    Number.isFinite(nativePub.bitrateBps) &&
+    nativePub.bitrateBps > 0
+  ) {
+    const webUpload = typeof numbers.uploadBps === 'number' ? numbers.uploadBps : 0;
+    numbers.uploadBps = Math.round((webUpload + nativePub.bitrateBps) * 100) / 100;
+  }
   const safe = (value: unknown) =>
     String(value || '')
       .replace(/[\r\n]/g, ' ')
@@ -551,11 +565,31 @@ export function diagnosticReport({
         }
       : null,
     resources: resources
-      ? {
-          appCpuPercent: Number(resources.appCpuPercent) || 0,
-          appMemoryMB: Number(resources.appMemoryMB) || 0,
-          freeMemoryMB: Number(resources.freeMemoryMB) || 0,
-        }
+      ? (() => {
+          const base: Record<string, unknown> = {
+            appCpuPercent: Number(resources.appCpuPercent) || 0,
+            appMemoryMB: Number(resources.appMemoryMB) || 0,
+            freeMemoryMB: Number(resources.freeMemoryMB) || 0,
+          };
+          const rawCpu =
+            resources.cpuByProcess && typeof resources.cpuByProcess === 'object'
+              ? (resources.cpuByProcess as Record<string, unknown>)
+              : null;
+          if (
+            rawCpu &&
+            (['browser', 'renderer', 'gpu', 'utility'] as const).every(
+              (k) => typeof rawCpu[k] === 'number' && Number.isFinite(rawCpu[k]),
+            )
+          ) {
+            base.cpuByProcess = {
+              browser: Math.round(Math.max(0, rawCpu.browser as number) * 10) / 10,
+              renderer: Math.round(Math.max(0, rawCpu.renderer as number) * 10) / 10,
+              gpu: Math.round(Math.max(0, rawCpu.gpu as number) * 10) / 10,
+              utility: Math.round(Math.max(0, rawCpu.utility as number) * 10) / 10,
+            };
+          }
+          return base;
+        })()
       : null,
   };
   if (history) payload.voiceHistory = history;

@@ -2,6 +2,10 @@ import { AppIcon as Icon } from '../application/icons';
 import styles from './soundboard.module.css';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Soundboard, SoundboardSnapshot } from '../../lib/soundboard/controller';
+import type {
+  SoundboardShortcutSlot,
+  SoundboardShortcutsController,
+} from '../../lib/soundboard/shortcuts';
 
 function TrimNumber({
   id,
@@ -104,16 +108,62 @@ function SoundWaveform({
     />
   );
 }
-export function SoundboardView({ client, close }: { client: Soundboard; close(): void }) {
+export function SoundboardView({
+  client,
+  shortcuts,
+  onFocusShortcuts,
+  close,
+}: {
+  client: Soundboard;
+  shortcuts: SoundboardShortcutsController;
+  onFocusShortcuts(listener: () => void): () => void;
+  close(): void;
+}) {
   const state = useSyncExternalStore(client.subscribe, client.getSnapshot, client.getSnapshot);
+  const shortcutsState = useSyncExternalStore(
+    shortcuts.subscribe,
+    shortcuts.getSnapshot,
+    shortcuts.getSnapshot,
+  );
   const menu = useRef<HTMLDialogElement>(null);
+  const shortcutsDetails = useRef<HTMLDetailsElement>(null);
   const [query, setQuery] = useState('');
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const sounds = state.sounds.filter((file) =>
     file.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
   );
+  const slotByFileId = new Map<string, SoundboardShortcutSlot>();
+  for (const slot of shortcutsState.slots) {
+    if (slot.fileId && !slotByFileId.has(slot.fileId)) {
+      slotByFileId.set(slot.fileId, slot);
+    }
+  }
+  const assignedCount = shortcutsState.slots.filter((slot) => Boolean(slot.fileId)).length;
   useEffect(() => {
-    if (!state.open) setQuery('');
+    if (!state.open) {
+      setQuery('');
+      setShortcutsOpen(false);
+    }
   }, [state.open]);
+  useEffect(() => {
+    return onFocusShortcuts(() => {
+      if (client.getSnapshot().detailsOpen) client.setDetails(false);
+      setShortcutsOpen(true);
+      requestAnimationFrame(() => {
+        shortcutsDetails.current?.scrollIntoView?.({ block: 'nearest' });
+      });
+    });
+  }, [client, onFocusShortcuts]);
+  useEffect(() => {
+    if (shortcutsState.capturingSlot === null) return;
+    const capture = (event: KeyboardEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      shortcuts.captureKeyEvent(event);
+    };
+    window.addEventListener('keydown', capture, true);
+    return () => window.removeEventListener('keydown', capture, true);
+  }, [shortcuts, shortcutsState.capturingSlot]);
   useLayoutEffect(() => {
     if (state.open && !menu.current?.open) {
       const active = document.activeElement;
@@ -151,13 +201,14 @@ export function SoundboardView({ client, close }: { client: Soundboard; close():
     window.addEventListener('resize', position);
     if (
       state.open &&
+      !shortcutsOpen &&
       menu.current?.closest<HTMLElement>('#soundboardRoot')?.dataset.hover !== 'true'
     )
       menu.current
         ?.querySelector<HTMLInputElement>('#soundboardSearch')
         ?.focus({ preventScroll: true });
     return () => window.removeEventListener('resize', position);
-  }, [state.open]);
+  }, [state.open, shortcutsOpen]);
   const disabled = state.uploading || state.loading || !state.clip;
   return (
     <dialog
@@ -169,6 +220,10 @@ export function SoundboardView({ client, close }: { client: Soundboard; close():
       role="dialog"
       onCancel={(event) => {
         event.preventDefault();
+        if (shortcuts.getSnapshot().capturingSlot !== null) {
+          shortcuts.cancelCapture();
+          return;
+        }
         close();
       }}
       onClose={() => {
@@ -231,6 +286,7 @@ export function SoundboardView({ client, close }: { client: Soundboard; close():
       <div id="soundboardList" className="soundboard-list">
         {sounds.map((file) => {
           const label = file.name.replace(/\.wav$/i, '');
+          const assignedSlot = slotByFileId.get(file.id);
           return (
             <article className="sound-card" key={file.id}>
               <button
@@ -245,7 +301,17 @@ export function SoundboardView({ client, close }: { client: Soundboard; close():
                 <span className="sound-thumbnail" aria-hidden="true">
                   <Icon name="music" size={17} />
                 </span>
-                <strong>{label}</strong>
+                <span className="sound-play-text">
+                  <strong>{label}</strong>
+                  {assignedSlot && (
+                    <span
+                      className="sound-shortcut-badge"
+                      title={'Atalho rápido: ' + assignedSlot.label}
+                    >
+                      {assignedSlot.label}
+                    </span>
+                  )}
+                </span>
                 <small>{(file.durationMs / 1000).toFixed(1)} s</small>
               </button>
               <div className="sound-card-actions">
@@ -280,12 +346,123 @@ export function SoundboardView({ client, close }: { client: Soundboard; close():
         )}
       </div>
       <details
+        id="soundShortcutsDetails"
+        ref={shortcutsDetails}
+        className="sound-shortcuts-details"
+        open={shortcutsOpen}
+        onToggle={(event) => {
+          const nextOpen = event.currentTarget.open;
+          if (nextOpen !== shortcutsOpen) {
+            setShortcutsOpen(nextOpen);
+            if (nextOpen && state.detailsOpen) client.setDetails(false);
+            if (!nextOpen) shortcuts.cancelCapture();
+          }
+        }}
+      >
+        <summary>
+          <span>Atalhos rápidos (Ctrl+Alt+1 a 6)</span>
+          {assignedCount > 0 && <span className="sound-shortcuts-count">{assignedCount}/6</span>}
+        </summary>
+        <div className="sound-shortcuts-panel">
+          <div className="sound-shortcuts-header">
+            <label className="sound-shortcuts-toggle" htmlFor="soundShortcutsEnabled">
+              <input
+                id="soundShortcutsEnabled"
+                type="checkbox"
+                checked={shortcutsState.enabled}
+                onChange={(event) => shortcuts.setEnabled(event.currentTarget.checked)}
+              />
+              <span>Ativar atalhos em segundo plano (jogos)</span>
+            </label>
+            <button
+              id="soundShortcutsReset"
+              type="button"
+              className="sound-shortcuts-reset"
+              onClick={() => shortcuts.resetDefaults()}
+            >
+              Restaurar padrão
+            </button>
+          </div>
+          {assignedCount === 0 && (
+            <p className="sound-shortcuts-hint">
+              Escolha até 6 efeitos abaixo para disparar na chamada sem sair do jogo usando
+              Ctrl+Alt+1 a Ctrl+Alt+6 (ou Numpad).
+            </p>
+          )}
+          {shortcutsState.error && (
+            <p className="sound-shortcuts-error" role="alert">
+              {shortcutsState.error}
+            </p>
+          )}
+          <div className="sound-shortcuts-grid">
+            {shortcutsState.slots.map((slot) => {
+              const capturing = shortcutsState.capturingSlot === slot.slot;
+              return (
+                <div
+                  key={slot.slot}
+                  className={
+                    'sound-shortcut-slot' +
+                    (slot.conflict ? ' has-conflict' : '') +
+                    (capturing ? ' is-capturing' : '')
+                  }
+                >
+                  <div className="sound-shortcut-slot-top">
+                    <span className="sound-shortcut-index">#{slot.slot}</span>
+                    <button
+                      type="button"
+                      className="sound-shortcut-key"
+                      data-shortcut-slot={slot.slot}
+                      aria-pressed={capturing}
+                      title={
+                        capturing
+                          ? 'Pressione a tecla desejada ou Esc para cancelar'
+                          : 'Clique para alterar o atalho do slot ' + slot.slot
+                      }
+                      onClick={() => shortcuts.startCapture(slot.slot)}
+                    >
+                      {capturing ? 'Pressione a tecla… Esc cancela' : slot.label}
+                    </button>
+                  </div>
+                  <select
+                    className="sound-shortcut-select"
+                    data-shortcut-select={slot.slot}
+                    aria-label={'Efeito do atalho ' + slot.slot}
+                    value={slot.fileId ?? ''}
+                    onChange={(event) =>
+                      shortcuts.setSlotSound(slot.slot, event.currentTarget.value || null)
+                    }
+                  >
+                    <option value="">Nenhum</option>
+                    {state.sounds.map((file) => (
+                      <option key={file.id} value={file.id}>
+                        {file.name.replace(/\.wav$/i, '')}
+                      </option>
+                    ))}
+                  </select>
+                  {slot.conflict && (
+                    <span className="sound-shortcut-conflict" role="status" title={slot.conflict}>
+                      ⚠ {slot.conflict}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </details>
+      <details
         id="soundUploadDetails"
         className="sound-upload-details"
         open={state.detailsOpen}
         onToggle={(event) => {
-          if (event.currentTarget.open !== state.detailsOpen)
-            client.setDetails(event.currentTarget.open);
+          const nextOpen = event.currentTarget.open;
+          if (nextOpen !== state.detailsOpen) {
+            if (nextOpen && shortcutsOpen) {
+              setShortcutsOpen(false);
+              shortcuts.cancelCapture();
+            }
+            client.setDetails(nextOpen);
+          }
         }}
       >
         <summary>＋ Adicionar efeito</summary>

@@ -1444,3 +1444,76 @@ test('diagnosticReport adds specialized screenShare telemetry without removing c
   assert.equal(serialized.includes('Secret'), false);
   assert.equal(serialized.includes('Private'), false);
 });
+
+test('telemetry preserves validated cpuByProcess and diagnosticReport whitelists it while combining connected nativePublisher bitrate into uploadBps', async (t) => {
+  let resourcePayload = {
+    appCpuPercent: 18.4,
+    appMemoryMB: 410,
+    freeMemoryMB: 6200,
+    cpuByProcess: { browser: 2.1, renderer: 8.5, gpu: 6.2, utility: 1.6, secret: 99 },
+  };
+  const h = await setup(t, { getResources: async () => resourcePayload });
+  h.settings.detailsOpen = true;
+  await h.telemetry.collect();
+  const snapResources = h.telemetry.getSnapshot().resources;
+  assert.deepEqual(snapResources.cpuByProcess, {
+    browser: 2.1,
+    renderer: 8.5,
+    gpu: 6.2,
+    utility: 1.6,
+  });
+  assert(Object.isFrozen(snapResources.cpuByProcess));
+
+  // Malformed cpuByProcess is omitted without dropping valid base resource metrics.
+  resourcePayload = {
+    appCpuPercent: 5,
+    appMemoryMB: 200,
+    freeMemoryMB: 4000,
+    cpuByProcess: { browser: 'bad', renderer: 1, gpu: 1, utility: 1 },
+  };
+  await h.telemetry.collect();
+  assert.equal(h.telemetry.getSnapshot().resources.appCpuPercent, 5);
+  assert.equal(h.telemetry.getSnapshot().resources.cpuByProcess, undefined);
+
+  const { diagnosticReport } = await import('../src/lib/voice/diagnostic-report.ts');
+  const connectedReport = JSON.parse(
+    diagnosticReport({
+      call: { joined: true, screen: true, transport: 'sfu' },
+      telemetry: { uploadBps: 194_000, downloadBps: 120_000 },
+      resources: {
+        appCpuPercent: 18.4,
+        appMemoryMB: 410,
+        freeMemoryMB: 6200,
+        cpuByProcess: { browser: 2.14, renderer: 8.56, gpu: 6.2, utility: 1.6, extra: 'secret' },
+      },
+      screenShare: {
+        nativePublisher: {
+          state: 'connected',
+          bitrateBps: 8_000_000,
+          encoder: 'NVENC',
+          hardware: true,
+        },
+      },
+    }),
+  );
+  assert.deepEqual(connectedReport.resources.cpuByProcess, {
+    browser: 2.1,
+    renderer: 8.6,
+    gpu: 6.2,
+    utility: 1.6,
+  });
+  assert.equal(JSON.stringify(connectedReport).includes('secret'), false);
+  assert.equal(connectedReport.metrics.uploadBps, 8_194_000);
+
+  // Disconnected native publisher does not inflate uploadBps.
+  const disconnectedReport = JSON.parse(
+    diagnosticReport({
+      call: { joined: true, screen: true, transport: 'sfu' },
+      telemetry: { uploadBps: 194_000 },
+      screenShare: {
+        nativePublisher: { state: 'connecting', bitrateBps: 8_000_000 },
+      },
+    }),
+  );
+  assert.equal(disconnectedReport.metrics.uploadBps, 194_000);
+});

@@ -65,6 +65,10 @@ contextBridge.exposeInMainWorld('TronoDesktop', {
     configure: (config) => ipcRenderer.invoke('mn:ptt-configure', config),
     onState: (fn) => listen('mn:ptt-state', fn),
   },
+  soundboardShortcuts: {
+    configure: (payload) => ipcRenderer.invoke('mn:soundboard-shortcuts-set', payload),
+    onTrigger: (fn) => listen('mn:soundboard-shortcut-trigger', fn),
+  },
   onCapture: (fn) => listen('mn:capture', fn),
   onCaptureCancel: (fn) => listen('mn:capture-cancel', fn),
   selectCapture: (choice) => ipcRenderer.invoke('mn:capture-select', choice),
