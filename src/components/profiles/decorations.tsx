@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type CSSProperties } from 'react';
+import { isAnimatedGifUrl } from '../../lib/desktop/gif-freezer';
 import { useFileUrl } from '../files/use-files';
 import { useProfileDecoration } from './use-decoration';
 
@@ -22,6 +23,7 @@ function DecorationImage({
       src={source.url}
       alt=""
       loading="lazy"
+      data-gif={isAnimatedGifUrl(source.url) ? 'true' : undefined}
       style={{
         objectPosition: `center ${position ?? 50}%`,
         transform: `scale(${(zoom ?? 100) / 100})`,

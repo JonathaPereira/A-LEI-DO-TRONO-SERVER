@@ -142,19 +142,32 @@ export function ApplicationRuntime() {
       console.error('[Application startup]', cause);
       setError(cause instanceof Error ? cause.message : 'Falha ao iniciar a interface.');
     });
+    let windowFocused = document.hasFocus();
     const syncBackground = () => {
-      const bg = document.hidden || !document.hasFocus();
+      const bg = document.hidden || !windowFocused;
       if (bg) document.documentElement.dataset.appBackground = 'true';
       else delete document.documentElement.dataset.appBackground;
     };
+    const onFocus = () => {
+      windowFocused = true;
+      syncBackground();
+    };
+    const onBlur = () => {
+      windowFocused = false;
+      syncBackground();
+    };
+    const onVisibility = () => {
+      windowFocused = document.hasFocus();
+      syncBackground();
+    };
     syncBackground();
-    window.addEventListener('focus', syncBackground);
-    window.addEventListener('blur', syncBackground);
-    document.addEventListener('visibilitychange', syncBackground);
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      window.removeEventListener('focus', syncBackground);
-      window.removeEventListener('blur', syncBackground);
-      document.removeEventListener('visibilitychange', syncBackground);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, []);
   return error ? (

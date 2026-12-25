@@ -1,6 +1,8 @@
 const DEFAULT_MAX_CACHE_ENTRIES = 128;
 const MAX_REGISTERED_URLS = 512;
 const MAX_CANVAS_DIMENSION = 1024;
+const TRANSPARENT_PNG_PIXEL =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 const DIRECT_GIF_PATTERN = /\.gif(?:[?#]|$)/i;
 const DATA_GIF_PATTERN = /^data:image\/gif(?:[;,]|$)/i;
 const CONTENT_TYPE_GIF_PATTERN = /^image\/gif(?:;|$)/i;
@@ -49,6 +51,32 @@ export function isAnimatedGifUrl(url: string | null | undefined): boolean {
   return false;
 }
 
+interface StyleLike {
+  display?: string;
+  cssText?: string;
+  width?: string;
+  height?: string;
+  maxWidth?: string;
+  maxHeight?: string;
+  objectFit?: string;
+  objectPosition?: string;
+  borderRadius?: string;
+  position?: string;
+  top?: string;
+  left?: string;
+  right?: string;
+  bottom?: string;
+  opacity?: string;
+  filter?: string;
+  transform?: string;
+  pointerEvents?: string;
+}
+
+interface ParentNodeLike {
+  insertBefore?(newNode: unknown, referenceNode: unknown): unknown;
+  removeChild?(child: unknown): unknown;
+}
+
 export interface GifImageLike {
   readonly tagName?: string;
   readonly nodeType?: number;
@@ -56,6 +84,9 @@ export interface GifImageLike {
   readonly complete: boolean;
   readonly naturalWidth: number;
   readonly naturalHeight: number;
+  readonly className?: string;
+  readonly style?: StyleLike;
+  readonly parentNode?: ParentNodeLike | null;
   readonly dataset?: Record<string, string | undefined>;
   getAttribute?(name: string): string | null;
   setAttribute?(name: string, value: string): void;
@@ -71,6 +102,12 @@ interface CanvasContextLike {
 interface CanvasLike {
   width: number;
   height: number;
+  className?: string;
+  readonly dataset?: Record<string, string | undefined>;
+  readonly style?: StyleLike;
+  readonly parentNode?: ParentNodeLike | null;
+  setAttribute?(name: string, value: string): void;
+  remove?(): void;
   getContext(contextId: '2d'): CanvasContextLike | null;
   toDataURL(type?: string): string;
 }
@@ -79,6 +116,7 @@ interface MutationRecordLike {
   readonly type: string;
   readonly target?: unknown;
   readonly addedNodes?: Iterable<unknown> | ArrayLike<unknown>;
+  readonly removedNodes?: Iterable<unknown> | ArrayLike<unknown>;
 }
 
 interface MutationObserverLike {
@@ -108,6 +146,7 @@ export interface GifFreezerDocumentLike extends QueryContainerLike {
 export interface GifFreezerWindowLike {
   readonly document: GifFreezerDocumentLike;
   readonly MutationObserver?: MutationObserverConstructorLike;
+  getComputedStyle?(element: unknown): StyleLike | null;
   addEventListener(type: string, listener: () => void, options?: { once?: boolean }): void;
   removeEventListener(type: string, listener: () => void): void;
 }
@@ -121,6 +160,8 @@ export interface GifFreezerOptions {
 interface FrozenEntry {
   readonly originalSrc: string;
   readonly frozenSrc: string;
+  readonly canvas?: CanvasLike;
+  readonly previousDisplay?: string;
 }
 
 function isImageElement(node: unknown): node is GifImageLike {
@@ -250,12 +291,60 @@ export function createGifFreezer(options: GifFreezerOptions) {
     observer = null;
   }
 
-  function captureStaticFrame(img: GifImageLike, originalSrc: string): string | null {
+  function removeFrozenCanvas(canvas: CanvasLike | undefined): void {
+    if (!canvas) return;
+    if (typeof canvas.remove === 'function') {
+      canvas.remove();
+    } else if (canvas.parentNode && typeof canvas.parentNode.removeChild === 'function') {
+      canvas.parentNode.removeChild(canvas);
+    }
+  }
+
+  function styleFrozenCanvas(img: GifImageLike, canvas: CanvasLike): void {
+    if (typeof img.className === 'string' && img.className) {
+      canvas.className = img.className;
+    }
+    if (canvas.dataset) {
+      canvas.dataset.mnGifCanvas = 'true';
+    }
+    canvas.setAttribute?.('data-mn-gif-canvas', 'true');
+    canvas.setAttribute?.('aria-hidden', 'true');
+    if (canvas.style) {
+      if (img.style?.cssText) canvas.style.cssText = img.style.cssText;
+      const computed =
+        typeof target.getComputedStyle === 'function' ? target.getComputedStyle(img) : null;
+      if (computed) {
+        canvas.style.display = computed.display === 'none' ? 'block' : computed.display || 'block';
+        if (computed.width) canvas.style.width = computed.width;
+        if (computed.height) canvas.style.height = computed.height;
+        if (computed.maxWidth) canvas.style.maxWidth = computed.maxWidth;
+        if (computed.maxHeight) canvas.style.maxHeight = computed.maxHeight;
+        if (computed.objectFit) canvas.style.objectFit = computed.objectFit;
+        if (computed.objectPosition) canvas.style.objectPosition = computed.objectPosition;
+        if (computed.borderRadius) canvas.style.borderRadius = computed.borderRadius;
+        if (computed.position) canvas.style.position = computed.position;
+        if (computed.top) canvas.style.top = computed.top;
+        if (computed.left) canvas.style.left = computed.left;
+        if (computed.right) canvas.style.right = computed.right;
+        if (computed.bottom) canvas.style.bottom = computed.bottom;
+        if (computed.opacity) canvas.style.opacity = computed.opacity;
+        if (computed.filter) canvas.style.filter = computed.filter;
+        if (computed.transform) canvas.style.transform = computed.transform;
+        if (computed.pointerEvents) canvas.style.pointerEvents = computed.pointerEvents;
+      }
+    }
+  }
+
+  function captureStaticFrame(
+    img: GifImageLike,
+    originalSrc: string,
+  ): { kind: 'dataUrl'; dataUrl: string } | { kind: 'canvas'; canvas: CanvasLike } | null {
     const cached = readCachedFrame(originalSrc);
-    if (cached) return cached;
+    if (cached) return { kind: 'dataUrl', dataUrl: cached };
     if (!img.complete || img.naturalWidth <= 0 || img.naturalHeight <= 0) return null;
+    let canvas: CanvasLike;
     try {
-      const canvas = doc.createElement('canvas');
+      canvas = doc.createElement('canvas');
       const { width, height } = scaledDimensions(
         img.naturalWidth,
         img.naturalHeight,
@@ -266,15 +355,31 @@ export function createGifFreezer(options: GifFreezerOptions) {
       const ctx = canvas.getContext('2d');
       if (!ctx) return null;
       ctx.drawImage(img, 0, 0, width, height);
-      const dataUrl = canvas.toDataURL('image/png');
-      if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return null;
-      storeCachedFrame(originalSrc, dataUrl);
-      return dataUrl;
     } catch {
-      /* CORS-tainted cross-origin images or decode failures must stay intact. */
+      /* Decode or drawImage failure: keep the image untouched. */
       failedInCycle.add(img);
       return null;
     }
+    try {
+      const dataUrl = canvas.toDataURL('image/png');
+      if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+        storeCachedFrame(originalSrc, dataUrl);
+        return { kind: 'dataUrl', dataUrl };
+      }
+    } catch {
+      /* CORS-tainted canvas (e.g. signed R2 URLs): reuse the already-drawn canvas directly. */
+    }
+    return { kind: 'canvas', canvas };
+  }
+
+  function releaseFrozenEntry(img: GifImageLike, entry: FrozenEntry): void {
+    if (entry.canvas) {
+      removeFrozenCanvas(entry.canvas);
+      if (img.style) {
+        img.style.display = entry.previousDisplay ?? '';
+      }
+    }
+    clearOriginalSrcMarker(img);
   }
 
   function freezeImage(img: GifImageLike): void {
@@ -285,7 +390,7 @@ export function createGifFreezer(options: GifFreezerOptions) {
       if (currentSrc === existing.frozenSrc) return;
       /* The image src was replaced externally (e.g. by React) while in background. */
       frozen.delete(img);
-      clearOriginalSrcMarker(img);
+      releaseFrozenEntry(img, existing);
     }
     if (!currentSrc || failedInCycle.has(img)) return;
     if (!isTaggedGif(img) && !isAnimatedGifUrl(currentSrc)) return;
@@ -311,12 +416,36 @@ export function createGifFreezer(options: GifFreezerOptions) {
       return;
     }
 
-    const staticDataUrl = captureStaticFrame(img, currentSrc);
-    if (!staticDataUrl) return;
+    const captured = captureStaticFrame(img, currentSrc);
+    if (!captured) return;
+    if (captured.kind === 'dataUrl') {
+      cancelPendingLoad(img);
+      frozen.set(img, { originalSrc: currentSrc, frozenSrc: captured.dataUrl });
+      setOriginalSrcMarker(img, currentSrc);
+      img.src = captured.dataUrl;
+      return;
+    }
+
+    const parent = img.parentNode;
+    if (!parent || typeof parent.insertBefore !== 'function') {
+      failedInCycle.add(img);
+      return;
+    }
     cancelPendingLoad(img);
-    frozen.set(img, { originalSrc: currentSrc, frozenSrc: staticDataUrl });
+    styleFrozenCanvas(img, captured.canvas);
+    const previousDisplay = img.style?.display ?? '';
+    parent.insertBefore(captured.canvas, img);
+    if (img.style) {
+      img.style.display = 'none';
+    }
+    frozen.set(img, {
+      originalSrc: currentSrc,
+      frozenSrc: TRANSPARENT_PNG_PIXEL,
+      canvas: captured.canvas,
+      previousDisplay,
+    });
     setOriginalSrcMarker(img, currentSrc);
-    img.src = staticDataUrl;
+    img.src = TRANSPARENT_PNG_PIXEL;
   }
 
   function restoreImage(img: GifImageLike, entry: FrozenEntry): void {
@@ -324,7 +453,22 @@ export function createGifFreezer(options: GifFreezerOptions) {
     if (currentSrc === entry.frozenSrc) {
       img.src = entry.originalSrc;
     }
-    clearOriginalSrcMarker(img);
+    releaseFrozenEntry(img, entry);
+  }
+
+  function cleanupRemovedImage(img: GifImageLike): void {
+    cancelPendingLoad(img);
+    const entry = frozen.get(img);
+    if (!entry) return;
+    frozen.delete(img);
+    releaseFrozenEntry(img, entry);
+  }
+
+  function cleanupRemovedTree(root: QueryContainerLike | null | undefined): void {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    for (const img of toArray(root.querySelectorAll('img'))) {
+      cleanupRemovedImage(img);
+    }
   }
 
   function restoreAll(): void {
@@ -354,6 +498,13 @@ export function createGifFreezer(options: GifFreezerOptions) {
           continue;
         }
         if (record.type === 'childList') {
+          for (const node of toArray(record.removedNodes)) {
+            if (isImageElement(node)) {
+              cleanupRemovedImage(node);
+            } else if (node && typeof node === 'object') {
+              cleanupRemovedTree(node as QueryContainerLike);
+            }
+          }
           for (const node of toArray(record.addedNodes)) {
             if (isImageElement(node)) {
               freezeImage(node);

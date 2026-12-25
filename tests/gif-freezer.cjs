@@ -35,17 +35,44 @@ function createFakeDom({ hidden = false, hasFocus = true, drawBehavior } = {}) {
     }
   }
 
+  function createParent() {
+    const children = [];
+    return {
+      children,
+      insertBefore(node, ref) {
+        if (node.parentNode && node.parentNode !== this) {
+          node.parentNode.removeChild(node);
+        }
+        const idx = ref ? children.indexOf(ref) : -1;
+        if (idx >= 0) children.splice(idx, 0, node);
+        else children.push(node);
+        node.parentNode = this;
+        return node;
+      },
+      removeChild(node) {
+        const idx = children.indexOf(node);
+        if (idx >= 0) children.splice(idx, 1);
+        if (node.parentNode === this) node.parentNode = null;
+        return node;
+      },
+    };
+  }
+
   function createImg({
     src = '',
     complete = true,
     naturalWidth = 64,
     naturalHeight = 64,
     gif = false,
+    withParent = true,
+    className = 'profile-avatar-photo',
+    display = '',
   } = {}) {
     const listeners = new Map();
     const dataset = {};
     if (gif) dataset.gif = 'true';
     let currentSrc = src;
+    const style = { display, cssText: '' };
 
     const img = {
       tagName: 'IMG',
@@ -54,6 +81,9 @@ function createFakeDom({ hidden = false, hasFocus = true, drawBehavior } = {}) {
       naturalWidth,
       naturalHeight,
       dataset,
+      className,
+      style,
+      parentNode: null,
       get src() {
         return currentSrc;
       },
@@ -91,6 +121,10 @@ function createFakeDom({ hidden = false, hasFocus = true, drawBehavior } = {}) {
         return listeners.get(type)?.size ?? 0;
       },
     };
+    if (withParent) {
+      const parent = createParent();
+      parent.insertBefore(img, null);
+    }
     images.push(img);
     return img;
   }
@@ -137,9 +171,25 @@ function createFakeDom({ hidden = false, hasFocus = true, drawBehavior } = {}) {
       if (tag !== 'canvas') throw new Error(`Unexpected tag: ${tag}`);
       canvasCount++;
       let drawnSrc = '';
+      const attrs = new Map();
       const canvas = {
+        tagName: 'CANVAS',
+        nodeType: 1,
         width: 0,
         height: 0,
+        className: '',
+        dataset: {},
+        style: { cssText: '' },
+        parentNode: null,
+        setAttribute(name, value) {
+          attrs.set(name, String(value));
+        },
+        getAttribute(name) {
+          return attrs.get(name) ?? null;
+        },
+        remove() {
+          if (this.parentNode) this.parentNode.removeChild(this);
+        },
         getContext(kind) {
           if (kind !== '2d') return null;
           return {
@@ -319,7 +369,7 @@ test('freezes GIFs on blur/hidden, caches static frame per URL, restores exact s
   }
 });
 
-test('handles CORS/drawImage errors and unloaded images gracefully without breaking images', async () => {
+test('freezes CORS-tainted GIFs via sibling canvas fallback while handling drawImage errors and unloaded images gracefully', async () => {
   const { createGifFreezer } = await modulePromise;
   const dom = createFakeDom({
     drawBehavior: {
@@ -333,7 +383,14 @@ test('handles CORS/drawImage errors and unloaded images gracefully without break
     },
   });
 
-  const taintedGif = dom.createImg({ src: 'https://other-origin.test/tainted.gif' });
+  const taintedGif = dom.createImg({
+    src: 'https://account.r2.cloudflarestorage.com/bucket/tainted.gif',
+    display: 'block',
+  });
+  const taintedDetached = dom.createImg({
+    src: 'https://account.r2.cloudflarestorage.com/bucket/tainted-detached.gif',
+    withParent: false,
+  });
   const drawFailGif = dom.createImg({ src: 'https://cdn.test/draw-fail.gif' });
   const pendingGif = dom.createImg({
     src: 'https://cdn.test/pending.gif',
@@ -347,27 +404,56 @@ test('handles CORS/drawImage errors and unloaded images gracefully without break
   try {
     dom.blur();
 
-    // Tainted and draw-fail images keep original src untouched without throwing
-    assert.equal(taintedGif.src, 'https://other-origin.test/tainted.gif');
-    assert.equal(taintedGif.dataset.mnGifOriginalSrc, undefined);
+    // CORS-tainted GIF with parentNode freezes using a sibling <canvas> and swaps img.src to static 1x1 PNG
+    assert.equal(taintedGif.style.display, 'none');
+    assert.match(taintedGif.src, /^data:image\/png;base64,/);
+    assert.equal(
+      taintedGif.dataset.mnGifOriginalSrc,
+      'https://account.r2.cloudflarestorage.com/bucket/tainted.gif',
+    );
+    assert.equal(taintedGif.parentNode.children.length, 2);
+    const frozenCanvas = taintedGif.parentNode.children[0];
+    assert.equal(frozenCanvas.tagName, 'CANVAS');
+    assert.equal(frozenCanvas.dataset.mnGifCanvas, 'true');
+    assert.equal(frozenCanvas.className, 'profile-avatar-photo');
+
+    // Detached tainted image (no parentNode) and draw-fail image keep original src untouched without throwing
+    assert.equal(
+      taintedDetached.src,
+      'https://account.r2.cloudflarestorage.com/bucket/tainted-detached.gif',
+    );
+    assert.equal(taintedDetached.dataset.mnGifOriginalSrc, undefined);
     assert.equal(drawFailGif.src, 'https://cdn.test/draw-fail.gif');
     assert.equal(drawFailGif.dataset.mnGifOriginalSrc, undefined);
 
-    // Pending image waits for load; ok image is frozen immediately
+    // Pending image waits for load; ok + tainted images are frozen immediately
     assert.equal(pendingGif.src, 'https://cdn.test/pending.gif');
     assert.equal(pendingGif.listenerCount('load'), 1);
     assert.match(okGif.src, /^data:image\/png;base64,OK_/);
-    assert.equal(freezer.frozenCount(), 1);
+    assert.equal(freezer.frozenCount(), 2);
 
     // Once pending image finishes loading while still in background, it freezes automatically
     pendingGif.dispatchLoad();
     assert.match(pendingGif.src, /^data:image\/png;base64,OK_/);
-    assert.equal(freezer.frozenCount(), 2);
+    assert.equal(freezer.frozenCount(), 3);
 
-    // Focus restores both frozen images cleanly
+    // Focus restores all frozen images cleanly and removes the sibling <canvas>
     dom.focus();
+    assert.equal(taintedGif.src, 'https://account.r2.cloudflarestorage.com/bucket/tainted.gif');
+    assert.equal(taintedGif.style.display, 'block');
+    assert.equal(taintedGif.dataset.mnGifOriginalSrc, undefined);
+    assert.equal(taintedGif.parentNode.children.length, 1);
+    assert.equal(taintedGif.parentNode.children[0], taintedGif);
     assert.equal(pendingGif.src, 'https://cdn.test/pending.gif');
     assert.equal(okGif.src, 'https://cdn.test/ok.gif');
+
+    // If a CORS-tainted frozen <img> is unmounted by React while in background, its sibling <canvas> is cleaned up
+    dom.blur();
+    assert.equal(taintedGif.parentNode.children.length, 2);
+    const parent = taintedGif.parentNode;
+    parent.removeChild(taintedGif);
+    dom.triggerMutations([{ type: 'childList', removedNodes: [taintedGif] }]);
+    assert.equal(parent.children.length, 0);
   } finally {
     freezer.dispose();
   }
