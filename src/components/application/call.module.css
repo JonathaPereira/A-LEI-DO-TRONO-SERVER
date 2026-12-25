@@ -595,6 +595,71 @@
 :global(.screen-share-tile):fullscreen > .playerClose {
   display: block;
 }
+.pipButton {
+  position: absolute;
+  top: 10px;
+  right: 86px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid #ffffff0b !important;
+  border-radius: 6px;
+  background: #171717dd;
+  color: #c4c4c4;
+  cursor: pointer;
+  transition:
+    opacity 0.18s ease,
+    visibility 0.18s ease,
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+.pipButton:hover {
+  background: #383838;
+  color: #e6c88d;
+}
+.pipButton[aria-pressed='true'] {
+  background: rgba(214, 183, 121, 0.22);
+  border-color: rgba(214, 183, 121, 0.55) !important;
+  color: #f3dfb3;
+}
+:global(.media-maximized) > .pipButton,
+:global(.screen-share-tile):fullscreen > .pipButton {
+  top: 16px;
+  right: 68px;
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  border: 1px solid #505050 !important;
+  background: #262626e8;
+  color: #d8c69b;
+}
+:global(.screen-share-tile.screen-controls-idle):is(:fullscreen, .media-maximized) > .pipButton {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.pipNotice {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+  background: rgba(14, 16, 20, 0.72);
+  backdrop-filter: blur(4px);
+  color: #e2d3b0;
+  font-size: 12px;
+  font-weight: 500;
+  pointer-events: none;
+}
 
 .playerVolume {
   display: none;

@@ -3,6 +3,7 @@ import type {
   MicrophoneProcessor,
   MicrophoneSettings,
   MicrophoneSnapshot,
+  VoiceGateConfig,
 } from '../../types/voice';
 import { enableNativeSuppression, microphoneConstraints } from './audio-constraints.ts';
 
@@ -19,7 +20,13 @@ interface MicrophoneOptions {
   customSuppressionSupported(): boolean;
   createProcessor(
     stream: MediaStream,
-    options: { enabled: boolean; nativeOnly: boolean; gain: number; signal: AbortSignal },
+    options: {
+      enabled: boolean;
+      nativeOnly: boolean;
+      gain: number;
+      voiceGate?: VoiceGateConfig;
+      signal: AbortSignal;
+    },
   ): Promise<MicrophoneProcessor | null>;
   onTrackChanged(change: TrackChange): Promise<void>;
   warn?: (error: unknown) => void;
@@ -86,19 +93,28 @@ export function createMicrophone({
   function mute(capture: MicrophoneCapture | null, muted: boolean) {
     if (!capture) return;
     const settings = getSettings();
-    const enabled = !muted && settings.gain > 0;
-    for (const track of capture.rawStream.getAudioTracks()) track.enabled = enabled;
+    const testing = !!settings.testing;
+    const hasGain = settings.gain > 0;
+    const enabled = !muted && hasGain;
+    const rawIsOutgoing = capture.rawStream.getAudioTracks().includes(capture.outgoingTrack);
+    for (const track of capture.rawStream.getAudioTracks())
+      track.enabled = testing && !rawIsOutgoing ? hasGain : enabled;
     capture.outgoingTrack.enabled = enabled;
     if (capture.processor?.track) capture.processor.track.enabled = enabled;
-    capture.processor?.setPaused?.(muted && !settings.pushToTalk);
+    capture.processor?.setPaused?.(muted && !settings.pushToTalk && !testing);
   }
   function outgoingTrack(resource: Pick<Resource, 'rawStream' | 'processor'>) {
     const { processor, rawStream } = resource;
-    // Native/off at unity gain can stay on WebRTC's capture path. Custom gain
-    // and RNNoise still use the same owned graph, without reopening the device.
+    const settings = getSettings();
+    // Native/off at unity gain can stay on WebRTC's capture path. Custom gain,
+    // RNNoise, and live mic test still use the same owned graph without reopening the device.
     const needsProcessed =
-      processor?.ctx.state === 'running' && !(processor.rawAtUnity && getSettings().gain === 100);
-    if (needsProcessed && !processor.track) processor.setGain(getSettings().gain);
+      processor?.ctx.state === 'running' &&
+      !(processor.rawAtUnity && settings.gain === 100 && !settings.testing);
+    if (needsProcessed && !processor.track) {
+      if (processor.ensureGraph) processor.ensureGraph();
+      else processor.setGain(settings.gain);
+    }
     return needsProcessed && processor.track ? processor.track : rawStream.getAudioTracks()[0];
   }
   function attach(capture: MicrophoneCapture): MediaStream {
@@ -142,6 +158,7 @@ export function createMicrophone({
           enabled: settings.enabled,
           nativeOnly: native,
           gain: settings.gain,
+          voiceGate: settings.voiceGate,
           signal: resource.controller.signal,
         });
       } catch (error) {
@@ -172,6 +189,8 @@ export function createMicrophone({
         ensureCurrent();
       }
       candidate.processor?.setGain(getSettings().gain);
+      const latestGate = getSettings().voiceGate;
+      if (latestGate) candidate.processor?.setVoiceGate?.(latestGate);
       const track = outgoingTrack(candidate);
       if (!track || track.readyState !== 'live')
         throw new Error('Nenhuma trilha de microfone foi recebida.');
@@ -226,6 +245,7 @@ export function createMicrophone({
       current() &&
       owner.processor?.rawAtUnity &&
       getSettings().gain === 100 &&
+      !getSettings().testing &&
       track === owner.rawStream.getAudioTracks()[0]
     )
       owner.processor.releaseGraph?.();
@@ -259,6 +279,9 @@ export function createMicrophone({
     setGain(percent: number) {
       state.capture?.processor?.setGain(percent);
       mute(state.capture, getSettings().muted);
+    },
+    setVoiceGate(config: VoiceGateConfig) {
+      state.capture?.processor?.setVoiceGate?.(config);
     },
     dispose() {
       stop();

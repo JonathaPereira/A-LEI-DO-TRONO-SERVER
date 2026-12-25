@@ -19,6 +19,7 @@ async function setup(t, stored = {}, overrides = {}) {
     muted = [],
     deafened = [],
     gains = [],
+    voiceGates = [],
     warnings = [];
   const call = { joined: true, generation: 1 },
     mic = { capture: null, loading: false },
@@ -65,6 +66,7 @@ async function setup(t, stored = {}, overrides = {}) {
       },
       setMuted: (value) => muted.push(value),
       setGain: (value) => gains.push(value),
+      setVoiceGate: (value) => voiceGates.push(value),
     },
     camera: {
       getSnapshot: () => camera,
@@ -94,6 +96,7 @@ async function setup(t, stored = {}, overrides = {}) {
     muted,
     deafened,
     gains,
+    voiceGates,
     warnings,
     call,
     mic,
@@ -424,4 +427,43 @@ test('dispose invalidates pending actions and never closes borrowed devices or p
   assert.deepEqual(h.statuses, []);
   assert.equal(h.controls.toggleMute(), false);
   assert.equal(await h.controls.toggleCamera(), false);
+});
+test('voice gate defaults to automatic 50%, clamps manual sensitivity 0..100, persists and updates live microphone without reacquire', async (t) => {
+  const h = await setup(t);
+  assert.equal(h.controls.getSnapshot().voiceGateAuto, true);
+  assert.equal(h.controls.getSnapshot().voiceGateSensitivity, 50);
+
+  h.controls.setVoiceGateAuto(false);
+  assert.equal(h.controls.getSnapshot().voiceGateAuto, false);
+  assert.equal(h.values.get('mnVoiceGateAuto'), '0');
+
+  h.controls.setVoiceGateSensitivity(73.6);
+  assert.equal(h.controls.getSnapshot().voiceGateSensitivity, 74);
+  assert.equal(h.values.get('mnVoiceGateSensitivity'), '74');
+
+  h.controls.setVoiceGateSensitivity(150);
+  assert.equal(h.controls.getSnapshot().voiceGateSensitivity, 100);
+  h.controls.setVoiceGateSensitivity(-20);
+  assert.equal(h.controls.getSnapshot().voiceGateSensitivity, 0);
+  assert.equal(h.count.acquire, 0);
+  assert.deepEqual(h.voiceGates, [
+    { auto: false, sensitivity: 50 },
+    { auto: false, sensitivity: 74 },
+    { auto: false, sensitivity: 100 },
+    { auto: false, sensitivity: 0 },
+  ]);
+
+  const restored = await setup(t, {
+    mnVoiceGateAuto: '0',
+    mnVoiceGateSensitivity: '68',
+  });
+  assert.equal(restored.controls.getSnapshot().voiceGateAuto, false);
+  assert.equal(restored.controls.getSnapshot().voiceGateSensitivity, 68);
+
+  const malformed = await setup(t, {
+    mnVoiceGateAuto: 'invalid',
+    mnVoiceGateSensitivity: 'not-a-number',
+  });
+  assert.equal(malformed.controls.getSnapshot().voiceGateAuto, true);
+  assert.equal(malformed.controls.getSnapshot().voiceGateSensitivity, 50);
 });

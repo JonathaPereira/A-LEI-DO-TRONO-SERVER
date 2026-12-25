@@ -20,6 +20,8 @@ async function setup(t) {
     microphoneVolume: 100,
     noiseSuppression: true,
     noiseEngine: 'native',
+    voiceGateAuto: true,
+    voiceGateSensitivity: 50,
   };
   const state = {
     generation: 1,
@@ -70,6 +72,14 @@ async function setup(t) {
       setMicrophoneGain: async (value) => {
         data.microphoneVolume = Number(value);
         events.push(['gain', value]);
+      },
+      setVoiceGateAuto: (auto) => {
+        data.voiceGateAuto = !!auto;
+        events.push(['voice-gate-auto', !!auto]);
+      },
+      setVoiceGateSensitivity: (value) => {
+        data.voiceGateSensitivity = Number(value);
+        events.push(['voice-gate-sensitivity', Number(value)]);
       },
       reconcileDevices: (inputs, cameras, observed) =>
         events.push(['reconcile', inputs, cameras, observed]),
@@ -266,4 +276,18 @@ test('a delayed bitrate response cannot overwrite status in the next call', asyn
   pending.reject(new Error('Old error'));
   await job;
   assert(!h.events.some((e) => e[0] === 'status'));
+});
+test('voice gate auto/manual sensitivity commands update controls and refresh snapshot', async (t) => {
+  const h = await setup(t);
+  await h.client.setVoiceGateAuto(false);
+  await h.client.setVoiceGateSensitivity(72);
+  assert.equal(h.client.getSnapshot().controls.voiceGateAuto, false);
+  assert.equal(h.client.getSnapshot().controls.voiceGateSensitivity, 72);
+  assert.deepEqual(
+    h.events.filter((e) => e[0].startsWith('voice-gate')),
+    [
+      ['voice-gate-auto', false],
+      ['voice-gate-sensitivity', 72],
+    ],
+  );
 });

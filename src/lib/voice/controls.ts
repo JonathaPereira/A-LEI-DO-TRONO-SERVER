@@ -14,7 +14,8 @@ interface ControlOptions {
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
   call(): Pick<VoiceCallSnapshot, 'generation' | 'joined'>;
   join(): Promise<boolean>;
-  microphone: Pick<Microphone, 'getSnapshot' | 'acquire' | 'refresh' | 'setGain' | 'setMuted'>;
+  microphone: Pick<Microphone, 'getSnapshot' | 'acquire' | 'refresh' | 'setGain' | 'setMuted'> &
+    Partial<Pick<Microphone, 'setVoiceGate'>>;
   camera: Pick<Camera, 'getSnapshot' | 'acquire' | 'stop'>;
   watchMicrophone(): Promise<void>;
   setDeafened(value: boolean): void;
@@ -29,11 +30,18 @@ interface ControlOptions {
 }
 const isEngine = (value: unknown): value is NoiseEngine =>
   value === 'native' || value === 'rnnoise' || value === 'off';
+export function clampVoiceGateSensitivity(value: unknown, fallback = 50): number {
+  if (value === null || value === undefined || value === '') return fallback;
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : fallback;
+}
 const keys = {
   microphoneVolume: 'mnMicrophoneGain',
   noiseSuppression: 'tronoNoiseSuppression',
   noiseEngine: 'mnDesktopNoiseMode',
   voiceLightMode: 'tronoVoiceLightMode',
+  voiceGateAuto: 'mnVoiceGateAuto',
+  voiceGateSensitivity: 'mnVoiceGateSensitivity',
   selectedInput: 'tronoVoiceInput',
   selectedCamera: 'tronoCameraInput',
 } as const;
@@ -75,15 +83,20 @@ export function createCallControls(options: ControlOptions) {
     noiseEngine: engine,
     noiseSuppression: options.desktop ? engine !== 'off' : suppression,
     voiceLightMode: storage.getItem(keys.voiceLightMode) === '1',
+    voiceGateAuto: storage.getItem(keys.voiceGateAuto) !== '0',
+    voiceGateSensitivity: clampVoiceGateSensitivity(storage.getItem(keys.voiceGateSensitivity), 50),
     selectedInput: storage.getItem(keys.selectedInput) || '',
     selectedCamera: storage.getItem(keys.selectedCamera) || '',
   });
   let mutedBeforeDeafen = false,
+    mutedBeforeMicTest = false,
+    micTestActive = false,
     audioRevision = 0,
     cameraRevision = 0,
     disposed = false;
   let cameraIntent: object | undefined;
   const warn = options.warn ?? ((error: unknown) => console.warn('[CallControls]', error));
+  const isAudioActive = () => options.call().joined || micTestActive;
   function update(patch: Partial<VoiceControlsSnapshot>, change: VoiceControlChange) {
     snapshot = Object.freeze({ ...snapshot, ...patch });
     options.onChange(change);
@@ -102,7 +115,7 @@ export function createCallControls(options: ControlOptions) {
     const activeMode = processor?.mode === 'gain-only' ? null : processor?.mode;
     const mode = loading
       ? 'loading'
-      : !options.call().joined
+      : !isAudioActive()
         ? 'idle'
         : processor &&
             capture?.outgoingTrack === processor.track &&
@@ -134,7 +147,7 @@ export function createCallControls(options: ControlOptions) {
     save(fields);
     options.onChange('processing');
     if (telemetry) options.restartTelemetry();
-    if (!options.call().joined) {
+    if (!isAudioActive()) {
       if (outsideStatus) options.onStatus(success(), 'ok');
       return true;
     }
@@ -160,13 +173,42 @@ export function createCallControls(options: ControlOptions) {
     snapshot.micMuted ||
     snapshot.deafened ||
     snapshot.serverMuted ||
+    micTestActive ||
     !!options.isInputSuppressed?.();
   function syncMicrophoneMute() {
     if (disposed) return;
     options.microphone.setMuted(isMicrophoneMuted());
   }
+  function setMicTestActive(active: boolean) {
+    if (disposed) return;
+    const next = !!active;
+    if (micTestActive === next) return;
+    micTestActive = next;
+    if (next) {
+      if (options.call().joined) {
+        mutedBeforeMicTest = snapshot.micMuted;
+        if (!snapshot.micMuted) {
+          snapshot = Object.freeze({ ...snapshot, micMuted: true });
+          options.announce();
+          options.onChange('mute');
+        }
+      }
+    } else {
+      const restoreMuted = mutedBeforeMicTest;
+      mutedBeforeMicTest = false;
+      if (options.call().joined) {
+        const nextMuted = snapshot.serverMuted || snapshot.deafened || restoreMuted;
+        if (snapshot.micMuted !== nextMuted) {
+          snapshot = Object.freeze({ ...snapshot, micMuted: nextMuted });
+          options.announce();
+          options.onChange('mute');
+        }
+      }
+    }
+    options.microphone.setMuted(isMicrophoneMuted());
+  }
   function toggleMute() {
-    if (disposed || !options.call().joined || snapshot.deafened) return false;
+    if (disposed || !options.call().joined || snapshot.deafened || micTestActive) return false;
     if (snapshot.serverMuted) {
       options.onStatus('Microfone silenciado pela moderação.', 'warn');
       return false;
@@ -184,7 +226,7 @@ export function createCallControls(options: ControlOptions) {
     snapshot = Object.freeze({
       ...snapshot,
       deafened,
-      micMuted: snapshot.serverMuted || deafened || mutedBeforeDeafen,
+      micMuted: snapshot.serverMuted || deafened || mutedBeforeDeafen || micTestActive,
     });
     options.microphone.setMuted(isMicrophoneMuted());
     options.setDeafened(snapshot.deafened);
@@ -199,7 +241,7 @@ export function createCallControls(options: ControlOptions) {
       generation = options.call().generation;
     update({ selectedInput: typeof value === 'string' ? value : '' }, 'device');
     save(['selectedInput']);
-    if (!options.call().joined) return true;
+    if (!isAudioActive()) return true;
     const current = () =>
       !disposed && revision === audioRevision && generation === options.call().generation;
     try {
@@ -293,6 +335,8 @@ export function createCallControls(options: ControlOptions) {
     getSnapshot: () => snapshot,
     noiseState,
     isMicrophoneMuted,
+    isMicTestActive: () => micTestActive,
+    setMicTestActive,
     syncMicrophoneMute,
     toggleMute,
     toggleDeafen,
@@ -304,6 +348,8 @@ export function createCallControls(options: ControlOptions) {
     resetParticipation() {
       if (disposed) return;
       mutedBeforeDeafen = false;
+      mutedBeforeMicTest = false;
+      micTestActive = false;
       update({ micMuted: false, serverMuted: false, mediaBlocked: false, deafened: false }, 'mute');
     },
     setModeration(moderation: { serverMuted?: boolean; mediaBlocked?: boolean } = {}) {
@@ -329,6 +375,28 @@ export function createCallControls(options: ControlOptions) {
       } catch (error) {
         if (!disposed) warn(error);
       }
+    },
+    setVoiceGateAuto(value: boolean) {
+      if (disposed) return;
+      const next = !!value;
+      if (snapshot.voiceGateAuto === next) return;
+      update({ voiceGateAuto: next }, 'processing');
+      save(['voiceGateAuto']);
+      options.microphone.setVoiceGate?.({
+        auto: snapshot.voiceGateAuto,
+        sensitivity: snapshot.voiceGateSensitivity,
+      });
+    },
+    setVoiceGateSensitivity(value: unknown) {
+      if (disposed) return;
+      const next = clampVoiceGateSensitivity(value, snapshot.voiceGateSensitivity);
+      if (snapshot.voiceGateSensitivity === next) return;
+      update({ voiceGateSensitivity: next }, 'processing');
+      save(['voiceGateSensitivity']);
+      options.microphone.setVoiceGate?.({
+        auto: snapshot.voiceGateAuto,
+        sensitivity: snapshot.voiceGateSensitivity,
+      });
     },
     toggleNoiseSuppression: () =>
       processing(

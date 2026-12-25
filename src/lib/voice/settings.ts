@@ -5,6 +5,7 @@ import type { createAudioPlayback } from './audio-playback';
 import type { createCallQuality } from './quality';
 import type { createScreenSharing } from './screen-sharing';
 import type { PushToTalkController, PushToTalkSnapshot } from './push-to-talk';
+import type { MicTestController, MicTestSnapshot } from './mic-test';
 import {
   DEFAULT_PTT_KEY,
   DEFAULT_PTT_RELEASE_DELAY_MS,
@@ -25,6 +26,13 @@ const DEFAULT_PTT_SNAPSHOT: PushToTalkSnapshot = Object.freeze({
   globalSupported: false,
 });
 
+const DEFAULT_MIC_TEST_SNAPSHOT: MicTestSnapshot = Object.freeze({
+  active: false,
+  loading: false,
+  level: 0,
+  error: '',
+});
+
 interface SettingsOptions {
   controls: ReturnType<typeof createCallControls>;
   microphone: Pick<ReturnType<typeof createMicrophone>, 'getSnapshot'>;
@@ -39,6 +47,7 @@ interface SettingsOptions {
     PushToTalkController,
     'getSnapshot' | 'setMode' | 'setKey' | 'setReleaseDelay' | 'setRecording'
   >;
+  micTest?: Pick<MicTestController, 'getSnapshot' | 'start' | 'stop' | 'toggle' | 'syncOutput'>;
   storage: Pick<Storage, 'setItem'>;
   mediaDevices?: Pick<
     MediaDevices,
@@ -76,6 +85,7 @@ export function createVoiceSettings(options: SettingsOptions) {
       controls: options.controls.getSnapshot(),
       noise: options.controls.noiseState(),
       pushToTalk: options.pushToTalk?.getSnapshot() ?? DEFAULT_PTT_SNAPSHOT,
+      micTest: options.micTest?.getSnapshot() ?? DEFAULT_MIC_TEST_SNAPSHOT,
       microphoneLoading: options.microphone.getSnapshot().loading,
       cameraLoading: options.camera.getSnapshot().loading,
       quality: options.quality.getSnapshot(),
@@ -218,11 +228,30 @@ export function createVoiceSettings(options: SettingsOptions) {
         return Promise.resolve();
       return run(() => options.controls.setMicrophoneGain(value));
     },
+    setVoiceGateAuto(auto: boolean) {
+      return run(() => {
+        options.controls.setVoiceGateAuto?.(auto);
+        refresh();
+      });
+    },
+    setVoiceGateSensitivity(value: unknown) {
+      return run(() => {
+        options.controls.setVoiceGateSensitivity?.(value);
+        refresh();
+      });
+    },
+    toggleMicTest: () => run(() => options.micTest?.toggle()),
+    stopMicTest() {
+      if (disposed) return;
+      options.micTest?.stop();
+      refresh();
+    },
     setOutputGain(value: unknown) {
       if (options.playback.getSnapshot().volume === clampAudioGain(value)) return Promise.resolve();
       return run(() => {
         options.unlockAudio();
         options.playback.setVolume(value);
+        options.micTest?.syncOutput();
         options.storage.setItem('mnOutputGain', String(options.playback.getSnapshot().volume));
       });
     },
@@ -237,6 +266,7 @@ export function createVoiceSettings(options: SettingsOptions) {
               : 'Usando saída padrão.',
             'ok',
           );
+        options.micTest?.syncOutput();
         options.onOutputChanged();
       });
     },
@@ -303,6 +333,7 @@ export function createVoiceSettings(options: SettingsOptions) {
     },
     dispose() {
       disposed = true;
+      options.micTest?.stop();
       enumeration++;
       qualityRevision++;
       listeners.clear();

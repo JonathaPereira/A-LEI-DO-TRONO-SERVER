@@ -85,6 +85,60 @@ static int pttWatch(int vk) {
     }
     return 0;
 }
+struct HotkeyEntry {
+    int slot;
+    int modMask;
+    int vk;
+    bool wasDown;
+};
+static int parseStrictInt(const std::wstring& s) {
+    if(s.empty()) throw E_INVALIDARG;
+    for(wchar_t c : s) {
+        if(c < L'0' || c > L'9') throw E_INVALIDARG;
+    }
+    size_t used = 0;
+    int value = std::stoi(s, &used);
+    if(used != s.size()) throw E_INVALIDARG;
+    return value;
+}
+static int hotkeysWatch(const std::wstring& spec) {
+    if(spec.empty()) return 1;
+    std::vector<HotkeyEntry> entries;
+    size_t start = 0;
+    while(start <= spec.size()) {
+        size_t comma = spec.find(L',', start);
+        std::wstring token = (comma == std::wstring::npos) ? spec.substr(start) : spec.substr(start, comma - start);
+        size_t c1 = token.find(L':');
+        size_t c2 = (c1 == std::wstring::npos) ? std::wstring::npos : token.find(L':', c1 + 1);
+        if(c1 == std::wstring::npos || c2 == std::wstring::npos || token.find(L':', c2 + 1) != std::wstring::npos) return 1;
+        int slot = parseStrictInt(token.substr(0, c1));
+        int modMask = parseStrictInt(token.substr(c1 + 1, c2 - c1 - 1));
+        int vk = parseStrictInt(token.substr(c2 + 1));
+        if(slot < 1 || slot > 6 || modMask < 0 || modMask > 15 || vk < 1 || vk > 254) return 1;
+        if(entries.size() >= 6) return 1;
+        entries.push_back({slot, modMask, vk, false});
+        if(comma == std::wstring::npos) break;
+        start = comma + 1;
+    }
+    if(entries.empty()) return 1;
+    std::cout << "READY\n" << std::flush;
+    while(!stopping()) {
+        bool ctrl = ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0) || ((GetAsyncKeyState(VK_LCONTROL) & 0x8000) != 0) || ((GetAsyncKeyState(VK_RCONTROL) & 0x8000) != 0);
+        bool alt = ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0) || ((GetAsyncKeyState(VK_LMENU) & 0x8000) != 0) || ((GetAsyncKeyState(VK_RMENU) & 0x8000) != 0);
+        bool shift = ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0);
+        bool win = ((GetAsyncKeyState(VK_LWIN) & 0x8000) != 0) || ((GetAsyncKeyState(VK_RWIN) & 0x8000) != 0);
+        int currentMask = (ctrl ? 1 : 0) | (alt ? 2 : 0) | (shift ? 4 : 0) | (win ? 8 : 0);
+        for(auto& entry : entries) {
+            bool down = (currentMask == entry.modMask) && ((GetAsyncKeyState(entry.vk) & 0x8000) != 0);
+            if(down && !entry.wasDown) {
+                std::cout << "TRIGGER " << entry.slot << "\n" << std::flush;
+            }
+            entry.wasDown = down;
+        }
+        Sleep(20);
+    }
+    return 0;
+}
 int wmain(int argc, wchar_t** argv) {
     if(argc==2 && std::wstring(argv[1])==L"--test-activity-window")return activityFixture();
     if(argc==4 && std::wstring(argv[1])==L"--activity-watch" && std::wstring(argv[2])==L"--exclude-pid"){
@@ -92,6 +146,9 @@ int wmain(int argc, wchar_t** argv) {
     }
     if(argc==3 && std::wstring(argv[1])==L"--ptt-watch"){
         try{return pttWatch(std::stoi(argv[2]));}catch(...){return 1;}
+    }
+    if(argc==3 && std::wstring(argv[1])==L"--hotkeys-watch"){
+        try{return hotkeysWatch(argv[2]);}catch(...){return 1;}
     }
     if(argc==2 && std::wstring(argv[1])==L"--probe") {
         std::cout << "{\"available\":" << (buildNumber()>=20348?"true":"false") << ",\"build\":" << buildNumber() << "}";

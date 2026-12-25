@@ -14,6 +14,16 @@ export interface VoicePeerConnection extends RTCPeerConnection {
   _tronoScreenAudioSender?: RTCRtpSender;
 }
 
+export interface VoiceGateConfig {
+  readonly auto: boolean;
+  readonly sensitivity: number;
+}
+
+export interface MicrophoneMonitor {
+  readonly stream: MediaStream;
+  stop(): void;
+}
+
 export interface MicrophoneProcessor {
   readonly ctx: AudioContext;
   readonly track: MediaStreamTrack | undefined;
@@ -22,6 +32,9 @@ export interface MicrophoneProcessor {
   rawAtUnity?: boolean;
   setGain(percent: number): void;
   setPaused?(paused: boolean): void;
+  setVoiceGate?(config: VoiceGateConfig): void;
+  ensureGraph?(): boolean;
+  createMonitor?(): MicrophoneMonitor | null;
   releaseGraph?(): void;
   stop(): void;
 }
@@ -41,12 +54,15 @@ export interface MicrophoneSettings {
   readonly deviceId: string;
   readonly gain: number;
   readonly muted: boolean;
+  readonly testing?: boolean;
   readonly pushToTalk?: boolean;
+  readonly voiceGate?: VoiceGateConfig;
 }
 export interface NoiseFilter {
   readonly input?: AudioNode;
   readonly node: AudioNode;
   setPaused?(paused: boolean): void;
+  setVoiceGate?(config: VoiceGateConfig): void;
   destroy(): void;
 }
 

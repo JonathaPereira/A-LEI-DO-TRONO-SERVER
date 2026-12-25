@@ -40,7 +40,9 @@ import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGl
 import { ShieldCheckIcon } from '@phosphor-icons/react/dist/csr/ShieldCheck';
 import { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle';
 import { BluetoothIcon } from '@phosphor-icons/react/dist/csr/Bluetooth';
+import { PictureInPictureIcon } from '@phosphor-icons/react/dist/csr/PictureInPicture';
 const icons = {
+  pip: PictureInPictureIcon,
   search: MagnifyingGlassIcon,
   shield: ShieldCheckIcon,
   profile: UserCircleIcon,

@@ -8,6 +8,8 @@ export interface VoiceControlsSnapshot {
   readonly noiseSuppression: boolean;
   readonly noiseEngine: NoiseEngine;
   readonly voiceLightMode: boolean;
+  readonly voiceGateAuto: boolean;
+  readonly voiceGateSensitivity: number;
   readonly selectedInput: string;
   readonly selectedCamera: string;
   readonly cameraTogglePending: boolean;

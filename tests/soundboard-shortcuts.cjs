@@ -1,8 +1,10 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
 
 const {
+  acceleratorToNativeSpec,
   createSoundboardShortcuts,
   normalizeSoundboardShortcutConfig,
   validateShortcutAccelerator,
@@ -668,4 +670,196 @@ test('renderer desktop bridge ignores stale out-of-order configure responses', a
   assert.equal(ctrl.getSnapshot().slots[0].conflict, '');
 
   ctrl.dispose();
+});
+
+function createFakeChildProcess() {
+  const child = new EventEmitter();
+  child.stdout = new EventEmitter();
+  child.stdinWrites = [];
+  child.stdinEnded = false;
+  child.killed = false;
+  child.stdin = {
+    write(data) {
+      child.stdinWrites.push(String(data));
+    },
+    end() {
+      child.stdinEnded = true;
+    },
+  };
+  child.kill = () => {
+    child.killed = true;
+  };
+  return child;
+}
+
+test('electron acceleratorToNativeSpec maps modifiers and Win32 virtual keys accurately', () => {
+  assert.deepEqual(acceleratorToNativeSpec('Control+Alt+1'), { modMask: 3, vk: 0x31 });
+  assert.deepEqual(acceleratorToNativeSpec('Alt+Control+6'), { modMask: 3, vk: 0x36 });
+  assert.deepEqual(acceleratorToNativeSpec('Shift+A'), { modMask: 4, vk: 0x41 });
+  assert.deepEqual(acceleratorToNativeSpec('Super+Z'), { modMask: 8, vk: 0x5a });
+  assert.deepEqual(acceleratorToNativeSpec('Control+Alt+Shift+Super+0'), { modMask: 15, vk: 0x30 });
+
+  for (let i = 0; i <= 9; i++) {
+    assert.deepEqual(acceleratorToNativeSpec('num' + i), { modMask: 0, vk: 0x60 + i });
+  }
+  for (let i = 1; i <= 12; i++) {
+    assert.deepEqual(acceleratorToNativeSpec('Control+F' + i), { modMask: 1, vk: 0x6f + i });
+  }
+  assert.deepEqual(acceleratorToNativeSpec('Shift+F2'), { modMask: 4, vk: 0x71 });
+
+  for (const invalid of ['', 'A', '1', 'Space', 'Alt+F4', 'F5']) {
+    assert.equal(acceleratorToNativeSpec(invalid), null);
+  }
+});
+
+test('electron native --hotkeys-watch spawns only when enabled && inCall && bindings > 0, parses TRIGGER, enforces cooldown and cleans up', () => {
+  const gs = createFakeGlobalShortcut();
+  const triggers = [];
+  const spawns = [];
+  let clock = 2000;
+
+  const manager = createSoundboardShortcuts({
+    globalShortcut: gs,
+    nativeExecutable: 'C:\\app\\MN-Application-Audio.exe',
+    platform: 'win32',
+    existsSync: () => true,
+    spawn: (exe, args, opts) => {
+      const child = createFakeChildProcess();
+      spawns.push({ exe, args, opts, child });
+      return child;
+    },
+    onTrigger: (evt) => triggers.push(evt),
+    now: () => clock,
+  });
+
+  // Not in call -> does not spawn
+  let status = manager.configure({
+    enabled: true,
+    inCall: false,
+    bindings: [{ slot: 1, accelerator: 'Control+Alt+1', fileId: 'sound-1' }],
+  });
+  assert.equal(status.active, false);
+  assert.equal(spawns.length, 0);
+  assert.equal(gs.registered.size, 0);
+
+  // Disabled -> does not spawn
+  status = manager.configure({
+    enabled: false,
+    inCall: true,
+    bindings: [{ slot: 1, accelerator: 'Control+Alt+1', fileId: 'sound-1' }],
+  });
+  assert.equal(status.active, false);
+  assert.equal(spawns.length, 0);
+
+  // Empty bindings -> does not spawn
+  status = manager.configure({
+    enabled: true,
+    inCall: true,
+    bindings: [],
+  });
+  assert.equal(status.active, false);
+  assert.equal(spawns.length, 0);
+
+  // Active in call with valid bindings -> spawns native watcher, does NOT use globalShortcut
+  status = manager.configure({
+    enabled: true,
+    inCall: true,
+    bindings: [
+      { slot: 1, accelerator: 'Control+Alt+1', fileId: 'sound-1' },
+      { slot: 2, accelerator: 'num1', fileId: 'sound-2' },
+    ],
+  });
+  assert.equal(status.active, true);
+  assert.equal(status.registered[1], true);
+  assert.equal(status.registered[2], true);
+  assert.deepEqual(status.conflicts, {});
+  assert.equal(gs.registered.size, 0);
+  assert.equal(spawns.length, 1);
+  assert.equal(spawns[0].exe, 'C:\\app\\MN-Application-Audio.exe');
+  assert.deepEqual(spawns[0].args, ['--hotkeys-watch', '1:3:49,2:0:97']);
+
+  // Parse READY + TRIGGER 1 with CRLF
+  spawns[0].child.stdout.emit('data', 'READY\r\nTRIGGER 1\r\n');
+  assert.equal(triggers.length, 1);
+  assert.deepEqual(triggers[0], { slot: 1, fileId: 'sound-1', accelerator: 'Control+Alt+1' });
+
+  // Cooldown blocks trigger within 500ms
+  clock += 250;
+  spawns[0].child.stdout.emit('data', 'TRIGGER 2\n');
+  assert.equal(triggers.length, 1);
+
+  // Chunked TRIGGER after cooldown succeeds
+  clock += 300;
+  spawns[0].child.stdout.emit('data', 'TRIG');
+  spawns[0].child.stdout.emit('data', 'GER 2\n');
+  assert.equal(triggers.length, 2);
+  assert.deepEqual(triggers[1], { slot: 2, fileId: 'sound-2', accelerator: 'num1' });
+
+  // Leaving call stops child with 'q' and kill()
+  status = manager.configure({
+    enabled: true,
+    inCall: false,
+    bindings: [{ slot: 1, accelerator: 'Control+Alt+1', fileId: 'sound-1' }],
+  });
+  assert.equal(status.active, false);
+  assert.deepEqual(spawns[0].child.stdinWrites, ['q']);
+  assert.equal(spawns[0].child.killed, true);
+
+  // Re-enter call -> spawns new child; dispose() kills it
+  manager.configure({
+    enabled: true,
+    inCall: true,
+    bindings: [{ slot: 1, accelerator: 'Control+Alt+1', fileId: 'sound-1' }],
+  });
+  assert.equal(spawns.length, 2);
+  manager.dispose();
+  assert.deepEqual(spawns[1].child.stdinWrites, ['q']);
+  assert.equal(spawns[1].child.killed, true);
+  assert.equal(manager.getSnapshot().active, false);
+});
+
+test('electron native watcher falls back gracefully to globalShortcut when unavailable or spawn throws', () => {
+  // 1) Unavailable helper (non-win32 or missing binary) -> uses globalShortcut
+  const gsUnavailable = createFakeGlobalShortcut();
+  const managerUnavailable = createSoundboardShortcuts({
+    globalShortcut: gsUnavailable,
+    nativeExecutable: 'C:\\app\\MN-Application-Audio.exe',
+    platform: 'win32',
+    existsSync: () => false,
+  });
+  let status = managerUnavailable.configure({
+    enabled: true,
+    inCall: true,
+    bindings: [{ slot: 1, accelerator: 'Control+Alt+1', fileId: 'sound-1' }],
+  });
+  assert.equal(status.active, true);
+  assert.equal(status.registered[1], true);
+  assert.equal(gsUnavailable.registered.size, 1);
+  managerUnavailable.dispose();
+
+  // 2) spawn throws -> gracefully falls back to globalShortcut
+  const gsFallback = createFakeGlobalShortcut();
+  const triggers = [];
+  const managerFallback = createSoundboardShortcuts({
+    globalShortcut: gsFallback,
+    nativeExecutable: 'C:\\app\\MN-Application-Audio.exe',
+    platform: 'win32',
+    existsSync: () => true,
+    spawn: () => {
+      throw new Error('spawn ENOENT');
+    },
+    onTrigger: (evt) => triggers.push(evt),
+  });
+  status = managerFallback.configure({
+    enabled: true,
+    inCall: true,
+    bindings: [{ slot: 1, accelerator: 'Control+Alt+1', fileId: 'sound-1' }],
+  });
+  assert.equal(status.active, true);
+  assert.equal(status.registered[1], true);
+  assert.equal(gsFallback.registered.size, 1);
+  gsFallback.trigger('Control+Alt+1');
+  assert.equal(triggers.length, 1);
+  assert.deepEqual(triggers[0], { slot: 1, fileId: 'sound-1', accelerator: 'Control+Alt+1' });
+  managerFallback.dispose();
 });

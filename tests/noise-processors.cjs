@@ -449,3 +449,22 @@ test('RNNoise worklet skips WASM processFrame and outputs silence while paused, 
   for (let i = 0; i < 4; i++) block();
   assert(processCalls >= 2, 'inference resumes when unpaused');
 });
+
+test('RNNoise filter exposes setVoiceGate that normalizes, deduplicates and posts config messages until destroyed', async () => {
+  const f = fixture(),
+    ctx = context();
+  const filter = await f.owner.create(ctx);
+  assert.equal(typeof filter.setVoiceGate, 'function');
+  filter.setVoiceGate({ auto: true, sensitivity: 50 }); // matches default -> no redundant message
+  assert.deepEqual(f.nodes[0].messages, []);
+  filter.setVoiceGate({ auto: false, sensitivity: 74.6 });
+  filter.setVoiceGate({ auto: false, sensitivity: 75 }); // deduplicated after rounding
+  filter.setVoiceGate({ auto: true, sensitivity: 75 });
+  assert.deepEqual(f.nodes[0].messages, [
+    { type: 'config', auto: false, sensitivity: 75 },
+    { type: 'config', auto: true, sensitivity: 75 },
+  ]);
+  filter.destroy();
+  filter.setVoiceGate({ auto: false, sensitivity: 20 });
+  assert.equal(f.nodes[0].messages.length, 3); // 2 configs + 'destroy'
+});

@@ -46,6 +46,7 @@ export function MediaSettings({ runtime }: { runtime: ApplicationServices }) {
   const selected = topics.some(([id]) => id === state.topic) ? state.topic : 'audio';
   useLayoutEffect(() => {
     if (!state.open || selected !== 'connection') runtime.TronoConnectionDiagnostics.toggle(false);
+    if (!state.open || selected !== 'audio') runtime.TronoVoiceSettings.stopMicTest?.();
   }, [runtime, state.open, selected]);
   useLayoutEffect(() => {
     if (state.open && !dialog.current?.open) dialog.current?.showModal();

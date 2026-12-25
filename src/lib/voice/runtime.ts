@@ -7,6 +7,8 @@ import { createVoiceHistory } from './voice-history';
 import { diagnosticReport } from './diagnostic-report';
 import { createMicrophone } from './microphone';
 import { createMicrophoneProcessor } from './microphone-processor';
+import { createMicTest } from './mic-test';
+import { createAudioGain } from './audio-gain';
 import { createScreenSharing } from './screen-sharing';
 import { createScreenOptions } from './screen-options';
 import { getMosaicSources } from './mosaic';
@@ -254,7 +256,12 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
       deviceId: controlState().selectedInput,
       gain: controlState().microphoneVolume,
       muted: callControls.isMicrophoneMuted(),
+      testing: callControls.isMicTestActive(),
       pushToTalk: pushToTalk.getSnapshot().mode === 'ptt',
+      voiceGate: {
+        auto: controlState().voiceGateAuto,
+        sensitivity: controlState().voiceGateSensitivity,
+      },
     }),
     getStream: ensureLocalStream,
     customSuppressionSupported: () => !!window.TronoNoise?.supported(ensureMediaAudioContext()),
@@ -268,7 +275,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
         onModeChange: updateNoiseButton,
         onNativeUnavailable: (processor) => {
           if (
-            voiceCall.getSnapshot().joined &&
+            (voiceCall.getSnapshot().joined || callControls.isMicTestActive()) &&
             microphone.getSnapshot().capture?.processor === processor
           )
             void acquireMic({ nativeOnly: true }).catch((err) => {
@@ -1131,7 +1138,9 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
   }
   function refreshMicPipeline() {
     updateNoiseButton();
-    return voiceCall.getSnapshot().joined ? microphone.refresh() : Promise.resolve();
+    return voiceCall.getSnapshot().joined || callControls.isMicTestActive()
+      ? microphone.refresh()
+      : Promise.resolve();
   }
 
   function renderCameraState() {
@@ -1365,6 +1374,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
   }
 
   function prepareCallUi() {
+    micTest.stop();
     unlockCallAudio();
     callControls.resetParticipation();
     mediaInterest.reset();
@@ -1400,6 +1410,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
   }
   function prepareLeaveUi() {
     note('left');
+    micTest.stop();
     pushToTalk.releaseImmediate();
     void mediaFocus.reset();
     callQuality.reset();
@@ -1646,6 +1657,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     window.addEventListener('trono-auth-change', () => {
       if (volumeOwner !== window.TronoAuth.user?.id) {
         volumeOwner = window.TronoAuth.user?.id || null;
+        micTest.stop();
         pushToTalk.releaseImmediate();
         pushToTalk.syncCallState();
         navigation.showChat();
@@ -1698,6 +1710,26 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
       updateVoiceBackgroundClass();
     });
   }
+  const micTest: ReturnType<typeof createMicTest> = createMicTest({
+    call: () => voiceCall.getSnapshot(),
+    microphone,
+    controls: callControls,
+    playback: audioPlayback,
+    getContext: ensureMediaAudioContext,
+    unlockAudio: unlockCallAudio,
+    createAudio: () => {
+      const el = document.createElement('audio');
+      el.autoplay = true;
+      el.setAttribute('playsinline', '');
+      el.dataset.micTest = '1';
+      ($('remoteAudioHost') ?? document.body)?.appendChild(el);
+      return el;
+    },
+    createStream: (track) => new MediaStream([track]),
+    createAudioGain,
+    onStatus: setStatus,
+    onChange: () => voiceSettings.refresh(),
+  });
   const voiceSettings: ReturnType<typeof createVoiceSettings> = createVoiceSettings({
     controls: callControls,
     microphone,
@@ -1706,6 +1738,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     quality: callQuality,
     sharing: screenSharingControls,
     pushToTalk,
+    micTest,
     storage,
     mediaDevices: navigator.mediaDevices,
     outputSupported: 'setSinkId' in HTMLMediaElement.prototype,
