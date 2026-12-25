@@ -1,8 +1,18 @@
 'use strict';
 
+const fs = require('node:fs');
+const { spawn } = require('node:child_process');
+const { nativeHelperPath } = require('./native-helper.cjs');
+
 const MAX_SLOTS = 6;
 const DEFAULT_COOLDOWN_MS = 500;
 const CANONICAL_MODIFIERS = ['Control', 'Alt', 'Shift', 'Super'];
+const MODIFIER_BITS = {
+  Control: 1,
+  Alt: 2,
+  Shift: 4,
+  Super: 8,
+};
 const MODIFIER_MAP = new Map([
   ['control', 'Control'],
   ['ctrl', 'Control'],
@@ -79,6 +89,127 @@ function validateShortcutAccelerator(value) {
   return [...orderedModifiers, normalizedKey].join('+');
 }
 
+function acceleratorToNativeSpec(accelerator) {
+  let normalized;
+  try {
+    normalized = validateShortcutAccelerator(accelerator);
+  } catch {
+    return null;
+  }
+
+  const parts = normalized.split('+');
+  const key = parts[parts.length - 1];
+  const modifiers = parts.slice(0, -1);
+
+  let modMask = 0;
+  for (const mod of modifiers) {
+    const bit = MODIFIER_BITS[mod];
+    if (!bit) return null;
+    modMask |= bit;
+  }
+
+  let vk = null;
+  if (LETTER_KEY.test(key)) {
+    vk = key.charCodeAt(0);
+  } else if (DIGIT_KEY.test(key)) {
+    vk = key.charCodeAt(0);
+  } else if (FUNCTION_KEY.test(key)) {
+    vk = 0x6f + Number(key.slice(1));
+  } else if (NUMPAD_KEY.test(key)) {
+    vk = 0x60 + Number(key.slice(3));
+  }
+
+  if (vk === null) return null;
+  return { modMask, vk };
+}
+
+function createNativeHotkeysWatcher({
+  executable,
+  platform = process.platform,
+  existsSync = fs.existsSync,
+  spawn: spawnFn = spawn,
+} = {}) {
+  let activeChild = null;
+  let buffer = '';
+  let disposed = false;
+
+  function isAvailable() {
+    return Boolean(!disposed && platform === 'win32' && executable && existsSync(executable));
+  }
+
+  function stop() {
+    const child = activeChild;
+    activeChild = null;
+    buffer = '';
+    if (child) {
+      try {
+        child.stdin?.write('q');
+        child.stdin?.end();
+      } catch {}
+      try {
+        child.kill();
+      } catch {}
+    }
+  }
+
+  function start(entries, onSlotTrigger) {
+    if (disposed || !isAvailable() || !Array.isArray(entries) || entries.length === 0) {
+      return false;
+    }
+
+    stop();
+    const spec = entries.map((entry) => `${entry.slot}:${entry.modMask}:${entry.vk}`).join(',');
+    let child;
+    try {
+      child = spawnFn(executable, ['--hotkeys-watch', spec], {
+        windowsHide: true,
+        stdio: ['pipe', 'pipe', 'ignore'],
+      });
+    } catch {
+      return false;
+    }
+
+    activeChild = child;
+    buffer = '';
+    child.stdout?.on('data', (chunk) => {
+      if (activeChild !== child || disposed) return;
+      buffer += String(chunk);
+      let idx;
+      while ((idx = buffer.indexOf('\n')) !== -1) {
+        const line = buffer.slice(0, idx).replace(/\r$/, '').trim();
+        buffer = buffer.slice(idx + 1);
+        const match = /^TRIGGER\s+([1-6])$/.exec(line);
+        if (match) {
+          onSlotTrigger?.(Number(match[1]));
+        }
+      }
+      if (buffer.length > 256) buffer = '';
+    });
+
+    const cleanup = () => {
+      if (activeChild !== child) return;
+      activeChild = null;
+      buffer = '';
+    };
+    child.once('error', cleanup);
+    child.once('exit', cleanup);
+    child.once('close', cleanup);
+    return true;
+  }
+
+  function dispose() {
+    disposed = true;
+    stop();
+  }
+
+  return {
+    isAvailable,
+    start,
+    stop,
+    dispose,
+  };
+}
+
 function readValidFileId(value) {
   if (typeof value !== 'string') return '';
   const trimmed = value.trim();
@@ -113,26 +244,50 @@ function normalizeSoundboardShortcutConfig(payload) {
 }
 
 function createSoundboardShortcuts({
+  app,
   globalShortcut,
   onTrigger,
   isShortcutReserved,
   now = () => Date.now(),
   cooldownMs = DEFAULT_COOLDOWN_MS,
+  nativeWatcher,
+  nativeExecutable,
+  platform,
+  existsSync,
+  spawn: spawnFn,
 } = {}) {
+  const resolvedExecutable = nativeExecutable || (app ? nativeHelperPath(app) : '');
+  const watcher =
+    nativeWatcher !== undefined
+      ? nativeWatcher
+      : resolvedExecutable
+        ? createNativeHotkeysWatcher({
+            executable: resolvedExecutable,
+            platform,
+            existsSync,
+            spawn: spawnFn,
+          })
+        : null;
+
   let disposed = false;
   let config = { enabled: true, inCall: false, bindings: [] };
   const registeredMap = new Map();
+  const registeredBySlotMap = new Map();
+  const globalRegistered = new Set();
   let registeredBySlot = {};
   let conflicts = {};
   let lastTriggerAt = -Infinity;
 
   function unregisterAll() {
-    for (const acc of registeredMap.keys()) {
+    watcher?.stop?.();
+    for (const acc of globalRegistered) {
       try {
         globalShortcut?.unregister?.(acc);
       } catch {}
     }
+    globalRegistered.clear();
     registeredMap.clear();
+    registeredBySlotMap.clear();
     registeredBySlot = {};
   }
 
@@ -181,7 +336,7 @@ function createSoundboardShortcuts({
       }
     }
 
-    if (!config.enabled || !config.inCall || !globalShortcut?.register) {
+    if (!config.enabled || !config.inCall) {
       for (const binding of config.bindings) {
         registeredBySlot[binding.slot] = false;
       }
@@ -189,8 +344,9 @@ function createSoundboardShortcuts({
     }
 
     const seenAccelerators = new Set();
+    const validBindings = [];
     for (const binding of config.bindings) {
-      const { slot, accelerator, fileId } = binding;
+      const { slot, accelerator } = binding;
       if (seenAccelerators.has(accelerator)) {
         registeredBySlot[slot] = false;
         conflicts[slot] = 'Atalho já usado em outro slot do Soundboard.';
@@ -208,12 +364,66 @@ function createSoundboardShortcuts({
         continue;
       }
 
+      validBindings.push(binding);
+    }
+
+    if (validBindings.length === 0) {
+      return getSnapshot();
+    }
+
+    if (watcher?.isAvailable?.()) {
+      const nativeEntries = [];
+      for (const binding of validBindings) {
+        const spec = acceleratorToNativeSpec(binding.accelerator);
+        if (spec) {
+          nativeEntries.push({
+            slot: binding.slot,
+            modMask: spec.modMask,
+            vk: spec.vk,
+            binding,
+          });
+        }
+      }
+
+      if (nativeEntries.length > 0) {
+        const started = watcher.start(
+          nativeEntries.map(({ slot, modMask, vk }) => ({ slot, modMask, vk })),
+          (slot) => {
+            const entry = registeredBySlotMap.get(slot);
+            if (entry) handleTrigger(entry.slot, entry.fileId, entry.accelerator);
+          },
+        );
+        if (started) {
+          for (const { binding } of nativeEntries) {
+            registeredMap.set(binding.accelerator, {
+              slot: binding.slot,
+              fileId: binding.fileId,
+            });
+            registeredBySlotMap.set(binding.slot, binding);
+            registeredBySlot[binding.slot] = true;
+          }
+          return getSnapshot();
+        }
+      }
+    }
+
+    if (!globalShortcut?.register) {
+      for (const binding of validBindings) {
+        registeredBySlot[binding.slot] = false;
+      }
+      return getSnapshot();
+    }
+
+    for (const binding of validBindings) {
+      const { slot, accelerator, fileId } = binding;
       try {
         const ok = Boolean(
           globalShortcut.register(accelerator, () => handleTrigger(slot, fileId, accelerator)),
         );
         if (ok) {
+          globalRegistered.add(accelerator);
           registeredMap.set(accelerator, { slot, fileId });
+          registeredBySlotMap.set(slot, binding);
           registeredBySlot[slot] = true;
         } else {
           registeredBySlot[slot] = false;
@@ -232,6 +442,7 @@ function createSoundboardShortcuts({
     if (disposed) return;
     disposed = true;
     unregisterAll();
+    watcher?.dispose?.();
     conflicts = {};
   }
 
@@ -245,6 +456,8 @@ function createSoundboardShortcuts({
 
 module.exports = {
   MAX_SLOTS,
+  acceleratorToNativeSpec,
+  createNativeHotkeysWatcher,
   createSoundboardShortcuts,
   normalizeSoundboardShortcutConfig,
   validateShortcutAccelerator,

@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '3.0.8';
+export const APP_RELEASE_VERSION = '3.0.9';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -19,28 +19,36 @@ export interface ReleaseNotesEntry {
 export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
-  subtitle: 'Atalhos de efeitos sonoros em jogos (Ctrl+Alt+1 a 6) e CPU mais leve em chamada.',
+  subtitle:
+    'Mini-player flutuante de transmissões, teste de microfone ao vivo, RNNoise mais natural e atalhos de áudio corrigidos em jogos.',
   items: Object.freeze([
     Object.freeze({
+      id: 'stream-pip',
+      tag: 'Novo',
+      title: 'Mini-player flutuante da transmissão (Picture-in-Picture)',
+      description:
+        'Destaque qualquer transmissão de tela em uma janela flutuante sempre no topo, redimensionável e arrastável livremente entre monitores — continua rodando mesmo com o app minimizado.',
+    }),
+    Object.freeze({
+      id: 'mic-live-test',
+      tag: 'Novo · Voz',
+      title: 'Teste de microfone ao vivo (mutado para a call)',
+      description:
+        'Em Configurações → Áudio, clique em "Testar microfone" para ouvir sua própria voz já processada pelo RNNoise e calibrar ganho e sensibilidade em tempo real, ficando automaticamente mutado para a chamada.',
+    }),
+    Object.freeze({
+      id: 'rnnoise-voice-focus',
+      tag: 'Qualidade de voz',
+      title: 'RNNoise sem robotização + sensibilidade automática ou manual',
+      description:
+        'Novo foco de voz com preservação de timbre natural e redução de interferência quando outras pessoas falam ao fundo, com controle de sensibilidade Automático ou Manual (0%–100%).',
+    }),
+    Object.freeze({
       id: 'soundboard-shortcuts',
-      tag: 'Novo · Passo a passo',
-      title: 'Atalhos de áudio durante jogos (Ctrl+Alt+1 a 6)',
+      tag: 'Correção',
+      title: 'Atalhos de Efeitos Sonoros funcionando por cima de jogos e em dois monitores',
       description:
-        '1) Abra Efeitos sonoros (ou clique em "Configurar atalhos" abaixo). 2) Escolha até 6 áudios do servidor nos slots Ctrl+Alt+1 a Ctrl+Alt+6 — ou clique na tecla para trocar (aceita Numpad). 3) Mantenha "Ativar atalhos em segundo plano (jogos)" ligado e dispare na call sem sair do jogo.',
-    }),
-    Object.freeze({
-      id: 'voice-cpu-opt',
-      tag: 'Desempenho',
-      title: 'Menor uso de CPU em chamada sem perder qualidade',
-      description:
-        'Áudio do microfone sem processamento ocioso, limiter único compartilhado na amplificação, indicador de fala nativo do WebRTC e RNNoise pausado quando mutado (mantendo Push-to-Talk instantâneo).',
-    }),
-    Object.freeze({
-      id: 'background-gifs-sfu',
-      tag: 'Segundo plano',
-      title: 'GIFs pausados atrás de jogos e diagnóstico detalhado',
-      description:
-        'Avatares, banners e GIFs do chat congelam no 1º frame enquanto você joga (e no overlay), voltando a animar na hora ao retornar ao app. Diagnóstico agora detalha CPU por processo e bitrate real do transmissor nativo.',
+        'Captura nativa no Windows (compatível com jogos em tela cheia, anti-cheat e teclado ABNT2) e correção do áudio quando você abre canais de texto durante a chamada.',
     }),
   ]),
 });

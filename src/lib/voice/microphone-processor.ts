@@ -1,10 +1,11 @@
-import type { MicrophoneProcessor, NoiseFilter } from '../../types/voice';
+import type { MicrophoneProcessor, NoiseFilter, VoiceGateConfig } from '../../types/voice';
 import { enableNativeSuppression } from './audio-constraints.ts';
 
 interface ProcessorOptions {
   enabled: boolean;
   nativeOnly: boolean;
   gain: number;
+  voiceGate?: VoiceGateConfig;
   signal: AbortSignal;
 }
 interface ProcessorDependencies {
@@ -48,9 +49,21 @@ export async function createMicrophoneProcessor(
   let track: MediaStreamTrack | undefined;
   let denoiser: NoiseFilter | null = null,
     paused = false,
+    voiceGate: VoiceGateConfig | undefined = options.voiceGate,
     stopped = false,
     fallbackPending: Promise<void> | null = null;
   const destroyed = new WeakSet<NoiseFilter>();
+  const monitors = new Set<() => void>();
+  function stopMonitors() {
+    for (const close of [...monitors]) {
+      try {
+        close();
+      } catch (error) {
+        warn(error);
+      }
+    }
+    monitors.clear();
+  }
   function destroy(filter: NoiseFilter | null) {
     if (!filter || destroyed.has(filter)) return;
     destroyed.add(filter);
@@ -61,6 +74,7 @@ export async function createMicrophoneProcessor(
     }
   }
   function releaseGraph() {
+    stopMonitors();
     const owned = [source, gain, limiter, destination];
     const ownedTrack = track;
     source = null;
@@ -112,7 +126,7 @@ export async function createMicrophoneProcessor(
     setGain(percent) {
       if (stopped) return;
       currentGain = percent;
-      if (processor.rawAtUnity && percent === 100) {
+      if (processor.rawAtUnity && percent === 100 && monitors.size === 0) {
         if (gain) gain.gain.setTargetAtTime(1, ctx.currentTime, 0.012);
         return;
       }
@@ -131,8 +145,55 @@ export async function createMicrophoneProcessor(
       paused = !!value;
       denoiser?.setPaused?.(paused);
     },
+    setVoiceGate(config) {
+      if (stopped) return;
+      voiceGate = config;
+      denoiser?.setVoiceGate?.(config);
+    },
+    ensureGraph() {
+      if (stopped) return false;
+      try {
+        return ensureGraph(!denoiser);
+      } catch (error) {
+        warn(error);
+        return false;
+      }
+    },
+    createMonitor() {
+      if (stopped || audioCtx.state !== 'running') return null;
+      try {
+        if (!limiter && !ensureGraph(!denoiser)) return null;
+        if (!limiter) return null;
+        const monitorDest = audioCtx.createMediaStreamDestination();
+        const ownerLimiter = limiter;
+        ownerLimiter.connect(monitorDest);
+        let closed = false;
+        const stopMonitor = () => {
+          if (closed) return;
+          closed = true;
+          monitors.delete(stopMonitor);
+          try {
+            ownerLimiter.disconnect(monitorDest);
+          } catch {}
+          try {
+            monitorDest.disconnect();
+          } catch {}
+          for (const monitorTrack of monitorDest.stream.getTracks()) {
+            try {
+              monitorTrack.stop();
+            } catch {}
+          }
+        };
+        monitors.add(stopMonitor);
+        return { stream: monitorDest.stream, stop: stopMonitor };
+      } catch (error) {
+        warn(error);
+        return null;
+      }
+    },
     releaseGraph() {
-      if (stopped || denoiser || !processor.rawAtUnity || currentGain !== 100) return;
+      if (stopped || denoiser || monitors.size > 0 || !processor.rawAtUnity || currentGain !== 100)
+        return;
       releaseGraph();
     },
     stop() {
@@ -205,7 +266,8 @@ export async function createMicrophoneProcessor(
       }
       denoiser = filter;
       if (paused) filter.setPaused?.(true);
-      source!.connect(filter.node);
+      if (voiceGate) filter.setVoiceGate?.(voiceGate);
+      source!.connect(filter.input ?? filter.node);
       filter.node.connect(gain!);
       processor.mode = 'rnnoise';
     } catch (error) {

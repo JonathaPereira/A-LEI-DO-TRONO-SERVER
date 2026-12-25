@@ -8,6 +8,12 @@ import { BorrowedVideo } from './borrowed-video';
 import { formatViewerFpsBadge, type ViewerFpsSnapshot } from '../../lib/voice/viewer-fps-meter';
 import { bindMediaResize } from '../../lib/voice/media-resize';
 import { bindStreamControls, type StreamControls } from '../../lib/voice/stream-controls';
+import {
+  exitPictureInPictureIfActive,
+  isPictureInPictureSupported,
+  isVideoInPictureInPicture,
+  togglePictureInPicture,
+} from '../../lib/voice/stream-pip';
 
 export interface StageRuntime {
   TronoCallStage: CallStage;
@@ -34,6 +40,8 @@ export function MediaTile({
   const client = runtime.TronoCallStage;
   const [tile] = useState(() => document.createElement('div'));
   const [viewerStats, setViewerStats] = useState<ViewerFpsSnapshot | null>(null);
+  const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
+  const [inPip, setInPip] = useState(false);
   const [hidden, setHidden] = useState(() => typeof document !== 'undefined' && document.hidden);
   useEffect(() => {
     const sync = () => setHidden(document.hidden);
@@ -48,6 +56,27 @@ export function MediaTile({
   const host = screen ? 'screenShareGrid' : 'cameraGrid';
   const orderIndex = snapshot.participants.findIndex((person) => person.id === p.id);
   const idle = useRef<StreamControls | null>(null);
+  useEffect(() => {
+    if (!videoEl) {
+      setInPip(false);
+      return;
+    }
+    const syncPip = () =>
+      setInPip(typeof document !== 'undefined' && isVideoInPictureInPicture(document, videoEl));
+    syncPip();
+    videoEl.addEventListener('enterpictureinpicture', syncPip);
+    videoEl.addEventListener('leavepictureinpicture', syncPip);
+    return () => {
+      videoEl.removeEventListener('enterpictureinpicture', syncPip);
+      videoEl.removeEventListener('leavepictureinpicture', syncPip);
+    };
+  }, [videoEl]);
+  useEffect(() => {
+    if (!inPip || !videoEl) return;
+    if (!screen || !watching || !live || paused) {
+      void exitPictureInPictureIfActive(typeof document !== 'undefined' ? document : null, videoEl);
+    }
+  }, [inPip, videoEl, screen, watching, live, paused]);
   useLayoutEffect(() => {
     idle.current?.dispose();
     idle.current = screen ? bindStreamControls(tile) : null;
@@ -68,6 +97,7 @@ export function MediaTile({
         'stream-invitation': screen && !watching,
         'local-preview-paused': paused,
         'share-collapsed': screen && p.collapsed,
+        'media-pip-active': inPip,
       }))
         tile.classList.toggle(name, on);
       if (screen) tile.setAttribute('aria-label', 'Transmissão de ' + p.name);
@@ -114,6 +144,7 @@ export function MediaTile({
     docked,
     host,
     orderIndex,
+    inPip,
   ]);
   useLayoutEffect(
     () =>
@@ -153,17 +184,36 @@ export function MediaTile({
   const collapseTitle = p.collapsed ? 'Restaurar compartilhamento' : 'Minimizar compartilhamento';
   const measureViewerFps = screen && !p.self && watching && live;
   const fpsBadgeText = measureViewerFps ? formatViewerFpsBadge(viewerStats) : '';
+  const pipSupported =
+    screen &&
+    isPictureInPictureSupported(typeof document !== 'undefined' ? document : null, videoEl);
+  const canPip = pipSupported && watching && live && !paused;
+  const pipLabel = inPip
+    ? 'Sair do mini-player flutuante'
+    : 'Abrir mini-player flutuante (Picture-in-Picture)';
+  const togglePip = () => {
+    if (!videoEl || typeof document === 'undefined') return;
+    void togglePictureInPicture(document, videoEl);
+  };
   return createPortal(
     <>
       <BorrowedVideo
         stream={screen ? p.screenStream : p.cameraStream}
         active={
-          !hidden && (screen ? watching && !paused && (!p.collapsed || external) && live : live)
+          (!hidden || inPip) &&
+          (screen ? watching && !paused && (!p.collapsed || external || inPip) && live : live)
         }
         pauseWhenUnfocused={screen && p.self}
         onStats={measureViewerFps ? setViewerStats : undefined}
+        onVideoElement={setVideoEl}
         onDoubleClick={fullscreen}
       />
+      {screen && inPip && (
+        <div className={presentation.pipNotice + ' media-pip-notice'} role="status">
+          <Icon name="pip" size={18} />
+          <span>Reproduzindo no mini-player flutuante</span>
+        </div>
+      )}
       {fpsBadgeText && (
         <span
           className={presentation.viewerFps}
@@ -173,6 +223,21 @@ export function MediaTile({
         >
           {fpsBadgeText}
         </span>
+      )}
+      {external && screen && (canPip || inPip) && (
+        <button
+          type="button"
+          className={presentation.pipButton + ' media-pip-btn' + (inPip ? ' is-active' : '')}
+          title={pipLabel}
+          aria-label={pipLabel}
+          aria-pressed={inPip}
+          onClick={(event) => {
+            event.stopPropagation();
+            togglePip();
+          }}
+        >
+          <Icon name="pip" size={16} />
+        </button>
       )}
       {external && (
         <button
@@ -234,6 +299,19 @@ export function MediaTile({
             >
               {p.collapsed ? '▣' : '—'}
             </button>
+            {pipSupported && (
+              <button
+                className={'media-pip-btn' + (inPip ? ' is-active' : '')}
+                type="button"
+                title={pipLabel}
+                aria-label={pipLabel}
+                aria-pressed={inPip}
+                hidden={!canPip && !inPip}
+                onClick={togglePip}
+              >
+                <Icon name="pip" size={16} />
+              </button>
+            )}
             <button
               className={'screen-resource-btn' + (p.self ? '' : ' hidden')}
               type="button"

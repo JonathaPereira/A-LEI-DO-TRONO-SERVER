@@ -142,6 +142,8 @@ export function createNoiseProcessors(options: Options) {
     let highpass: BiquadFilterNode | undefined,
       stopped = false,
       paused = false,
+      gateAuto = true,
+      gateSensitivity = 50,
       published = false;
     let failure: Error | undefined;
     let rejectReady: (error: Error) => void = () => {};
@@ -158,6 +160,24 @@ export function createNoiseProcessors(options: Options) {
       if (stopped || paused === next) return;
       paused = next;
       attempt(() => node.port.postMessage({ type: 'pause', paused: next }));
+    };
+    const setVoiceGate = (config: { auto: boolean; sensitivity: number }) => {
+      if (stopped || !config || typeof config !== 'object') return;
+      const nextAuto = !!config.auto;
+      const raw = Number(config.sensitivity);
+      const nextSensitivity = Number.isFinite(raw)
+        ? Math.min(100, Math.max(0, Math.round(raw)))
+        : 50;
+      if (gateAuto === nextAuto && gateSensitivity === nextSensitivity) return;
+      gateAuto = nextAuto;
+      gateSensitivity = nextSensitivity;
+      attempt(() =>
+        node.port.postMessage({
+          type: 'config',
+          auto: nextAuto,
+          sensitivity: nextSensitivity,
+        }),
+      );
     };
     const destroy = () => {
       if (stopped) return;
@@ -216,7 +236,7 @@ export function createNoiseProcessors(options: Options) {
       return Object.freeze({
         ...(highpass ? { input: highpass } : {}),
         node,
-        ...(engine === 'rnnoise' ? { setPaused } : {}),
+        ...(engine === 'rnnoise' ? { setPaused, setVoiceGate } : {}),
         destroy,
       });
     } catch (error) {

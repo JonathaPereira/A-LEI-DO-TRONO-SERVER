@@ -385,6 +385,7 @@ async function start() {
     },
   });
   soundboardShortcuts = createSoundboardShortcuts({
+    app,
     globalShortcut,
     isShortcutReserved: (acc) => acc === REMOTE_STOP || acc === overlay?.getConfig?.()?.shortcut,
     onTrigger: (payload) => {

@@ -549,6 +549,21 @@
     border-radius: 6px !important;
     color: #d9e3ff !important;
   }
+  :scope.chat-only-active #socialPanel .media-pip-btn {
+    right: 84px !important;
+    top: 10px !important;
+    width: 28px !important;
+    height: 28px !important;
+    background: #182234b8 !important;
+    border: 1px solid #364460 !important;
+    border-radius: 6px !important;
+    color: #d9e3ff !important;
+  }
+  :scope.chat-only-active #socialPanel .media-pip-btn.is-active {
+    background: rgba(45, 37, 20, 0.92) !important;
+    border-color: #d6b779 !important;
+    color: #f3dfb3 !important;
+  }
   :scope.chat-only-active #socialPanel .screen-resource-btn {
     left: 10px !important;
     top: 10px !important;

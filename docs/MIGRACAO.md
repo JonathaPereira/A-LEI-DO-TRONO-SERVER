@@ -1,5 +1,24 @@
 # Reconstrução do frontend e Infraestrutura MeN Games
 
+Atualização **v3.0.9** (`codex/release-3.0.9`): (1) **RNNoise anti-robotização e foco de voz** —
+pré-filtro Butterworth High-Pass de 80 Hz e proteção Int16 no worklet (`public/vendor/rnnoise/worklet.js`),
+alinhamento de fase de 2 quadros (960 amostras / 20 ms de lookahead sem latência extra) para Gate de
+Proximidade inteligente com *hold* de 240 ms e mistura adaptativa de timbre natural (até 18% durante
+fala próxima confirmada, zerada no silêncio), mais controle de **Sensibilidade de voz** em modo
+**Automático** (padrão) ou **Manual** (`0%–100%`) aplicado ao vivo (`controls.ts`, `settings.ts`,
+`noise-processors.ts`, `microphone-processor.ts`, `microphone.ts`, `runtime.ts` e `settings-fields.tsx`);
+(2) **Teste de microfone ao vivo (Loopback)** — controlador `src/lib/voice/mic-test.ts` + monitor isolado
+no `microphone-processor.ts` com barra VU em tempo real na aba Áudio, mutando automaticamente o envio
+para a chamada durante o teste (restaurando o estado anterior ao parar/fechar/trocar de aba) e funcionando
+dentro e fora de chamada; (3) **Mini-player flutuante da transmissão (Picture-in-Picture)** —
+`src/lib/voice/stream-pip.ts`, `borrowed-video.tsx` e `media-tile.tsx` com botão dedicado de PiP nativo
+*Always-on-Top* arrastável entre monitores, mantendo a reprodução ativa mesmo com o app minimizado e
+encerrando o PiP automaticamente ao parar de assistir/desmontar; (4) **Correção dos atalhos e áudio do
+Soundboard em jogos e dois monitores** — captura nativa `--hotkeys-watch` via `GetAsyncKeyState` em
+`electron/native-audio/main.cpp` + `electron/soundboard-shortcuts.cjs` (compatível com jogos em tela cheia,
+UIPI/anti-cheat e teclado ABNT2, com fallback `globalShortcut`) e correção de `roomId` em
+`src/components/soundboard/runtime.tsx` para priorizar `TronoSocial.voiceRoom.id`.
+
 Atualização **v3.0.8** (`codex/release-3.0.8`): pacote consolidado de economia real de CPU em
 chamadas/jogos, congelamento de GIFs em segundo plano e atalhos globais de Efeitos Sonoros —
 (1) **Áudio e CPU em chamada** (preservando 100% da qualidade da voz): criação sob demanda do

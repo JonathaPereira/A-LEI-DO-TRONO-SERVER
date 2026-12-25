@@ -735,8 +735,14 @@
   }
   .screen-share-tile.share-collapsed video,
   .screen-share-tile.share-collapsed .screen-share-placeholder,
-  .screen-share-tile.share-collapsed .media-fullscreen-btn {
+  .screen-share-tile.share-collapsed .media-fullscreen-btn,
+  .screen-share-tile.share-collapsed:not(.media-pip-active) .media-pip-btn {
     display: none !important;
+  }
+  .screen-share-tile.share-collapsed.media-pip-active .media-pip-btn {
+    right: 44px;
+    top: 8px;
+    opacity: 1;
   }
   .screen-share-tile.share-collapsed .screen-collapse-btn {
     right: 7px;

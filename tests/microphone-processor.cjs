@@ -398,3 +398,36 @@ test('processor.setPaused forwards pause state to RNNoise filter including durin
   processor.setPaused(true);
   assert.deepEqual(pauseCalls, [true, false]);
 });
+
+test('processor connects source through filter.input when provided and forwards voiceGate config including during async startup', async (t) => {
+  const h = await setup(t);
+  const held = deferred();
+  const gateCalls = [];
+  h.factory(() => held.promise);
+  h.options.voiceGate = { auto: false, sensitivity: 80 };
+  const pending = h.create();
+  await tick();
+  const filter = {
+    input: node('highpass'),
+    node: node('rnnoise'),
+    destroys: 0,
+    setVoiceGate(value) {
+      gateCalls.push(value);
+    },
+    destroy() {
+      this.destroys++;
+    },
+  };
+  held.resolve(filter);
+  const processor = await pending;
+  assert.equal(processor.mode, 'rnnoise');
+  assert.deepEqual(h.source.outputs, [filter.input]);
+  assert.deepEqual(filter.node.outputs, [h.gain]);
+  assert.deepEqual(gateCalls, [{ auto: false, sensitivity: 80 }]);
+  processor.setVoiceGate({ auto: true, sensitivity: 45 });
+  assert.deepEqual(gateCalls, [
+    { auto: false, sensitivity: 80 },
+    { auto: true, sensitivity: 45 },
+  ]);
+  processor.stop();
+});

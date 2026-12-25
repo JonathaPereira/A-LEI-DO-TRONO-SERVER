@@ -202,8 +202,8 @@
     height: 100dvh !important;
     z-index: 1000 !important;
   }
-  :is(.camera-tile, .screen-share-tile):fullscreen .media-fullscreen-btn,
-  .media-maximized .media-fullscreen-btn {
+  :is(.camera-tile, .screen-share-tile):fullscreen :is(.media-fullscreen-btn, .media-pip-btn),
+  .media-maximized :is(.media-fullscreen-btn, .media-pip-btn) {
     opacity: 1;
   }
   @media (max-width: 760px) {

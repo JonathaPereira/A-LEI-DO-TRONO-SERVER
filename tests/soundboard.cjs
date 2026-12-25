@@ -411,3 +411,39 @@ test('disposal unsubscribes, aborts uploads/decodes and prevents late playback f
   await f.owner.load(file());
   assert.strictEqual(f.owner.getSnapshot(), snapshot);
 });
+test('runtime prefers TronoSocial.voiceRoom.id over TronoNetwork.currentRoom so viewing text channels keeps voice room audio', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const runtimeSource = fs.readFileSync(
+    path.join(__dirname, '../src/components/soundboard/runtime.tsx'),
+    'utf8',
+  );
+  assert.match(
+    runtimeSource,
+    /TronoSocial\?:\s*\{\s*voiceJoined:\s*boolean;\s*deafened:\s*boolean;\s*voiceRoom\?:\s*\{\s*id:\s*string\s*\}\s*\|\s*null\s*\}/,
+  );
+  assert.match(
+    runtimeSource,
+    /roomId:\s*runtime\.TronoSocial\?\.voiceRoom\?\.id\s*\|\|\s*runtime\.TronoNetwork\.currentRoom/,
+  );
+
+  const f = fixture();
+  const resolveRoomId = (social, currentRoom) => social?.voiceRoom?.id || currentRoom;
+  // User is in voice room 'voice-1' while viewing text channel 'text-general'
+  const roomId = resolveRoomId(
+    { voiceJoined: true, deafened: false, voiceRoom: { id: 'voice-1' } },
+    'text-general',
+  );
+  assert.equal(roomId, 'voice-1');
+  f.owner.callChanged({ joined: true, deafened: false, roomId });
+  f.owner.handleMessage({ type: 'soundboard-play', roomId: 'voice-1', file: sound() });
+  await tick();
+  assert.equal(f.players.length, 1);
+  assert.equal(f.players[0].paused, false);
+  // Fallback to currentRoom when voiceRoom is absent
+  assert.equal(
+    resolveRoomId({ voiceJoined: true, deafened: false, voiceRoom: null }, 'voice-2'),
+    'voice-2',
+  );
+  f.owner.dispose();
+});

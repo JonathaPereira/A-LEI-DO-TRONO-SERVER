@@ -210,6 +210,51 @@ export function VoiceAudioSettings({
           chamada.
         </p>
       </div>
+      <div className="mn-mic-test" aria-label="Teste de microfone ao vivo">
+        <div className="mn-mic-test-row">
+          <button
+            id="micTestBtn"
+            type="button"
+            className={
+              'royal-btn settings-secondary' + (state.micTest.active ? ' danger-active' : '')
+            }
+            disabled={state.micTest.loading || state.microphoneLoading}
+            aria-pressed={state.micTest.active}
+            aria-describedby="micTestHelp"
+            onClick={() => {
+              void client.toggleMicTest();
+            }}
+          >
+            {state.micTest.loading
+              ? 'Iniciando teste…'
+              : state.micTest.active
+                ? 'Parar teste'
+                : 'Testar microfone'}
+          </button>
+          <div
+            id="micTestMeter"
+            className={'mn-mic-vu' + (state.micTest.active ? ' active' : '')}
+            role="meter"
+            aria-label="Nível do microfone"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={state.micTest.level}
+          >
+            <div
+              className="mn-mic-vu-fill"
+              style={{ width: `${state.micTest.active ? state.micTest.level : 0}%` }}
+            />
+          </div>
+        </div>
+        <small id="micTestHelp" className="noise-suppression-status">
+          Enquanto você testa, seu microfone fica mutado para a chamada.
+        </small>
+        {state.micTest.error && (
+          <small className="noise-suppression-status mn-mic-test-error" role="alert">
+            {state.micTest.error}
+          </small>
+        )}
+      </div>
       <div className="mn-ptt-controls" aria-label="Modo de entrada do microfone">
         <label>
           <span>Modo de entrada</span>
@@ -313,6 +358,53 @@ export function VoiceAudioSettings({
       >
         {detail}
       </small>
+      {controls.noiseSuppression &&
+        !controls.voiceLightMode &&
+        (!desktop || controls.noiseEngine === 'rnnoise') && (
+          <div className="mn-ptt-controls" aria-label="Sensibilidade de voz do RNNoise">
+            <label>
+              <span>Sensibilidade de voz (foco na voz próxima)</span>
+              <select
+                id="voiceGateModeSelect"
+                value={controls.voiceGateAuto ? 'auto' : 'manual'}
+                disabled={state.microphoneLoading}
+                onChange={(event) => {
+                  void client.setVoiceGateAuto(event.target.value === 'auto');
+                }}
+              >
+                <option value="auto">Automática · bloqueia vozes ao fundo (padrão)</option>
+                <option value="manual">Manual · ajuste fino</option>
+              </select>
+            </label>
+            {!controls.voiceGateAuto && (
+              <div className="mn-ptt-options">
+                <label className="mn-gain-label">
+                  <span>Filtro de voz de fundo</span>
+                  <output id="voiceGateSensitivityValue">{controls.voiceGateSensitivity}%</output>
+                  <input
+                    id="voiceGateSensitivitySlider"
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={controls.voiceGateSensitivity}
+                    onInput={(event) => {
+                      void client.setVoiceGateSensitivity(event.currentTarget.value);
+                    }}
+                    onChange={(event) => {
+                      void client.setVoiceGateSensitivity(event.target.value);
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+            <small id="voiceGateHelp" className="noise-suppression-status">
+              {controls.voiceGateAuto
+                ? 'Adapta-se ao volume da sua voz próxima ao microfone para bloquear conversas distantes e preservar seu timbre natural.'
+                : 'Aumente a porcentagem para bloquear conversas e sons ao fundo (exige falar mais perto); diminua para captar fala baixa.'}
+            </small>
+          </div>
+        )}
       <button
         id="voiceLightModeBtn"
         className={

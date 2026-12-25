@@ -27,7 +27,7 @@ interface Runtime extends Window {
   TronoNetwork: NetworkClient;
   TronoStorage: PreferenceStorage;
   TronoAuth: { open(mode: 'login'): void };
-  TronoSocial?: { voiceJoined: boolean; deafened: boolean };
+  TronoSocial?: { voiceJoined: boolean; deafened: boolean; voiceRoom?: { id: string } | null };
   TronoDesktop?: DesktopSoundboardPort;
   TronoSoundboard?: object;
 }
@@ -215,7 +215,7 @@ export function initializeSoundboard(target: Window, { ready = false } = {}) {
     client.callChanged({
       joined: runtime.TronoSocial?.voiceJoined === true,
       deafened: runtime.TronoSocial?.deafened === true,
-      roomId: runtime.TronoNetwork.currentRoom,
+      roomId: runtime.TronoSocial?.voiceRoom?.id || runtime.TronoNetwork.currentRoom,
     });
   const escape = (event: KeyboardEvent) => {
     if (event.key === 'Escape' && shortcuts.getSnapshot().capturingSlot !== null) {

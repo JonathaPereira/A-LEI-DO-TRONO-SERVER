@@ -120,6 +120,45 @@
   border-bottom: 1px solid #383838;
   margin-bottom: 20px;
 }
+.dialog :global(.mn-mic-test) {
+  padding-bottom: 16px;
+  border-bottom: 1px solid #383838;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dialog :global(.mn-mic-test-row) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dialog :global(.mn-mic-test-row) button {
+  margin: 0;
+  flex-shrink: 0;
+}
+.dialog :global(.mn-mic-vu) {
+  flex: 1 1 140px;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid #333333;
+  overflow: hidden;
+}
+.dialog :global(.mn-mic-vu-fill) {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #57c478 0%, #d6b779 72%, #e06c65 100%);
+  transition: width 50ms linear;
+}
+.dialog :global(.mn-mic-test) :global(.noise-suppression-status) {
+  margin: 0;
+}
+.dialog :global(.mn-mic-test-error) {
+  color: #e88b84;
+}
 .dialog :global(.mn-ptt-controls) {
   padding-bottom: 16px;
   border-bottom: 1px solid #383838;
