@@ -127,23 +127,27 @@ export function ThroneControlsContents({
           <div>
             <h3>Fluxo da partida</h3>
             <p>
-              4 Casas · 3 rodadas · 10 vazas por rodada · 10 cartas por jogador. A primeira vaza usa
-              Ordem. A Coroa abre a próxima vaza; a Sombra escolhe a próxima Lei. Cada Lei tem dois
-              usos e não pode se repetir consecutivamente. Um Decreto fica fixo por toda a rodada.
+              4 Casas · 3 rodadas · 10 vazas por rodada · 10 cartas por jogador (8 fora). Na 1ª
+              rodada, um Sombra inicial sorteado escolhe o Decreto e a 1ª Lei (qualquer uma das 5) e
+              o jogador à sua direita abre. Nas rodadas 2 e 3, quem tiver menor Prestígio escolhe
+              Decreto e 1ª Lei, e o vencedor da Coroa da 10ª vaza abre. Cada Lei tem 2 usos e não
+              pode se repetir consecutivamente.
             </p>
             <h3>Influência</h3>
             <p>
-              Sem Coroa nem Sombra: ganhe 1 Influência, até 2. Sigilo custa 1 e oculta a carta.
-              Manobra custa 2 e oculta com +3 ou −3, limitado a 1–12. O gasto e o modificador são
-              públicos; ao abrir oculta, anuncie o naipe real. Corte Aberta protege sua carta.
-              Silêncio bloqueia todos nas vazas 1–3; Peso da Coroa bloqueia a Coroa anterior na vaza
-              seguinte.
+              Sem Coroa nem Sombra: ganhe 1 Influência, até o limite de 3 fichas (4 com Favor Real).
+              Sigilo custa 1 e joga a carta oculta. Manobra custa 2 e oculta com +3 ou −3 sem teto
+              nem piso (−2 a 15). Coringa custa 3, joga a carta aberta mantendo o valor e declara
+              qualquer naipe (ignora seguir naipe). Ao abrir oculta, anuncie o naipe real. Corte
+              Aberta protege sua carta. Silêncio bloqueia todos nas vazas 1–3; Peso da Coroa
+              bloqueia a Coroa anterior na vaza seguinte.
             </p>
             <h3>Prestígio</h3>
             <p>
-              Coroas + Sombras + 2 por par acumulado ao longo das três rodadas. Desempate: pares,
-              Coroas, Sombras; empate completo divide o Trono. Em empates de cartas, prevalece quem
-              jogou primeiro. Coroa e Sombra nunca são a mesma pessoa.
+              Cada Coroa e cada Sombra valem 1 Prestígio, e cada par (1 Coroa + 1 Sombra) concede +2
+              (total de 4 por par). Desempate: pares, Coroas, Sombras; empate completo divide o
+              Trono. Em empates de cartas, prevalece quem jogou primeiro. Coroa e Sombra nunca são a
+              mesma pessoa.
             </p>
           </div>
           <div id="rulesLaws">

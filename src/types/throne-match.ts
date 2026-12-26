@@ -33,6 +33,7 @@ export interface ThroneMatchState {
   readonly trick: number;
   readonly phase: string;
   readonly currentLaw: ThroneLaw;
+  readonly usurpedLaw: ThroneLaw | null;
   readonly lawUsage: Readonly<Record<ThroneLaw, number>>;
   readonly trump: ThroneSuit | null;
   readonly declaredLeadSuit: ThroneSuit | null;

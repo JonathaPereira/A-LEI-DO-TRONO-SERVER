@@ -45,15 +45,20 @@ export function NexusScreen() {
           decoding="async"
         />
         <div className="nexus-copy">
-          <span className="nexus-tag">TRÊS HERÓIS. CINCO RESSONÂNCIAS.</span>
-          <h2>Seu próximo confronto começa aqui.</h2>
+          <span className="nexus-tag">TRÊS HERÓIS · SEIS RESSONÂNCIAS · v2.0 REWORK</span>
+          <h2>Ecos do Crepúsculo — Edição Remasterizada.</h2>
           <p>
-            Explore a campanha ou monte um trio para desafiar seus amigos no PvP online. Os arquivos
-            do jogo ficam no itch.io e são carregados ao jogar.
+            Jogue o novo <strong>Nexus v2.0</strong> direto aqui: combate animado 2.5D com folhas de
+            8 poses para os 24 heróis, modo história com 3 capítulos (9 missões com diálogos),
+            Ressonância do Trio, Oficina de Gemas e <strong>dublagem neural em PT-BR</strong> com
+            vozes corrigidas por personagem.
           </p>
           <div className="nexus-actions">
-            <button id="nexusLaunch" className="primary-button" type="button">
-              Jogar Nexus
+            <button id="nexusPlayLocal" className="primary-button" type="button">
+              ▶ Jogar Nexus v2.0 (História & Arena)
+            </button>
+            <button id="nexusLaunch" className="secondary-button" type="button">
+              Jogar PvP Online (itch.io)
             </button>
             <a
               id="nexusExternal"
@@ -66,15 +71,17 @@ export function NexusScreen() {
           </div>
           <ol className="nexus-help">
             <li>
-              Abra o jogo e escolha <strong>PvP online</strong>.
+              Clique em <strong>Jogar Nexus v2.0</strong> para a Campanha (3 capítulos), Arena
+              Livre, Duelo Local 2P, Oficina de Gemas e galeria com dublagem PT-BR dos 24 heróis.
             </li>
-            <li>Selecione seus três heróis e configure os engastes.</li>
-            <li>Crie uma sala e compartilhe o código com seu adversário.</li>
-            <li>O adversário entra com o código. Ambos confirmam para começar.</li>
+            <li>
+              Use <strong>Jogar PvP Online</strong> para partidas remotas pela sala de código no
+              itch.io.
+            </li>
           </ol>
           <p>
-            Sua chamada continua no Trono. A conta e o progresso do Nexus são separados; o progresso
-            local depende do navegador e dispositivo usados.
+            Sua chamada continua no Trono. O progresso da Campanha v2.0 e engastes ficam salvos
+            localmente neste dispositivo.
           </p>
         </div>
       </div>

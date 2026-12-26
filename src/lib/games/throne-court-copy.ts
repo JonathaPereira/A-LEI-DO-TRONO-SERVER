@@ -20,7 +20,12 @@ export function throneLawTooltip(
   let extra = game ? ` Usos consumidos nesta rodada: ${used}/2.` : '';
   if (game?.currentLaw === id) {
     extra += ` Esta é a Lei ativa da vaza ${game.trick}.`;
-    if (id === 'estandarte')
+    if (id === 'usurpacao' && game.usurpedLaw) {
+      const usurped = rules.laws[game.usurpedLaw];
+      extra += ` Efeito usurpado: ${usurped?.name || game.usurpedLaw}.`;
+    }
+    const effective = id === 'usurpacao' ? game.usurpedLaw : id;
+    if (effective === 'estandarte')
       extra += game.trump
         ? ` Trunfo atual: ${throneSuitDetails[game.trump].name}.`
         : ' O Trunfo será declarado antes da abertura.';

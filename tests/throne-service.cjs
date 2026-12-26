@@ -306,3 +306,64 @@ test('replacing a finished match invalidates old callbacks and stopping another 
       other.service.stop();
     }
   }));
+
+test('broadcast logs never emit raw HTML markup on influence or disconnect events', () =>
+  withClock(() => {
+    const f = fixture({ decree: 'favor' });
+    try {
+      selectDecree(f, 'favor');
+      const seat = f.room.game.turn;
+      const card = f.room.game.players[seat].hand[0];
+      act(f, seat, 'play-card', {
+        cardId: card.id,
+        influenceAction: 'sigilo',
+        declaredSuit: card.suit,
+      });
+      const leaving = f.room.players.get(`human-${(seat + 1) % 4}`);
+      f.room.players.delete(leaving.id);
+      f.service.disconnect(f.room, leaving, 'disconnect');
+      const logs = f.room.game.logHistory.map((entry) => entry.message);
+      assert(logs.some((msg) => msg.includes('Influência:')));
+      assert(logs.some((msg) => msg.includes('assumiu o assento')));
+      for (const msg of logs) assert(!/<[^>]+>/.test(msg), `Unexpected HTML in log: ${msg}`);
+    } finally {
+      f.service.stop();
+    }
+  }));
+
+test('Coringa lead under Sucessão rejects declaring the forbidden previousWinningSuit and accepts other suits', () =>
+  withClock(() => {
+    const f = fixture({ decree: 'sucessao' });
+    try {
+      selectDecree(f, 'sucessao');
+      const g = f.room.game;
+      const leaderSeat = g.turn;
+      const leader = g.players[leaderSeat];
+      leader.influence = 3;
+      g.previousWinningSuit = 'cetro';
+      const card = leader.hand[0];
+      const beforeCount = f.messages.length;
+      act(f, leaderSeat, 'play-card', {
+        cardId: card.id,
+        influenceAction: 'coringa',
+        declaredSuit: 'cetro',
+      });
+      const errors = f.messages
+        .slice(beforeCount)
+        .filter(({ message }) => message?.type === 'error' && message?.code === 'BAD_DECLARATION');
+      assert.equal(errors.length, 1);
+      assert.equal(g.plays.length, 0);
+      assert.equal(leader.influence, 3);
+      act(f, leaderSeat, 'play-card', {
+        cardId: card.id,
+        influenceAction: 'coringa',
+        declaredSuit: 'chave',
+      });
+      assert.equal(g.plays.length, 1);
+      assert.equal(g.declaredLeadSuit, 'chave');
+      assert.equal(leader.influence, 0);
+    } finally {
+      f.service.stop();
+    }
+  }));
+

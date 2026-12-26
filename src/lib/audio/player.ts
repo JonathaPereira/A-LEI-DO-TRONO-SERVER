@@ -162,9 +162,11 @@ export function createAudioPlayer(options: Options) {
             ? 'splendor'
             : kind.startsWith('azul-')
               ? 'azul'
-              : ['card', 'crown', 'shadow', 'influence', 'decree', 'turn'].includes(kind)
-                ? 'throne'
-                : null);
+              : kind.startsWith('ttr-')
+                ? 'ticket-to-ride'
+                : ['card', 'crown', 'shadow', 'influence', 'decree', 'turn'].includes(kind)
+                  ? 'throne'
+                  : null);
     if (key && gameVolume(key) === 0) return;
     let destination: AudioNode = sfx;
     if (game(key)) {

@@ -4,6 +4,7 @@ export const tabletopGames = {
   splendor: { label: 'Splendor', sample: 'splendor-card' },
   similo: { label: 'Similo', sample: 'similo-card' },
   'love-letter': { label: 'Love Letter', sample: 'love-letter-card' },
+  'ticket-to-ride': { label: 'Ticket to Ride', sample: 'ttr-wagon' },
 } as const;
 export type TabletopGame = keyof typeof tabletopGames;
 export const tabletopGameKeys: readonly TabletopGame[] = Object.freeze(

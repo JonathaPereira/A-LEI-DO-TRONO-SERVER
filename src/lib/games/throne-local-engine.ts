@@ -857,7 +857,10 @@ function createLocalExecution(
           ? !canUseInfluence(p, 3) ||
             card.publicReason === 'Corte Aberta' ||
             !move.declaredSuit ||
-            !SUIT_ORDER.includes(move.declaredSuit)
+            !SUIT_ORDER.includes(move.declaredSuit) ||
+            (!game.plays.length &&
+              game.decree?.id === 'sucessao' &&
+              game.previousWinningSuit === move.declaredSuit)
           : !getLegalCards(p).some((c) => c.id === card.id) ||
             (hidden &&
               (!canUseInfluence(p, cost) ||

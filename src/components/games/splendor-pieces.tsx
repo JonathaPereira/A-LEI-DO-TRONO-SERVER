@@ -193,21 +193,25 @@ export function Player({
 }: SplendorView & { player: SplendorPlayer; index: number; self?: boolean }) {
   const { snapshot: s, controller, rules } = props,
     state = shown(s)!,
-    detail = s.replay;
+    detail = s.replay,
+    tokenSum = rules.sum(p.tokens),
+    active = state.turn === index && state.phase !== 'finished',
+    scoreShown = detail?.event.playerId === p.id ? detail.displayScore : p.score;
   return (
     <article
       className={
         'sp-player' +
         (self ? ' sp-self' : '') +
-        (state.turn === index && state.phase !== 'finished' ? ' sp-player-active' : '')
+        (active ? ' sp-player-active' : '') +
+        (tokenSum >= 9 ? ' sp-tokens-high' : '')
       }
       data-player={p.id}
     >
       <header>
-        <div>
+        <div className="sp-player-id">
           <strong>
             {p.name}
-            {self ? ' · você' : ''}
+            {self && <em className="sp-self-tag">você</em>}
           </strong>
           <small>
             {p.forfeited
@@ -219,72 +223,111 @@ export function Player({
                   : 'Mercador'}
           </small>
         </div>
-        <b className="sp-score" data-score={p.id} title="Pontos de prestígio">
-          {detail?.event.playerId === p.id ? detail.displayScore : p.score}
-        </b>
+        <div className="sp-player-badges">
+          <span
+            className={'sp-cap-pill' + (tokenSum >= 10 ? ' sp-cap-full' : '')}
+            title={'Moedas na bolsa: ' + tokenSum + ' de 10'}
+          >
+            {tokenSum}/10
+          </span>
+          {p.nobles.length > 0 && (
+            <span className="sp-noble-pill" title={p.nobles.length + ' nobre(s) patrono(s)'}>
+              ♛ {p.nobles.length}
+            </span>
+          )}
+          <b className="sp-score" data-score={p.id} title="Pontos de prestígio (meta: 15)">
+            {scoreShown}
+          </b>
+        </div>
       </header>
       <section
         className="sp-holdings sp-inventory sp-purchasing-power"
         aria-label={'Poder de compra por cor de ' + p.name}
       >
-        <strong className="sp-inventory-title">PODER DE COMPRA · POR COR</strong>
+        <strong className="sp-inventory-title">
+          <span>CARTAS FIXAS</span>
+          <span>MOEDAS</span>
+          <span>TOTAL</span>
+        </strong>
         <div className="sp-resource-colors">
-          {rules.colors.map((name, color) => (
-            <div
-              className="sp-resource-color"
-              data-resource-color={color}
-              key={color}
-              aria-label={
-                color < 5
-                  ? name +
-                    ': ' +
-                    p.bonuses[color] +
-                    ' cartas + ' +
-                    p.tokens[color] +
-                    ' fichas = ' +
-                    (p.bonuses[color] + p.tokens[color]) +
-                    ' de poder de compra'
-                  : 'Ouro: ' + p.tokens[5] + ' fichas curingas, usadas uma vez'
-              }
-            >
-              <small className="sp-resource-name">{name}</small>
-              <div className="sp-resource-equation">
-                {color < 5 && (
-                  <>
+          {rules.colors.map((name, color) => {
+            const bonus = color < 5 ? p.bonuses[color] : 0,
+              tokens = p.tokens[color],
+              total = color < 5 ? bonus + tokens : tokens;
+            return (
+              <div
+                className={
+                  'sp-resource-color sp-col-' + color + (total === 0 ? ' sp-col-zero' : '')
+                }
+                data-resource-color={color}
+                key={color}
+                aria-label={
+                  color < 5
+                    ? name +
+                      ': ' +
+                      bonus +
+                      ' cartas + ' +
+                      tokens +
+                      ' fichas = ' +
+                      total +
+                      ' de poder de compra'
+                    : 'Ouro: ' + tokens + ' fichas curingas, usadas uma vez'
+                }
+              >
+                <small className="sp-resource-name">{name}</small>
+                <div className="sp-resource-equation">
+                  {color < 5 ? (
+                    <>
+                      <span
+                        className={
+                          'sp-bonus-card sp-bonus-color-' +
+                          color +
+                          (bonus === 0 ? ' sp-is-zero' : '')
+                        }
+                        data-bonus={color}
+                        title={
+                          name +
+                          ': ' +
+                          bonus +
+                          ' carta(s) — desconto permanente em todas as compras'
+                        }
+                      >
+                        <Gem color={color} rules={rules} />
+                        <b>{bonus}</b>
+                      </span>
+                      <i className="sp-resource-plus">+</i>
+                    </>
+                  ) : (
                     <span
-                      className="sp-bonus-card"
-                      data-bonus={color}
-                      title="Cartas: desconto permanente"
+                      className="sp-gold-crest"
+                      aria-hidden="true"
+                      title="Ouro curinga (recebido ao reservar cartas)"
                     >
-                      <Gem color={color} rules={rules} />
-                      <b>{p.bonuses[color]}</b>
+                      ✦
                     </span>
-                    <i className="sp-resource-plus">+</i>
-                  </>
-                )}
-                <span
-                  className="sp-wallet-color"
-                  data-wallet-color={color}
-                  title="Fichas: gastas nas compras"
-                >
-                  <Gem color={color} count={p.tokens[color]} chip rules={rules} />
-                </span>
+                  )}
+                  <span
+                    className={'sp-wallet-color' + (tokens === 0 ? ' sp-is-zero' : '')}
+                    data-wallet-color={color}
+                    title={name + ': ' + tokens + ' moeda(s) na bolsa (gastas nas compras)'}
+                  >
+                    <Gem color={color} count={tokens} chip rules={rules} />
+                  </span>
+                </div>
+                <b className={'sp-resource-total' + (total === 0 ? ' sp-is-zero' : '')}>
+                  {color < 5 ? '= ' + total : tokens + ' curinga(s)'}
+                </b>
               </div>
-              <b className="sp-resource-total">
-                {color < 5
-                  ? '= ' + (p.bonuses[color] + p.tokens[color])
-                  : p.tokens[5] + ' curinga(s)'}
-              </b>
-            </div>
-          ))}
+            );
+          })}
         </div>
         <small className="sp-resource-legend">
-          ▱ Cartas ficam · ● Fichas gastas voltam ao banco · Ouro completa uma cor
+          ▭ Cartas fixas · ● Moedas gastas · ✦ Ouro substitui qualquer cor
         </small>
       </section>
       <div className="sp-player-foot">
         <small>
-          {rules.sum(p.tokens)}/10 fichas · {p.cards.length} cartas · {p.nobles.length} nobres
+          {tokenSum}/10 fichas · {p.cards.length} cartas · {p.nobles.length} nobres
         </small>
         <button type="button" className="sp-link" onClick={() => controller.openCollection(p.id)}>
           Ver cartas ({p.cards.length})

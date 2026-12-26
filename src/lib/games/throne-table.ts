@@ -95,6 +95,7 @@ export function createThroneTable(options: Options) {
         trick: m.trick,
         phase: m.phase,
         currentLaw: m.currentLaw,
+        usurpedLaw: m.usurpedLaw,
         lawUsage: m.lawUsage,
         trump: m.trump,
         declaredLeadSuit: m.declaredLeadSuit,

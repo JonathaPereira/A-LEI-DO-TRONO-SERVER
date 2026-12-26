@@ -25,14 +25,18 @@ export function createThroneSeats(options: Options) {
     const s = options.source();
     if (s.mode === 'local') return;
     const m = s.match;
+    const maxInfluence = m?.decree === 'favor' ? 4 : 3;
     if (
       m &&
       state.players === m.players &&
       state.turn === m.turn &&
-      state.localSeat === m.localPlayerId
+      state.localSeat === m.localPlayerId &&
+      state.maxInfluence === maxInfluence
     )
       return;
-    publish(m ? { players: m.players, turn: m.turn, localSeat: m.localPlayerId } : initial);
+    publish(
+      m ? { players: m.players, turn: m.turn, localSeat: m.localPlayerId, maxInfluence } : initial,
+    );
   }
   return {
     getSnapshot: () => state,
@@ -48,10 +52,19 @@ export function createThroneSeats(options: Options) {
         for (const seat of [value.turn, value.localSeat])
           if (seat !== null && (!Number.isInteger(seat) || seat < 0 || seat > 3))
             throw new Error('Assento local inválido.');
+        const maxInfluence =
+          value.maxInfluence === undefined
+            ? 3
+            : value.maxInfluence === 3 || value.maxInfluence === 4
+              ? value.maxInfluence
+              : (() => {
+                  throw new Error('Limite de influência local inválido.');
+                })();
         publish({
           players: readThronePublicPlayers(value.players),
           turn: value.turn,
           localSeat: value.localSeat,
+          maxInfluence,
         });
       } catch (error) {
         publish(initial);

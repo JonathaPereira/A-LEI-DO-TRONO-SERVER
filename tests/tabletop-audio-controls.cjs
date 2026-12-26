@@ -7,6 +7,7 @@ const games = [
   ['splendor', 'splendorScreen', 35],
   ['love-letter', 'loveLetterScreen', 46],
   ['similo', 'similoScreen', 57],
+  ['ticket-to-ride', 'ticketToRideScreen', 68],
 ];
 
 /** Shared by the exported web UI and the real Electron call regression. */

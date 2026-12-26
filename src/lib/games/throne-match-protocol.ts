@@ -132,11 +132,16 @@ export function readThroneCourt(value: unknown): ThroneCourtState {
       ThroneLaw,
       number
     >;
+  const usurpedLaw =
+    raw.usurpedLaw == null
+      ? null
+      : member(raw.usurpedLaw, ['ordem', 'estandarte', 'revolta', 'anarquia'] as const);
   return freezeGame({
     round: integer(raw.round, 3, 1),
     trick: integer(raw.trick, 10, 1),
     phase: member(raw.phase, thronePhases),
     currentLaw: member(raw.currentLaw, throneLaws),
+    usurpedLaw,
     lawUsage,
     trump: suit(raw.trump),
     declaredLeadSuit: suit(raw.declaredLeadSuit),

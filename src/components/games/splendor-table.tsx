@@ -85,38 +85,107 @@ function Market(props: SplendorView) {
 }
 function Bank(props: SplendorView) {
   const { snapshot: s, controller, rules } = props,
-    state = shown(s)!;
+    state = shown(s)!,
+    mine = actionTurn(s) && !blocked(s),
+    selectedSum = rules.sum(s.selected),
+    hasDouble = s.selected.includes(2),
+    distinctAvailable = state.bank.slice(0, 5).filter((n) => n > 0).length,
+    selectionComplete =
+      hasDouble || (selectedSum > 0 && selectedSum >= Math.min(3, distinctAvailable));
   return (
-    <section className="sp-bank" aria-label="Banco de fichas">
+    <section
+      className={
+        'sp-bank' + (mine ? ' sp-bank-mine' : '') + (selectedSum ? ' sp-bank-picking' : '')
+      }
+      aria-label="Banco de fichas"
+    >
       <header>
-        <span className="sp-eyebrow">BANCO</span>
-        <small>3 diferentes ou 2 iguais¹</small>
+        <span className="sp-eyebrow">TESOURO</span>
+        <small>
+          {mine
+            ? hasDouble
+              ? '2 iguais · pronto!'
+              : selectedSum > 0
+                ? selectedSum + '/' + Math.min(3, distinctAvailable) + ' escolhidas'
+                : '3 cores ou 2 iguais¹'
+            : '3 diferentes ou 2 iguais¹'}
+        </small>
       </header>
       <div className="sp-bank-tokens">
-        {state.bank.map((count, i) => (
-          <button
-            key={i}
-            type="button"
-            className={'sp-bank-token' + (s.selected[i] ? ' selected' : '')}
-            data-token={i}
-            data-no-click-sfx="1"
-            disabled={i === 5 || !count || !actionTurn(s) || blocked(s)}
-            title={
-              i === 5
-                ? 'Ouro: obtido ao reservar uma carta'
-                : rules.colors[i] +
-                  ': ' +
-                  count +
-                  ' disponíveis' +
-                  (count >= 4 ? ' · permite pegar 2 iguais' : '')
-            }
-            onClick={() => controller.selectToken(i)}
-          >
-            <Gem color={i} count={count} chip rules={rules} />
-            {s.selected[i] > 0 && <b className="sp-token-selected">+{s.selected[i]}</b>}
-          </button>
-        ))}
+        {state.bank.map((count, i) => {
+          const picked = s.selected[i] ?? 0,
+            canDouble = mine && i < 5 && count >= 4 && selectedSum === 1 && picked === 1,
+            canAddMore =
+              mine && i < 5 && count > 0 && (picked > 0 || (!hasDouble && selectedSum < 3)),
+            dimmed = mine && i < 5 && count > 0 && !canAddMore,
+            stackLevel = count === 0 ? 0 : count === 1 ? 1 : count <= 3 ? 2 : count <= 5 ? 3 : 4;
+          return (
+            <button
+              key={i}
+              type="button"
+              className={
+                'sp-bank-token' +
+                (picked ? ' selected' : '') +
+                (canDouble ? ' sp-can-double' : '') +
+                (dimmed ? ' sp-bank-dim' : '') +
+                (!count ? ' sp-bank-empty' : '')
+              }
+              data-token={i}
+              data-stack={stackLevel}
+              data-no-click-sfx="1"
+              disabled={i === 5 || !count || !mine}
+              title={
+                i === 5
+                  ? 'Ouro: obtido ao reservar uma carta (' + count + ' restantes)'
+                  : rules.colors[i] +
+                    ': ' +
+                    count +
+                    ' disponíveis' +
+                    (canDouble
+                      ? ' · clique novamente para pegar 2 iguais'
+                      : count >= 4
+                        ? ' · permite pegar 2 iguais'
+                        : '')
+              }
+              onClick={() => controller.selectToken(i)}
+            >
+              <Gem color={i} count={count} chip rules={rules} />
+              {picked > 0 && <b className="sp-token-selected">+{picked}</b>}
+              {canDouble && (
+                <span className="sp-double-hint" aria-hidden="true">
+                  ×2
+                </span>
+              )}
+              {i === 5 && (
+                <span className="sp-gold-tag" aria-hidden="true">
+                  OURO
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
+      {mine && selectedSum > 0 && (
+        <div className="sp-bank-quick">
+          <button
+            type="button"
+            className={'sp-bank-confirm' + (selectionComplete ? ' sp-bank-ready' : '')}
+            onClick={() => void controller.submit({ kind: 'take', tokens: [...s.selected] })}
+            title={'Confirmar retirada de ' + selectedSum + ' ficha(s)'}
+          >
+            Pegar {selectedSum}
+          </button>
+          <button
+            type="button"
+            className="sp-bank-clear"
+            onClick={controller.clearSelection}
+            aria-label="Limpar fichas escolhidas"
+            title="Limpar seleção"
+          >
+            ×
+          </button>
+        </div>
+      )}
       <small className="sp-bank-hint">
         ¹ Duas iguais: a pilha deve ter ao menos 4. Ouro vem de reservas.
       </small>
@@ -127,7 +196,12 @@ function ActionBar({ snapshot: s, controller, rules }: SplendorView) {
   const state = shown(s)!,
     choosing = state.phase === 'noble' && state.players[state.turn].id === s.accountId,
     finished = state.phase === 'finished',
-    mine = actionTurn(s);
+    mine = actionTurn(s),
+    selectedSum = rules.sum(s.selected),
+    hasDouble = s.selected.includes(2),
+    distinctAvailable = state.bank.slice(0, 5).filter((n) => n > 0).length,
+    selectionComplete =
+      hasDouble || (selectedSum > 0 && selectedSum >= Math.min(3, distinctAvailable));
   return (
     <section className="sp-action-bar" aria-label="Sua jogada">
       <div>
@@ -148,28 +222,46 @@ function ActionBar({ snapshot: s, controller, rules }: SplendorView) {
               : state.phase === 'noble'
                 ? 'O mercador da vez está escolhendo um nobre.'
                 : mine
-                  ? 'Pegue fichas no banco ou clique em uma carta para comprar / reservar.'
+                  ? selectedSum > 0
+                    ? hasDouble
+                      ? 'Duas gemas iguais escolhidas — confirme para retirar ou clique na gema para ajustar.'
+                      : 'Escolha até 3 cores diferentes ou clique de novo na mesma gema (4+ na pilha) para pegar 2.'
+                    : 'Pegue fichas no tesouro à direita ou clique em uma carta para comprar / reservar.'
                   : 'A chamada continua. Você pode examinar cartas e coleções.'}
         </small>
       </div>
       {mine && (
         <>
-          <div className="sp-action-selection">
+          <div className="sp-action-selection" aria-label="Fichas selecionadas">
             {s.selected.map((n, i) =>
-              n ? <Gem key={i} color={i} count={n} rules={rules} /> : null,
+              n ? (
+                <button
+                  key={i}
+                  type="button"
+                  className="sp-picked-pill"
+                  data-no-click-sfx="1"
+                  title={'Remover 1 ' + rules.colors[i]}
+                  aria-label={'Remover 1 ficha de ' + rules.colors[i]}
+                  onClick={() => controller.deselectToken(i)}
+                >
+                  <Gem color={i} count={n} rules={rules} />
+                </button>
+              ) : null,
             )}
           </div>
-          <button type="button" className="sp-link" onClick={controller.clearSelection}>
-            Limpar
-          </button>
+          {selectedSum > 0 && (
+            <button type="button" className="sp-link" onClick={controller.clearSelection}>
+              Limpar
+            </button>
+          )}
           <button
             type="button"
             id="splendorTake"
-            className="sp-button sp-primary"
-            disabled={!rules.sum(s.selected) || blocked(s)}
+            className={'sp-button sp-primary' + (selectionComplete ? ' sp-take-ready' : '')}
+            disabled={!selectedSum || blocked(s)}
             onClick={() => void controller.submit({ kind: 'take', tokens: [...s.selected] })}
           >
-            Pegar {rules.sum(s.selected)} ficha(s)
+            Pegar {selectedSum} ficha(s)
           </button>
           {!rules.legalActions(state).length && (
             <button

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Nexus · Ecos do Crepúsculo v2.0</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- HUB / MENU VIEW -->
+      <section id="hubView" class="view hub">
+        <header class="hub-header">
+          <div class="hub-title">
+            <small>RPG TÁTICO 3V3 · 24 HERÓIS · DUBLAGEM NEURAL PT-BR · v2.0</small>
+            <h1>NEXUS · Ecos do Crepúsculo</h1>
+          </div>
+          <nav class="hub-tabs" role="tablist">
+            <button class="tab-btn" data-tab="campaign" aria-selected="true" type="button">
+              ✦ Campanha (3 Capítulos)
+            </button>
+            <button class="tab-btn" data-tab="heroes" aria-selected="false" type="button">
+              ⚔ Heróis, Gemas & Dublagem
+            </button>
+            <button class="tab-btn" data-tab="arena" aria-selected="false" type="button">
+              ⚡ Arena Livre & Duelo 2P
+            </button>
+            <button id="hubMuteBtn" class="tab-btn" type="button">Som: Ligado</button>
+          </nav>
+        </header>
+
+        <div class="trio-bar">
+          <div>
+            <strong style="font-size: 12px; color: var(--gold); letter-spacing: 0.8px">SEU TRIO ATIVO</strong>
+            <div style="font-size: 10.5px; color: var(--muted)">Clique em Heróis para trocar integrantes e engastes</div>
+          </div>
+          <div id="activeTrioSlots" class="trio-slots"></div>
+          <span id="campaignProgressPill" class="round-pill">0 / 9 Missões</span>
+        </div>
+
+        <div id="hubBody" class="hub-body"></div>
+      </section>
+
+      <!-- LIVE 2.5D BATTLE VIEW -->
+      <section id="battleView" class="view battle-view hidden">
+        <header class="battle-top">
+          <span id="roundPill" class="round-pill">Rodada 1</span>
+          <span id="missionTitlePill" style="font-size: 12.5px; font-weight: 800; color: var(--cyan); white-space: nowrap"></span>
+          <div id="turnStrip" class="turn-strip" aria-label="Ordem de iniciativa"></div>
+          <div style="display: flex; gap: 6px">
+            <button id="autoBtn" type="button" style="font-size: 11.5px; font-weight: 800">Auto: Off</button>
+            <button id="speedBtn" type="button" style="font-size: 11.5px; font-weight: 800">1×</button>
+            <button id="battleMuteBtn" type="button" style="font-size: 11.5px; font-weight: 800">Som</button>
+            <button id="retreatBtn" type="button" style="font-size: 11.5px; font-weight: 800">Sair</button>
+          </div>
+        </header>
+
+        <main class="battle-stage">
+          <canvas id="battleCanvas" width="1280" height="720"></canvas>
+          <div id="voiceSubtitle" class="voice-subtitle" role="status" aria-live="polite"></div>
+        </main>
+
+        <footer class="battle-bottom">
+          <div id="actorCard" class="actor-card"></div>
+          <div id="skillDeck" class="skill-deck"></div>
+          <div class="resonance-box">
+            <span>✦ Ressonância <b id="resPct">0%</b></span>
+            <div class="res-meter"><div id="resFill" class="res-fill"></div></div>
+            <div id="targetHint" class="target-hint">Escolha uma habilidade e clique no alvo</div>
+          </div>
+        </footer>
+      </section>
+
+      <!-- VISUAL-NOVEL STORY CUTSCENE OVERLAY -->
+      <div id="storyOverlay" class="overlay hidden">
+        <div class="story-modal">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px">
+            <div>
+              <small id="vnLocation" style="font-size: 10.5px; font-weight: 800; letter-spacing: 1.5px; color: var(--cyan)"></small>
+              <h2 id="vnMissionName" style="margin: 3px 0 0; font-family: Georgia, serif; font-size: 24px; color: #fff6dc"></h2>
+            </div>
+            <button id="vnSkipBtn" type="button">Pular diálogo →</button>
+          </div>
+          <div class="vn-stage">
+            <div id="vnPortrait" class="vn-portrait"></div>
+            <div style="flex: 1">
+              <div id="vnSpeaker" class="vn-speaker"></div>
+              <p id="vnQuote" class="vn-quote"></p>
+              <p id="vnStory" class="vn-story"></p>
+            </div>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+            <small id="vnTip" style="color: var(--gold); font-size: 11.5px"></small>
+            <div style="display: flex; gap: 8px">
+              <button id="vnVoiceBtn" type="button">🔊 Ouvir fala</button>
+              <button id="vnNextBtn" class="primary-btn" type="button">Próximo →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BATTLE RESULT OVERLAY -->
+      <div id="resultOverlay" class="overlay hidden">
+        <div class="story-modal" style="max-width: 660px">
+          <h2 id="resTitle" style="margin: 0; font-family: Georgia, serif; font-size: 28px; color: #fff6dc">Vitória!</h2>
+          <p id="resEnding" class="vn-story" style="font-size: 14px; color: #dbe9f7"></p>
+          <p id="resReward" style="margin: 0; font-size: 13px; font-weight: 800; color: var(--gold)"></p>
+          <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap">
+            <button id="resHubBtn" type="button">Voltar ao Sanctum</button>
+            <button id="resRetryBtn" class="primary-btn" type="button">Jogar Novamente</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="./data.js"></script>
+    <script src="./engine.js"></script>
+    <script src="./audio.js"></script>
+    <script src="./renderer.js"></script>
+    <script src="./game.js"></script>
+  </body>
+</html>

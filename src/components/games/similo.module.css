@@ -205,7 +205,7 @@
 .setup {
   min-width: 0;
   display: grid;
-  gap: 22px;
+  gap: 18px;
   align-content: start;
 }
 .setupTitle {
@@ -216,15 +216,93 @@
   flex-wrap: wrap;
 }
 .setupTitle h2 {
-  font-size: 29px;
+  font-size: 27px;
   margin-top: 6px;
 }
 .pill {
-  border: 1px solid var(--sm-line);
+  border: 1px solid #6b5e3d;
   border-radius: 30px;
+  background: #232b20;
+  color: #e4cfa0;
+  padding: 5px 11px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.roleGuide {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.roleStep {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: linear-gradient(160deg, #1d2b22, #152019);
+  border: 1px solid #304538;
+  border-radius: 10px;
+  padding: 11px 12px;
+  min-width: 0;
+}
+.stepNum {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #2c3e32;
+  border: 1px solid var(--sm-gold);
+  color: var(--sm-gold);
+  font-size: 11px;
+  font-weight: 800;
+  margin-top: 1px;
+}
+.roleStep strong {
+  display: block;
+  font-size: 12px;
+  color: #f0e3bf;
+  margin-bottom: 3px;
+}
+.roleStep p {
+  font-size: 10.5px;
+  line-height: 1.45;
   color: var(--sm-muted);
-  padding: 5px 9px;
-  font-size: 9px;
+}
+.roleStep b {
+  color: #e6ecd9;
+}
+.presetBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.presetLabel {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--sm-muted);
+  letter-spacing: 0.4px;
+}
+.presetList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.similo .presetBtn {
+  padding: 6px 11px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 20px;
+  background: #1b2820;
+  border-color: #364c3f;
+  color: #d4dfd5;
+}
+.similo .presetBtn[aria-pressed='true'] {
+  background: #363322;
+  border-color: var(--sm-gold);
+  color: #f4dfaa;
 }
 .deckChoices {
   display: grid;
@@ -233,21 +311,43 @@
 }
 .deckPicker {
   border: 1px solid var(--sm-line);
-  border-radius: 10px;
+  border-radius: 11px;
   margin: 0;
   padding: 14px;
   min-width: 0;
-  background: #17221b;
+  background: linear-gradient(180deg, #1b2820, #152019);
 }
 .deckPicker legend {
   font-size: 15px;
   font-weight: 700;
-  padding: 0 5px;
+  padding: 0 6px;
+  color: #f0e3c2;
+}
+.deckMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+.deckBadge {
+  font-size: 8.5px;
+  letter-spacing: 1.1px;
+  font-weight: 800;
+  color: #16211a;
+  background: var(--sm-gold);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+.deckWho {
+  font-size: 10px;
+  font-weight: 700;
+  color: #b7d3be;
 }
 .deckPicker > p {
   font-size: 11px;
   color: var(--sm-muted);
-  min-height: 3em;
+  min-height: 2.8em;
 }
 .deckFields {
   display: grid;
@@ -264,10 +364,20 @@
   min-height: 42px;
 }
 .deckSummary {
-  display: block;
+  display: grid;
+  gap: 2px;
   color: var(--sm-gold);
   font-size: 11px;
+  font-weight: 700;
   overflow-wrap: anywhere;
+  border-top: 1px solid #2b3d33;
+  padding-top: 8px;
+}
+.deckSummary small {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--sm-muted);
+  line-height: 1.4;
 }
 .lobbyActions {
   display: flex;
@@ -313,12 +423,15 @@
 }
 .art {
   aspect-ratio: 2/3;
-  background: #24362b;
+  background: #1b2820;
   position: relative;
-  border-radius: 8px;
+  border-radius: 9px;
   overflow: hidden;
   min-width: 0;
   width: 100%;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent, #d0b979) 45%, #000 55%),
+    0 6px 16px #00000055;
 }
 .art > svg {
   display: block;
@@ -326,29 +439,42 @@
   height: 100%;
   object-fit: cover;
 }
+.cardFrame {
+  position: absolute;
+  inset: 4px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--accent, #d0b979) 55%, #fff3d6 45%);
+  opacity: 0.45;
+  pointer-events: none;
+  box-shadow: inset 0 0 18px #00000042;
+}
 .caption {
   position: absolute;
   inset: auto 0 0;
   display: flex;
   flex-direction: column;
-  padding: 22px 8px 8px;
-  background: linear-gradient(transparent, #09110eea 50%);
-  color: #fff4da;
+  gap: 2px;
+  padding: 26px 8px 8px;
+  background: linear-gradient(transparent, #08100cd9 42%, #060c09f5 92%);
+  color: #fff6e0;
   text-align: left;
-  min-height: 50px;
+  min-height: 52px;
 }
 .caption small {
   font-size: 7px;
   letter-spacing: 1px;
-  color: #e5d9b6;
+  color: color-mix(in srgb, var(--accent, #d0b979) 65%, #ffffff 35%);
   text-transform: uppercase;
-  font-weight: 700;
-  line-height: 1.4;
+  font-weight: 800;
+  line-height: 1.35;
+  border-left: 2px solid var(--accent, #d0b979);
+  padding-left: 4px;
 }
 .caption strong {
   font-size: 11px;
   line-height: 1.2;
-  font-weight: 700;
+  font-weight: 800;
+  text-shadow: 0 1px 3px #000c;
   overflow-wrap: anywhere;
 }
 .roundbar {
@@ -1152,11 +1278,14 @@
   .lobbyMain {
     padding: 20px 0 0;
   }
+  .roleGuide {
+    grid-template-columns: 1fr;
+  }
   .deckChoices {
     grid-template-columns: 1fr;
   }
   .setupTitle h2 {
-    font-size: 26px;
+    font-size: 24px;
   }
   .intro {
     grid-template-columns: 1fr;

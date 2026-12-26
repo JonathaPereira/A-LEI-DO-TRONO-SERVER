@@ -263,7 +263,7 @@ export function createThroneHand(options: Options) {
     chooseSuit(offered: ThroneHandContext, suit: ThroneSuit) {
       if (!current(offered) || state.dialog !== 'suit' || state.action === 'none') return false;
       if (state.action === 'coringa') {
-        if (!offered.canUseCoringa) return false;
+        if (!offered.canUseCoringa || offered.forbiddenLeadSuit === suit) return false;
       } else if (
         !offered.opening ||
         !offered.hand.some((c) => c.suit === suit && offered.hiddenLegal.includes(c.id))

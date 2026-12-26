@@ -183,6 +183,10 @@ test(
               /tiles-and-factories\.png/,
             );
             if (native) {
+              await page.setViewportSize({ width: 1440, height: 960 });
+              const factoryWidthsBefore = await page
+                .locator('.az-factory')
+                .evaluateAll((ns) => ns.map((n) => Math.round(n.getBoundingClientRect().width)));
               await page.evaluate(() => {
                 window.__azOriginal = structuredClone(window.TronoGames.room);
                 const room = structuredClone(window.__azOriginal);
@@ -197,6 +201,13 @@ test(
               await expect(page.locator('.az-center .az-center-group .az-tile')).toHaveCount(34);
               await expect(page.locator('.az-pick-count')).toHaveCount(0);
               await expect(page.locator('.az-market-expanded')).toHaveCount(1);
+              const factoryWidthsAfter = await page
+                .locator('.az-factory')
+                .evaluateAll((ns) => ns.map((n) => Math.round(n.getBoundingClientRect().width)));
+              assert(
+                factoryWidthsBefore.every((w, i) => Math.abs(w - factoryWidthsAfter[i]) <= 1),
+                `Factories must never resize when center holds 34 tiles: ${JSON.stringify({ factoryWidthsBefore, factoryWidthsAfter })}`,
+              );
               for (const [width, height] of [
                 [1440, 960],
                 [720, 1280],

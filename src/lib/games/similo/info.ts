@@ -616,6 +616,372 @@ const entries: Record<ThemeId, readonly Entry[]> = {
       'Serpente|Penas|Conhecimento',
     ],
   ],
+  brasil: [
+    [
+      'Folclore brasileiro · Tradição indígena e afro-brasileira',
+      'O Saci-Pererê usa carapuça vermelha, salta numa perna só e surge em redemoinhos pregando peças.',
+      'Travessura|Redemoinho|Carapuça vermelha',
+    ],
+    [
+      'Folclore brasileiro · Guardião das matas',
+      'O Curupira tem cabelos de fogo e pés voltados para trás para confundir caçadores e proteger a floresta.',
+      'Floresta|Cabelo de fogo|Guardião',
+    ],
+    [
+      'Folclore amazônico · Águas doces',
+      'Iara, a Mãe-d’Água, encanta pescadores nos rios amazônicos com seu canto hipnótico e beleza serena.',
+      'Rio|Canto|Encantamento',
+    ],
+    [
+      'Folclore brasileiro · Tradição luso-brasileira',
+      'A Cuca é uma bruxa temida com feições de jacaré que espreita crianças desobedientes durante a noite.',
+      'Feitiçaria|Jacaré|Noite',
+    ],
+    [
+      'Folclore brasileiro · Tradição tupi',
+      'O Boitatá é uma serpente de fogo incandescente que protege campos e florestas contra incêndios.',
+      'Serpente|Fogo|Proteção',
+    ],
+    [
+      'Folclore amazônico · Rios do Norte',
+      'Nas festas ribeirinhas, o Boto-Cor-de-Rosa assume forma humana de terno branco e chapéu para encantar.',
+      'Transformação|Rio|Chapéu branco',
+    ],
+    [
+      'Folclore brasileiro · Interior e sertões',
+      'A Mula sem Cabeça galopa pelas estradas à noite soltando labaredas ardentes no lugar da cabeça.',
+      'Fogo|Galope|Maldição',
+    ],
+    [
+      'Folclore gaúcho · Pampas do Sul',
+      'O Negrinho do Pastoreio cavalga pelos campos com uma vela acesa e ajuda viajantes a achar objetos perdidos.',
+      'Vela|Pampas|Achados e perdidos',
+    ],
+    [
+      'Folclore amazônico · Lenda da mata fechada',
+      'O Mapinguari é uma criatura gigantesca e peluda de um olho só que assombra as profundezas da floresta.',
+      'Gigante|Amazônia|Monstro',
+    ],
+    [
+      'Lenda tupi-guarani · Amazônia',
+      'A Vitória-Régia nasce da jovem indígena encantada pela Lua que se transformou na estrela das águas.',
+      'Flor|Lua|Águas',
+    ],
+    [
+      'Folclore do Rio São Francisco',
+      'O Caboclo d’Água é um ser vigoroso dos rios que pode ajudar barqueiros respeitosos ou virar canoas.',
+      'Rio|Força|Espírito aquático',
+    ],
+    [
+      'História do Brasil · 1898–1938',
+      'Virgulino Ferreira da Silva, o Lampião, liderou o bando mais célebre do cangaço no sertão nordestino.',
+      'Sertão|Chapéu de couro|Cangaço',
+    ],
+    [
+      'História do Brasil · 1911–1938',
+      'Maria Gomes de Oliveira, a Maria Bonita, tornou-se símbolo da presença feminina no cangaço sertanejo.',
+      'Sertão|Coragem|Cangaço',
+    ],
+    [
+      'História do Brasil · c. 1655–1695',
+      'Zumbi liderou a resistência do Quilombo dos Palmares, tornando-se ícone da luta pela liberdade no Brasil.',
+      'Liberdade|Liderança|Palmares',
+    ],
+    [
+      'História do Brasil · Século XVIII',
+      'Chica da Silva conquistou alforria, prestígio e grande influência social no Arraial do Tijuco, em Minas.',
+      'Minas Gerais|Nobreza|História',
+    ],
+    [
+      'Arte brasileira · 1886–1973',
+      'Tarsila do Amaral foi pintora central do modernismo brasileiro, autora de Abaporu e de cores tropicais.',
+      'Pintura|Modernismo|Cores vivas',
+    ],
+    [
+      'Música brasileira · 1887–1959',
+      'Heitor Villa-Lobos uniu música erudita e ritmos populares brasileiros em obras como as Bachianas.',
+      'Música|Maestro|Brasil',
+    ],
+    [
+      'História do Brasil · 1944–1988',
+      'Chico Mendes foi seringueiro e ambientalista acreano que defendeu a floresta amazônica e as reservas extrativistas.',
+      'Amazônia|Natureza|Defensor',
+    ],
+    [
+      'Literatura brasileira · José de Alencar',
+      'Iracema, a virgem dos lábios de mel, protagoniza o romance indianista ambientado no litoral do Ceará.',
+      'Literatura|Flecha|Litoral',
+    ],
+    [
+      'Literatura brasileira · Mário de Andrade',
+      'Macunaíma é o herói astuto e mutável que atravessa o Brasil em busca de seu amuleto muiraquitã.',
+      'Amuleto|Aventura|Modernismo',
+    ],
+    [
+      'Cultura popular brasileira · Norte e Nordeste',
+      'O Bumba Meu Boi mistura música, dança, teatro e um boi ricamente bordado em festas populares vibrantes.',
+      'Festa|Dança|Boi bordado',
+    ],
+    [
+      'Literatura brasileira · Machado de Assis',
+      'Capitu, de Dom Casmurro, ficou célebre pelos enigmáticos olhos de cigana oblíqua e dissimulada.',
+      'Mistério|Olhos de ressaca|Literatura',
+    ],
+    [
+      'História do Brasil · 1825–1891',
+      'Dom Pedro II governou o Império do Brasil por quase meio século, conhecido pelo interesse em ciências e livros.',
+      'Império|Erudição|Coroa',
+    ],
+    [
+      'Folclore brasileiro · Tradição tupi',
+      'A Caipora percorre a mata montada num porco-do-mato e protege os animais contra caçadores gananciosos.',
+      'Montaria|Floresta|Proteção animal',
+    ],
+  ],
+  fantasy: [
+    [
+      'Arquétipo de RPG · Ordem sagrada',
+      'O Paladino veste armadura reluzente e combina força marcial com juramentos de justiça e luz.',
+      'Armadura|Escudo|Luz',
+    ],
+    [
+      'Arquétipo de RPG · Artes sombrias',
+      'O Necromante manipula energias espectrais e ergue espíritos dos mortos em criptas antigas.',
+      'Sombras|Crânios|Magia proibida',
+    ],
+    [
+      'Arquétipo de RPG · Taverna e estrada',
+      'O Bardo inspira aliados com músicas de alaúde, histórias heroicas e charme em qualquer corte.',
+      'Música|Alaúde|Carisma',
+    ],
+    [
+      'Arquétipo de RPG · Círculo da natureza',
+      'O Druida canaliza a força das florestas antigas, das estações e dos animais selvagens.',
+      'Natureza|Cajado|Floresta',
+    ],
+    [
+      'Arquétipo de RPG · Guilda das sombras',
+      'O Ladino confia em furtividade, agilidade, gazuas e ataques precisos com adagas gêmeas.',
+      'Furtividade|Adagas|Astúcia',
+    ],
+    [
+      'Arquétipo de RPG · Guardião silvestre',
+      'O Arqueiro Élfico acerta alvos distantes com precisão sobrenatural entre as copas das árvores.',
+      'Arco|Precisão|Elfo',
+    ],
+    [
+      'Arquétipo de RPG · Montanhas e forjas',
+      'O Ferreiro Anão forja lâminas e armaduras lendárias com martelo incandescente nas profundezas da rocha.',
+      'Forja|Martelo|Metal',
+    ],
+    [
+      'Arquétipo de RPG · Torre arcana',
+      'O Feiticeiro Arcano domina runas antigas e conjura feitiços elementais após anos de estudo.',
+      'Magia|Runas|Sabedoria',
+    ],
+    [
+      'Arquétipo de RPG · Terras geladas',
+      'O Bárbaro do Norte enfrenta batalhas com fúria indomável, peles grossas e um grande machado.',
+      'Fúria|Machado|Gelo',
+    ],
+    [
+      'Arquétipo de RPG · Templo radiante',
+      'A Clériga da Luz cura feridos e afasta criaturas sombrias com bênçãos e sua lanterna sagrada.',
+      'Cura|Lanterna|Fé',
+    ],
+    [
+      'Arquétipo de RPG · Laboratório místico',
+      'O Alquimista mistura ervas raras, elixires borbulhantes e pólvoras mágicas com óculos de latão.',
+      'Poções|Ciência arcana|Frascos',
+    ],
+    [
+      'Arquétipo de RPG · Cavaleiros do fogo',
+      'O Cavaleiro Dragão combate em armadura carmesim ao lado de dragões alados sobre céus vulcânicos.',
+      'Dragão|Fogo|Armadura',
+    ],
+    [
+      'Arquétipo de RPG · Lâmina noturna',
+      'O Assassino das Sombras desliza pelos telhados sob o luar para cumprir contratos silenciosos.',
+      'Noite|Furtividade|Máscara',
+    ],
+    [
+      'Arquétipo de RPG · Pacto elemental',
+      'O Invocador chama espíritos de fogo, água, ar e energia arcana para lutar sob seu comando.',
+      'Elementos|Invocação|Círculo mágico',
+    ],
+    [
+      'Criatura de fantasia · Construto antigo',
+      'O Golem de Pedra é um gigante esculpido em granito animado por runas brilhantes que protege ruínas.',
+      'Pedra|Gigante|Runas',
+    ],
+    [
+      'Criatura de fantasia · Besta heráldica',
+      'O Grifo Real une asas e bico de águia ao corpo vigoroso de leão, símbolo de vigilância nos castelos.',
+      'Asas|Leão|Castelo',
+    ],
+    [
+      'Criatura de fantasia · Clareira encantada',
+      'A Fada da Floresta voa com asas translúcidas espalhando pólen luminoso entre cogumelos gigantes.',
+      'Asas|Pequena|Floresta',
+    ],
+    [
+      'Vilão de fantasia · Trono amaldiçoado',
+      'O Rei Liche é um monarca imortal esquelético que comanda legiões sombrias de seu trono de pedra.',
+      'Coroa|Morto-vivo|Cetro',
+    ],
+    [
+      'Arquétipo de RPG · Vigia dimensional',
+      'O Guardião do Portal protege fendas arcanas entre mundos com sua alabarda e vigilância eterna.',
+      'Portal|Alabarda|Vigilância',
+    ],
+    [
+      'Arquétipo de RPG · Bazar encantado',
+      'O Mercador Místico viaja por reinos vendendo cristais raros, mapas secretos e relíquias mágicas.',
+      'Comércio|Cristais|Relíquias',
+    ],
+    [
+      'Arquétipo de RPG · Visão do destino',
+      'O Oráculo das Runas lê o futuro em pedras flutuantes luminosas mesmo com os olhos vendados.',
+      'Profecia|Runas|Mistério',
+    ],
+    [
+      'Arquétipo de RPG · Trilhas selvagens',
+      'O Caçador de Feras rastreia criaturas em florestas nevadas com o auxílio de sua coruja fiel.',
+      'Rastreio|Coruja|Inverno',
+    ],
+    [
+      'Arquétipo de fantasia · Céus abertos',
+      'O Pirata Celeste navega galeões voadores entre nuvens com luneta de latão em busca de tesouros.',
+      'Navio voador|Luneta|Aventura',
+    ],
+    [
+      'Criatura de fantasia · Reinos submarinos',
+      'O Tritão Abissal empunha um tridente de coral para defender ruínas submersas nas profundezas do mar.',
+      'Oceano|Tridente|Escamas',
+    ],
+  ],
+  science: [
+    [
+      'Exploração espacial · Século XX–XXI',
+      'O Astronauta enfrenta o vácuo do espaço protegido por traje pressurizado para explorar a órbita e além.',
+      'Espaço|Traje|Exploração',
+    ],
+    [
+      'Astronomia · Estrela do Sistema Solar',
+      'O Sol é a estrela central que fornece luz, calor e energia gravitacional para todos os planetas ao redor.',
+      'Estrela|Fogo|Luz',
+    ],
+    [
+      'Astronomia · Satélite natural da Terra',
+      'A Lua ilumina as noites terrestres, regula as marés dos oceanos e foi o primeiro astro visitado por humanos.',
+      'Noite|Crateras|Marés',
+    ],
+    [
+      'Astronomia · Quarto planeta do Sistema Solar',
+      'Marte é conhecido como Planeta Vermelho devido ao óxido de ferro em seu solo desértico e frio.',
+      'Planeta|Vermelho|Deserto',
+    ],
+    [
+      'Astronomia · Gigante gasoso',
+      'Saturno se destaca pelos imensos anéis brilhantes compostos de gelo e rocha ao redor de sua atmosfera.',
+      'Planeta|Anéis|Gelo',
+    ],
+    [
+      'Astrofísica · Fenômeno extremo',
+      'Um Buraco Negro concentra tamanha gravidade que nem mesmo a luz consegue escapar de seu horizonte.',
+      'Gravidade|Escuridão|Cosmos',
+    ],
+    [
+      'Astronomia · Corpo celeste viajante',
+      'O Cometa é feito de gelo e poeira e desenvolve uma cauda luminosa ao se aproximar do calor do Sol.',
+      'Gelo|Cauda luminosa|Velocidade',
+    ],
+    [
+      'Instrumento científico · Óptica e astronomia',
+      'O Telescópio reúne luz através de lentes ou espelhos para revelar estrelas, nebulosas e galáxias distantes.',
+      'Lentes|Observação|Céu',
+    ],
+    [
+      'Engenharia aeroespacial · Propulsão',
+      'O Foguete vence a gravidade terrestre com motores de alta potência para levar cargas e tripulações ao espaço.',
+      'Voo|Fogo|Espaço',
+    ],
+    [
+      'Engenharia espacial · Laboratório em órbita',
+      'A Estação Espacial abriga cientistas em microgravidade girando continuamente ao redor da Terra.',
+      'Órbita|Painéis solares|Laboratório',
+    ],
+    [
+      'Biologia molecular · Código genético',
+      'O DNA forma uma dupla hélice que guarda as instruções hereditárias para o desenvolvimento dos seres vivos.',
+      'Vida|Hélice|Microscópico',
+    ],
+    [
+      'Física e química · Base da matéria',
+      'O Átomo reúne um núcleo compacto cercado por elétrons, formando os blocos fundamentais de toda a matéria.',
+      'Energia|Microscópico|Matéria',
+    ],
+    [
+      'Instrumento científico · Biologia e química',
+      'O Microscópio amplia células, cristais e microrganismos invisíveis a olho nu sobre lâminas de vidro.',
+      'Lentes|Laboratório|Detalhe',
+    ],
+    [
+      'Navegação · Magnetismo terrestre',
+      'A Bússola usa uma agulha magnetizada para apontar o norte e orientar viajantes por mares e mapas.',
+      'Orientação|Magnetismo|Viagem',
+    ],
+    [
+      'Medição do tempo · Instrumento antigo',
+      'A Ampulheta mede intervalos precisos deixando grãos finos de areia escorrerem entre dois bulbos de vidro.',
+      'Tempo|Areia|Vidro',
+    ],
+    [
+      'Engenharia naval · Exploração abissal',
+      'O Submarino mergulha sob grandes pressões para investigar recifes, fossas oceânicas e vida marinha.',
+      'Oceano|Mergulho|Veículo',
+    ],
+    [
+      'Aviação histórica · Aerostática',
+      'O Dirigível flutua pelos céus sustentado por gases mais leves que o ar e impulsionado por hélices.',
+      'Voo|Nuvens|Clássico',
+    ],
+    [
+      'Robótica espacial · Exploração autônoma',
+      'O Robô Explorador percorre terrenos hostis de outros planetas analisando rochas e enviando imagens à Terra.',
+      'Máquina|Exploração|Marte',
+    ],
+    [
+      'Tecnologia espacial · Telecomunicações',
+      'O Satélite orbita a Terra movido a painéis solares para transmitir sinais, mapas e previsões do tempo.',
+      'Órbita|Sinais|Tecnologia',
+    ],
+    [
+      'Fenômeno atmosférico · Regiões polares',
+      'A Aurora Boreal pinta o céu ártico com cortinas verdes e violetas criadas pelo vento solar na atmosfera.',
+      'Luzes|Neve|Natureza',
+    ],
+    [
+      'Geologia · Força tectônica',
+      'O Vulcão libera magma incandescente, cinzas e gases vindos das profundezas da crosta terrestre.',
+      'Fogo|Montanha|Lava',
+    ],
+    [
+      'Paleontologia · Era Mesozoica',
+      'Os Dinossauros dominaram a Terra por milhões de anos e hoje são estudados através de fósseis antigos.',
+      'Pré-história|Gigante|Fóssil',
+    ],
+    [
+      'Física óptica · Decomposição da luz',
+      'O Prisma de Luz separa um feixe branco em todas as cores do arco-íris por meio da refração no cristal.',
+      'Arco-íris|Cristal|Luz',
+    ],
+    [
+      'Engenharia costeira · Sinalização marítima',
+      'O Farol Marítimo projeta um feixe rotativo de luz intensa para guiar navios em costas rochosas e tempestades.',
+      'Luz|Mar|Torre',
+    ],
+  ],
 };
 /** Common animal cards use a named reference species; portraits do not establish taxonomy. */
 export function cardInfo(id: string): CardInfo {

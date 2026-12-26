@@ -22,6 +22,7 @@ export function createGameEffects() {
       destination: AudioNode,
       attack = 0.018,
       cutoff = 1800,
+      endFreq?: number,
     ) {
       if (!audioCtx || !destination) return;
       const osc = audioCtx.createOscillator(),
@@ -29,6 +30,9 @@ export function createGameEffects() {
         filter = audioCtx.createBiquadFilter();
       osc.type = type;
       osc.frequency.setValueAtTime(freq, when);
+      if (endFreq && endFreq > 0) {
+        osc.frequency.exponentialRampToValueAtTime(endFreq, when + dur);
+      }
       filter.type = 'lowpass';
       filter.frequency.setValueAtTime(cutoff, when);
       gain.gain.setValueAtTime(0.0001, when);
@@ -41,17 +45,29 @@ export function createGameEffects() {
       osc.start(when);
       osc.stop(when + dur + 0.06);
     }
-    function noiseHit(when: number, dur = 0.1, vol = 0.03, destination: AudioNode, cutoff = 700) {
+    function noiseHit(
+      when: number,
+      dur = 0.1,
+      vol = 0.03,
+      destination: AudioNode,
+      cutoff = 700,
+      filterType: BiquadFilterType = 'lowpass',
+      shaped = false,
+    ) {
       if (!audioCtx || !destination) return;
       const len = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
       const buffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate),
         data = buffer.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      for (let i = 0; i < len; i++) {
+        const progress = i / len;
+        const env = shaped ? Math.sin(progress * Math.PI) * (1 - progress * 0.45) : 1 - progress;
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
       const src = audioCtx.createBufferSource(),
         filter = audioCtx.createBiquadFilter(),
         gain = audioCtx.createGain();
       src.buffer = buffer;
-      filter.type = 'lowpass';
+      filter.type = filterType;
       filter.frequency.value = cutoff;
       gain.gain.value = vol;
       src.connect(filter);
@@ -96,19 +112,28 @@ export function createGameEffects() {
         tone(f, t + i * 0.13, 0.65, 0.035, 'triangle', destination, 0.015, 2600),
       );
     } else if (kind === 'azul-pick') {
-      // Short original ceramic taps, routed through the existing effects bus.
-      tone(1840, t, 0.11, 0.045, 'sine', destination, 0.002, 4200);
-      tone(2460, t + 0.025, 0.09, 0.018, 'sine', destination, 0.002, 4800);
+      // Tactile glazed-porcelain scoop: crisp ceramic clink, warm lift body, subtle twin-tile kiss.
+      noiseHit(t, 0.028, 0.075, destination, 3600, 'bandpass', false);
+      tone(340, t, 0.06, 0.048, 'sine', destination, 0.002, 1150, 235);
+      tone(1480, t + 0.004, 0.072, 0.036, 'sine', destination, 0.002, 3400, 1410);
+      noiseHit(t + 0.036, 0.022, 0.045, destination, 4300, 'bandpass', false);
     } else if (kind === 'azul-place') {
-      tone(1230, t, 0.14, 0.045, 'triangle', destination, 0.003, 3000);
-      tone(820, t + 0.025, 0.18, 0.025, 'sine', destination, 0.003, 2400);
+      // Weighted porcelain tile settling onto mosaic wood board: deep thump + crisp ceramic snap + warm body.
+      tone(198, t, 0.105, 0.105, 'sine', destination, 0.002, 780, 86);
+      noiseHit(t, 0.034, 0.082, destination, 2250, 'bandpass', false);
+      tone(640, t + 0.005, 0.095, 0.042, 'triangle', destination, 0.002, 1900, 595);
+      tone(960, t + 0.008, 0.075, 0.022, 'sine', destination, 0.002, 2600, 920);
     } else if (kind === 'azul-score') {
-      tone(659.25, t, 0.3, 0.055, 'sine', destination, 0.008, 3300);
-      tone(987.77, t + 0.1, 0.4, 0.045, 'sine', destination, 0.008, 3800);
-      tone(1318.51, t + 0.2, 0.48, 0.028, 'sine', destination, 0.012, 4200);
+      // Warm ceramic-marimba triad with subtle porcelain strike transient.
+      noiseHit(t, 0.02, 0.03, destination, 3200, 'bandpass', false);
+      tone(523.25, t, 0.28, 0.058, 'sine', destination, 0.005, 2900);
+      tone(659.25, t + 0.085, 0.34, 0.052, 'sine', destination, 0.005, 3200);
+      tone(987.77, t + 0.17, 0.44, 0.038, 'sine', destination, 0.006, 3600);
     } else if (kind === 'azul-penalty') {
-      tone(392, t, 0.22, 0.04, 'triangle', destination, 0.006, 1800);
-      tone(293.66, t + 0.1, 0.35, 0.035, 'sine', destination, 0.008, 1600);
+      // Muted heavy ceramic tile dropping onto the floor track.
+      tone(165, t, 0.16, 0.085, 'sine', destination, 0.003, 620, 74);
+      noiseHit(t, 0.05, 0.055, destination, 1400, 'bandpass', false);
+      tone(293.66, t + 0.04, 0.22, 0.032, 'triangle', destination, 0.005, 1100, 245);
     } else if (kind === 'click') {
       tone(720, t, 0.055, 0.025, 'sine', destination, 0.004, 2600);
       tone(520, t + 0.025, 0.045, 0.012, 'triangle', destination, 0.003, 1800);
@@ -130,6 +155,31 @@ export function createGameEffects() {
     } else if (kind === 'decree') {
       noiseHit(t, 0.22, 0.035, destination, 850);
       tone(220, t, 0.42, 0.06, 'triangle', destination, 0.02, 1200);
+    } else if (kind === 'ttr-wagon') {
+      // Tactile wooden/plastic miniature snapping onto railroad tracks.
+      tone(215, t, 0.115, 0.095, 'triangle', destination, 0.003, 950, 92);
+      noiseHit(t, 0.042, 0.08, destination, 2100, 'bandpass', false);
+      tone(1320, t + 0.006, 0.06, 0.032, 'sine', destination, 0.002, 3400, 980);
+    } else if (kind === 'ttr-route-done') {
+      // Short brass station chime + subtle steam release after completing a track segment.
+      noiseHit(t, 0.16, 0.024, destination, 2900, 'highpass', true);
+      tone(587.33, t + 0.02, 0.28, 0.055, 'triangle', destination, 0.008, 2800);
+      tone(880, t + 0.09, 0.36, 0.048, 'sine', destination, 0.008, 3400);
+    } else if (kind === 'ttr-card') {
+      // Crisp linen card slide + paper flick ("carteado").
+      noiseHit(t, 0.105, 0.09, destination, 2500, 'bandpass', true);
+      noiseHit(t + 0.068, 0.052, 0.072, destination, 3800, 'bandpass', false);
+      tone(165, t + 0.082, 0.065, 0.028, 'triangle', destination, 0.004, 760, 120);
+    } else if (kind === 'ttr-ticket') {
+      // Double ticket rustle + brass ticket punch click.
+      noiseHit(t, 0.085, 0.065, destination, 2800, 'bandpass', true);
+      noiseHit(t + 0.075, 0.08, 0.055, destination, 3200, 'bandpass', true);
+      tone(980, t + 0.12, 0.06, 0.036, 'sine', destination, 0.002, 3600);
+      tone(1480, t + 0.145, 0.08, 0.028, 'sine', destination, 0.002, 4200);
+    } else if (kind === 'ttr-turn') {
+      // Gentle station bell chime on turn start.
+      tone(659.25, t, 0.22, 0.045, 'sine', destination, 0.006, 3000);
+      tone(880, t + 0.095, 0.3, 0.04, 'sine', destination, 0.006, 3400);
     } else if (kind === 'turn') {
       // Arauto curto, mais audível: três notas ascendentes + sino agudo.
       tone(392.0, t, 0.24, 0.12, 'triangle', destination, 0.006, 2200);

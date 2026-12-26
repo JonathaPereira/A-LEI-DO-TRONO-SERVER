@@ -99,16 +99,24 @@ test(
           ['splendor', 35],
           ['love-letter', 46],
           ['similo', 57],
+          ['ticket-to-ride', 68],
         ])
           window.TronoAudio.setGameVolume(key, v);
         return Object.fromEntries(
-          ['throne', 'azul', 'splendor', 'love-letter', 'similo'].map((k) => [
+          ['throne', 'azul', 'splendor', 'love-letter', 'similo', 'ticket-to-ride'].map((k) => [
             k,
             window.TronoAudio.gameVolume(k),
           ]),
         );
       });
-      assert.deepEqual(state, { throne: 13, azul: 24, splendor: 35, 'love-letter': 46, similo: 57 });
+      assert.deepEqual(state, {
+        throne: 13,
+        azul: 24,
+        splendor: 35,
+        'love-letter': 46,
+        similo: 57,
+        'ticket-to-ride': 68,
+      });
       await page.reload();
       await page.waitForFunction(() => window.TronoAuth?.ready);
       await page.evaluate(() => window.TronoAuth.ready);
@@ -118,7 +126,7 @@ test(
       assert.deepEqual(
         await page.evaluate(() =>
           Object.fromEntries(
-            ['throne', 'azul', 'splendor', 'love-letter', 'similo'].map((k) => [
+            ['throne', 'azul', 'splendor', 'love-letter', 'similo', 'ticket-to-ride'].map((k) => [
               k,
               window.TronoAudio.gameVolume(k),
             ]),

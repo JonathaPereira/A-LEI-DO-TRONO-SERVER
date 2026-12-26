@@ -36,3 +36,11 @@ test('every printed slot is distinct, has a valid tangent, and remains within th
   }
   assert.equal(placed.length, 309);
 });
+test('every 3D wagon remains upright in (-90, 90] so roofs and wheels never invert', () => {
+  for (const r of D.routes) {
+    const g = A.geometry(r);
+    for (const w of g.wagons) {
+      assert(w.angle > -90 && w.angle <= 90, `inverted wagon angle ${w.angle} on ${r.id}`);
+    }
+  }
+});

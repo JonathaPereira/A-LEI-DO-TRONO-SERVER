@@ -4,7 +4,14 @@ const assert = require('node:assert/strict');
 const { createTabletopAudio } = require('../src/lib/games/tabletop-audio.ts');
 function fixture() {
   const events = new EventTarget(),
-    volumes = { throne: 80, azul: 80, splendor: 90, 'love-letter': 80, similo: 80 },
+    volumes = {
+      throne: 80,
+      azul: 80,
+      splendor: 90,
+      'love-letter': 80,
+      similo: 80,
+      'ticket-to-ride': 80,
+    },
     played = [],
     warnings = [];
   let enabled = true,
@@ -80,6 +87,7 @@ test('independent gains project the existing source, with immutable stable snaps
     splendor: 37,
     'love-letter': 80,
     similo: 80,
+    'ticket-to-ride': 80,
   });
   assert.equal(changes, 1);
   f.events.dispatchEvent(new Event('trono-game-volume'));
@@ -92,6 +100,7 @@ test('independent gains project the existing source, with immutable stable snaps
     splendor: 90,
     'love-letter': 80,
     similo: 80,
+    'ticket-to-ride': 80,
   });
   assert.deepEqual([...counts.values()], [1, 1]);
   f.controller.dispose();
@@ -148,6 +157,7 @@ test('samples prepare audio in the gesture and use the existing game bus', async
     ['azul', 'azul-place'],
     ['splendor', 'splendor-card'],
     ['love-letter', 'love-letter-card'],
+    ['ticket-to-ride', 'ttr-wagon'],
   ]) {
     const count = f.prepares,
       pending = f.controller.playSample(key);

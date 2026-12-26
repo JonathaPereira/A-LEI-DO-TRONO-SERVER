@@ -42,6 +42,13 @@
       else if(type==='step'){if(!this.ready('step',.12))return;this.noise(.055,event.terrain==='water'?1600:event.terrain==='ice'?2600:event.kind==='bridge'?380:760,.035);}
       else if(type==='land'||type==='headbump'){if(!this.ready(type,.1))return;this.noise(.07,500,.055);this.oscillator(78,37,.08,.045);}
       else if(type==='dash'){if(this.ready('dash',.15))this.noise(.2,1700,.085);}
+      else if(type==='perfectdodge'){if(this.ready('perfectdodge',.15)){this.noise(.16,2800,.11,'highpass');this.oscillator(587,1174,.18,.095,'triangle');this.oscillator(880,1760,.26,.07,'sine',.05);}}
+      else if(type==='reaction'){if(this.ready('reaction',.12)){this.oscillator(140,48,.26,.16,'sawtooth');this.noise(.22,2400,.14,'bandpass');this.oscillator(523,784,.22,.075,'triangle',.04);}}
+      else if(type==='stagger'){if(this.ready('stagger',.15)){this.noise(.14,1600,.16,'bandpass');this.oscillator(420,180,.22,.11,'triangle');this.oscillator(840,620,.26,.06,'sine',.03);}}
+      else if(type==='overdrive'){if(this.ready('overdrive',.25)){this.noise(.35,900,.16,'lowpass');[220,330,440,659].forEach((f,i)=>this.oscillator(f,f*1.04,.45,.075,'triangle',i*.055));}}
+      else if(type==='rankup'){if(this.ready('rankup',.18)){[440,554,659].forEach((f,i)=>this.oscillator(f,f*1.02,.18,.055,'triangle',i*.045));}}
+      else if(type==='orb'){if(this.ready('orb',.045)){const pitch=Math.min(1320,520+(event.combo||0)*14);this.oscillator(pitch,pitch*1.18,.09,.042,'sine');}}
+      else if(type==='bossphase'){if(this.ready('bossphase',.3)){this.noise(.45,380,.22,'lowpass');this.oscillator(98,55,.55,.16,'sawtooth');this.oscillator(146,82,.5,.11,'triangle',.08);}}
       else if(type==='telegraph'){if(this.ready('warning',.15)){this.oscillator(58,73,.23,.05);this.noise(.2,460,.045);}}
       else if(['chosen','relic','breakable','bosskill','clear','end'].includes(type)){if(!this.ready('reward',.15))return;const notes=type==='bosskill'?[196,294,392]:[392,494,587];notes.forEach((f,i)=>this.oscillator(f,f,.35,.035,'sine',i*.065));}
     }

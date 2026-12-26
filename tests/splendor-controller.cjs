@@ -185,6 +185,10 @@ test('token selection follows the single/double rule; stale revisions cannot era
   assert.equal(R.sum(f.owner.getSnapshot().selected), 3);
   f.owner.selectToken(5);
   assert.equal(f.owner.getSnapshot().selected[5], 0);
+  f.owner.deselectToken(1);
+  assert.deepEqual(f.owner.getSnapshot().selected, [1, 0, 1, 0, 0, 0]);
+  f.owner.selectToken(1);
+  assert.deepEqual(f.owner.getSnapshot().selected, [1, 1, 1, 0, 0, 0]);
   const wire = room(s);
   wire.players[1].online = false;
   f.emit({ type: 'splendor-state', room: wire });

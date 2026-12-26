@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Atalaia · Guardiões do Cristal</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="hud-top">
+        <div class="res-group">
+          <span class="stat-pill crystal" title="Integridade do Cristal">💎 <span id="hpText">25/25</span></span>
+          <span class="stat-pill gold" title="Ouro disponível">🪙 <span id="goldText">260</span></span>
+          <span class="stat-pill mana" title="Mana para Cartas Táticas">
+            ✦ <span id="manaText">6/10</span>
+            <span class="mana-bar"><span id="manaFill" class="mana-fill"></span></span>
+          </span>
+        </div>
+
+        <div class="wave-center">
+          <span id="waveText" class="wave-badge">Onda 0 / 15</span>
+          <span id="mutatorBadge" class="mutator-pill" style="display: none"></span>
+          <button id="waveBtn" class="primary-btn" type="button">Iniciar Onda (Espaço)</button>
+          <div id="relicStrip" class="relic-strip" title="Relíquias ativas"></div>
+        </div>
+
+        <div class="hud-controls">
+          <button id="speedBtn" type="button" title="Velocidade">1×</button>
+          <button id="pauseBtn" type="button" title="Pausar (P)">Pausar</button>
+          <button id="muteBtn" type="button" title="Áudio">Som</button>
+          <button id="codexBtn" type="button" title="Sinergias e Guia">✦ Guia</button>
+          <button id="menuBtn" type="button">Menu</button>
+        </div>
+      </header>
+
+      <main class="stage-wrap">
+        <canvas id="gameCanvas" width="1200" height="720"></canvas>
+
+        <div id="bossBanner" class="boss-banner hidden">
+          <div class="boss-head">
+            <span id="bossName">CHEFE</span>
+            <span id="bossHpText">0 / 0</span>
+          </div>
+          <div class="boss-bar-bg">
+            <div id="bossBarFill" class="boss-bar-fill" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+        <aside id="inspector" class="inspector hidden" aria-label="Detalhes da torre">
+          <div class="insp-head">
+            <div id="inspArt" class="insp-art"></div>
+            <div>
+              <h3 id="inspName">Torre</h3>
+              <small id="inspTier">Nível 1</small>
+            </div>
+            <button id="inspClose" class="insp-close" type="button" aria-label="Fechar">×</button>
+          </div>
+          <div class="insp-stats">
+            <div><b id="inspDmg">0</b>Dano</div>
+            <div><b id="inspRange">0</b>Alcance</div>
+            <div><b id="inspKills">0</b>Abates</div>
+          </div>
+          <div id="inspActions" class="insp-actions"></div>
+          <div class="insp-footer">
+            <button id="targetModeBtn" type="button">Alvo: Primeiro</button>
+            <button id="sellBtn" class="sell-btn" type="button">Vender</button>
+          </div>
+        </aside>
+      </main>
+
+      <footer class="hud-bottom">
+        <section class="dock-section">
+          <div class="dock-label">
+            <span>Arsenal de Torres (Teclas 1–8)</span>
+            <span id="buildHint">Selecione uma torre e clique em uma base no mapa</span>
+          </div>
+          <div id="towerBar" class="tower-bar"></div>
+        </section>
+
+        <section class="dock-section">
+          <div class="dock-label">
+            <span>Mão de Cartas Táticas (Teclas Q·W·E·R)</span>
+            <span id="spellHint">Gaste Mana para magias ativas</span>
+          </div>
+          <div id="spellBar" class="spell-bar"></div>
+        </section>
+      </footer>
+
+      <!-- Main Menu Overlay -->
+      <div id="menuOverlay" class="overlay">
+        <div class="menu-shell">
+          <div class="menu-top">
+            <div class="menu-brand">
+              <span class="eyebrow">TOWER DEFENSE TÁTICO & DECKBUILDER · v2.0</span>
+              <h1>Atalaia · Guardiões do Cristal</h1>
+              <p>
+                Combine 8 torres com 16 evoluções ramificadas, detone combos elementais e domine sua
+                mão de cartas mágicas e relíquias para proteger o Cristal.
+              </p>
+            </div>
+            <div class="shards-pill">✦ <span id="shardsText">0</span> Fragmentos de Cristal</div>
+          </div>
+
+          <div class="mode-row" role="group" aria-label="Modo de jogo">
+            <button class="mode-btn" data-mode="chronicle" aria-pressed="true" type="button">
+              ⚔ A Crônica (5 Atos · 15 Ondas)
+            </button>
+            <button class="mode-btn" data-mode="endless" aria-pressed="false" type="button">
+              ∞ Horda Infinita (<span id="bestEndlessText">Recorde: Onda 0</span>)
+            </button>
+            <button class="mode-btn" data-mode="daily" aria-pressed="false" type="button">
+              ✦ Desafio Caótico (Relíquia Inicial +50g)
+            </button>
+          </div>
+
+          <div id="mapGrid" class="map-grid"></div>
+
+          <div class="menu-footer">
+            <div class="menu-links">
+              <button id="openTalentsBtn" type="button">⚡ Árvore de Talentos</button>
+              <button id="openCodexMenuBtn" type="button">📖 Sinergias & Guia</button>
+            </div>
+            <button id="startRunBtn" class="primary-btn play-cta" type="button">
+              Defender o Cristal →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tribute Relic Draft Modal -->
+      <div id="tributeOverlay" class="overlay hidden">
+        <div class="modal-box">
+          <div class="modal-header">
+            <div>
+              <h2>✦ Tributo do Cristal</h2>
+              <p style="margin: 4px 0 0; color: var(--muted); font-size: 13px">
+                Escolha 1 Relíquia permanente para potencializar toda a sua partida!
+              </p>
+            </div>
+          </div>
+          <div id="tributeGrid" class="tribute-grid"></div>
+        </div>
+      </div>
+
+      <!-- Citadel Talent Tree Modal -->
+      <div id="talentOverlay" class="overlay hidden">
+        <div class="modal-box">
+          <div class="modal-header">
+            <h2>⚡ Árvore de Talentos da Cidadela</h2>
+            <div style="display: flex; align-items: center; gap: 10px">
+              <span class="shards-pill" style="padding: 5px 10px; font-size: 12px"
+                >✦ <span id="talentShardsText">0</span></span
+              >
+              <button id="closeTalentsBtn" type="button">Fechar</button>
+            </div>
+          </div>
+          <div id="talentGrid" class="talent-grid"></div>
+        </div>
+      </div>
+
+      <!-- Codex / Synergies Modal -->
+      <div id="codexOverlay" class="overlay hidden">
+        <div class="modal-box">
+          <div class="modal-header">
+            <h2>📖 Combos Elementais & Táticas</h2>
+            <button id="closeCodexBtn" type="button">Fechar</button>
+          </div>
+          <div id="synergyList" class="synergy-list"></div>
+          <p style="margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6">
+            <b>Dicas rápidas:</b> Bases com <b>▲ +ALC</b> dão +18% de alcance e bases <b>✦ +DANO</b>
+            dão +18% de dano. Ao atingir o <b>Nível 3</b>, toda torre libera <b>2 Evoluções Mestras</b>
+            exclusivas! Chamar a onda antecipadamente garante <b>Ouro + Mana bônus</b>.
+          </p>
+        </div>
+      </div>
+
+      <!-- Victory / Defeat Modal -->
+      <div id="endOverlay" class="overlay hidden">
+        <div class="modal-box">
+          <div class="modal-header">
+            <h2 id="endTitle">Vitória!</h2>
+            <span id="endStars" style="font-size: 24px; color: var(--gold)">★★★</span>
+          </div>
+          <p id="endSubtitle" style="margin: 0; color: var(--muted); font-size: 13.5px"></p>
+          <div class="result-stats">
+            <div class="result-stat"><b id="endWaves">0</b><span>Ondas</span></div>
+            <div class="result-stat"><b id="endKills">0</b><span>Abates</span></div>
+            <div class="result-stat"><b id="endCombos">0</b><span>Combos Elementais</span></div>
+            <div class="result-stat"><b id="endShards">+0</b><span>Fragmentos ✦</span></div>
+          </div>
+          <div style="display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap">
+            <button id="endMenuBtn" type="button">Voltar ao Menu</button>
+            <button id="endTalentsBtn" type="button">⚡ Talentos</button>
+            <button id="endRetryBtn" class="primary-btn" type="button">Jogar Novamente</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="./data.js"></script>
+    <script src="./engine.js"></script>
+    <script src="./audio.js"></script>
+    <script src="./renderer.js"></script>
+    <script src="./game.js"></script>
+  </body>
+</html>

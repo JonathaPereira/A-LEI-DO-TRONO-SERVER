@@ -1,75 +1,202 @@
 @scope (#gameSurface) {
-  /* One table geometry, based on the space actually left by the app shell. */
+  /* ==========================================================================
+   * A Lei do Trono — Repaginação Visual da Corte, Mesa, Cartas e HUD
+   * Preserva 100% dos efeitos existentes (cinemáticas, toasts, moedas, flips)
+   * e garante proporção real das cartas (347x485), zero corte e responsividade.
+   * ========================================================================== */
+
   :scope #gameScreen.game-screen {
-    display: grid;
-    grid-template-rows: auto minmax(380px, 1fr) auto !important;
+    --throne-card-ratio: 347 / 485;
+    --throne-gold: #e4be6a;
+    --throne-gold-soft: rgba(228, 190, 106, 0.34);
+    --throne-gold-faint: rgba(228, 190, 106, 0.14);
+    --throne-obsidian: rgba(13, 12, 10, 0.94);
+    --throne-obsidian-deep: rgba(7, 7, 6, 0.97);
+    --throne-purple: #b884e6;
+    --throne-sapphire: #6cd6ff;
+    display: grid !important;
+    grid-template-rows: auto minmax(0, 1fr) auto !important;
     min-height: 0 !important;
-    height: calc(100dvh - var(--court-shell-top, 0px) - var(--court-shell-bottom, 0px));
+    height: 100dvh !important;
+    width: 100% !important;
     box-sizing: border-box;
-    overflow: auto;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 80% 55% at 50% 42%, rgba(128, 92, 34, 0.17), transparent 68%),
+      linear-gradient(180deg, #0b0a08 0%, #070706 100%);
   }
+
   :scope #gameScreen.game-screen.hidden {
     display: none !important;
   }
-  :scope.desktop-app {
-    --court-shell-top: var(--desktop-top, 52px);
-    --court-shell-bottom: var(--desktop-dock, 80px);
-  }
+
+  /* ── Topbar unificada (web, desktop-app e fullscreen) ──────────────────── */
   :scope #gameScreen.game-screen .topbar {
-    gap: 12px;
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
     flex-wrap: wrap;
-    padding: 10px 16px;
-    min-height: 52px;
+    padding: 8px 16px !important;
+    min-height: 50px !important;
+    height: auto !important;
     box-sizing: border-box;
+    border-bottom: 1px solid rgba(228, 190, 106, 0.28);
+    background: linear-gradient(180deg, rgba(20, 17, 12, 0.96), rgba(10, 9, 7, 0.94));
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+    z-index: 35;
   }
-  :scope #gameScreen.game-screen .round-status {
+
+  :scope #gameScreen.game-screen .brand {
     display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
+    align-items: center;
+    gap: 9px;
     min-width: 0;
   }
-  :scope #gameScreen.game-screen .round-status span {
-    padding: 5px 8px;
-    font-size: 11px;
+
+  :scope #gameScreen.game-screen .brand-crown {
+    font-size: 24px;
+    line-height: 1;
+    color: var(--throne-gold);
+    filter: drop-shadow(0 0 10px rgba(228, 190, 106, 0.42));
   }
+
+  :scope #gameScreen.game-screen .brand strong {
+    font-size: 14px;
+    letter-spacing: 1.6px;
+    color: #f6de9c;
+  }
+
+  :scope #gameScreen.game-screen .brand small {
+    font-size: 10px;
+    color: #9e9176;
+  }
+
+  :scope #gameScreen.game-screen .round-status {
+    display: flex !important;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  :scope #gameScreen.game-screen .round-status span {
+    padding: 5px 11px !important;
+    border-radius: 999px;
+    border: 1px solid rgba(214, 173, 88, 0.28);
+    background: rgba(19, 17, 13, 0.92);
+    color: #e4d5b3;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    line-height: 1.25;
+  }
+
+  :scope #gameScreen.game-screen .round-status #roundBadge,
+  :scope #gameScreen.game-screen .round-status #trickBadge {
+    background: linear-gradient(180deg, rgba(35, 29, 18, 0.92), rgba(17, 15, 11, 0.94));
+    border-color: rgba(214, 173, 88, 0.4);
+    color: #f0d797;
+  }
+
   :scope #gameScreen.game-screen .top-actions {
-    max-width: none;
+    display: flex !important;
+    align-items: center;
     flex-wrap: wrap;
     justify-content: flex-end;
+    gap: 6px;
+    max-width: none !important;
   }
+
+  /* Restaura todos os controles úteis no app desktop (Log, Regras, Velocidade, Tela cheia, Início). */
+  :scope.desktop-app #gameScreen.game-screen .top-actions > :not(#courtFullscreenHost) {
+    display: contents !important;
+  }
+
+  /* Evita ícones duplicados herdados de throne-responsive.css / throne-hud.css em <= 900px */
+  :scope
+    #gameScreen.game-screen
+    .top-actions
+    :is(#musicBtn, #speedBtn, #rulesBtn, #restartBtn, #logBtn)::before {
+    content: none !important;
+  }
+
+  :scope #gameScreen.game-screen .top-actions .icon-btn::first-letter {
+    font-size: inherit !important;
+  }
+
+  :scope #gameScreen.game-screen .top-actions .icon-btn {
+    padding: 6px 10px !important;
+    min-width: 0 !important;
+    min-height: 32px !important;
+    font-size: 11px !important;
+    border-radius: 8px;
+    border: 1px solid rgba(200, 162, 84, 0.36);
+    background: linear-gradient(180deg, rgba(28, 24, 16, 0.94), rgba(14, 13, 10, 0.96));
+    color: #ecd9a8;
+    transition:
+      border-color 0.18s ease,
+      background 0.18s ease,
+      transform 0.18s ease;
+  }
+
+  :scope #gameScreen.game-screen .top-actions .icon-btn:hover:not(:disabled) {
+    border-color: var(--throne-gold);
+    background: linear-gradient(180deg, rgba(44, 36, 20, 0.96), rgba(20, 17, 11, 0.98));
+    transform: translateY(-1px);
+  }
+
+  :scope #gameScreen.game-screen .top-actions .icon-btn.danger {
+    border-color: rgba(196, 98, 98, 0.42);
+    color: #efb2b2;
+  }
+
+  /* ── Área Principal da Corte (Board Wrap) ─────────────────────────────── */
   :scope #gameScreen.game-screen .board-wrap {
     container: court-board / inline-size;
+    position: relative;
     display: grid !important;
-    grid-template-columns: minmax(110px, 180px) minmax(0, 1fr) minmax(110px, 180px) !important;
+    grid-template-columns: minmax(194px, 248px) minmax(0, 1fr) minmax(194px, 248px) !important;
     grid-template-rows: minmax(min-content, 1fr) minmax(min-content, 1fr) auto !important;
-    grid-template-areas: 'p2 table p3' 'p1 table p0' 'laws laws laws' !important;
-    gap: 12px !important;
-    padding: 14px !important;
-    min-height: 380px !important;
-    overflow: auto;
-    box-sizing: border-box;
-  }
-  :scope #gameScreen.game-screen .royal-table {
-    grid-area: table;
-    position: relative !important;
-    inset: auto !important;
-    transform: none !important;
-    align-self: stretch !important;
-    justify-self: stretch;
-    width: 100% !important;
+    grid-template-areas:
+      'p2 table p3'
+      'p1 table p0'
+      'laws laws laws' !important;
+    gap: 8px 14px !important;
+    padding: 8px 14px 8px !important;
+    min-height: 0 !important;
     height: auto !important;
-    min-width: 0 !important;
-    min-height: min-content !important;
-    max-width: none !important;
-    max-height: none !important;
-    border-radius: 12% !important;
-    --card-w: clamp(46px, 6.5vw, 72px);
-    --card-h: calc(var(--card-w) * 1.4);
+    overflow-x: hidden;
+    overflow-y: auto;
+    box-sizing: border-box;
+    background: transparent;
   }
-  :scope #gameScreen.game-screen .royal-table::before {
-    border-radius: 11% !important;
-    inset: 9px;
+
+  :scope #gameScreen.game-screen .table-aura {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: min(74%, 900px) !important;
+    height: 76% !important;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    background: radial-gradient(ellipse, rgba(214, 162, 62, 0.09), transparent 64%);
   }
+
+  /* ── Painéis dos 4 Jogadores (Pontuação + Pares + Influência + Públicas) ─ */
+  :scope #gameScreen.game-screen #player0 {
+    grid-area: p0;
+  }
+  :scope #gameScreen.game-screen #player1 {
+    grid-area: p1;
+  }
+  :scope #gameScreen.game-screen #player2 {
+    grid-area: p2;
+  }
+  :scope #gameScreen.game-screen #player3 {
+    grid-area: p3;
+  }
+
   :scope #gameScreen.game-screen .player-panel {
     position: relative !important;
     inset: auto !important;
@@ -77,79 +204,649 @@
     width: 100% !important;
     min-width: 0 !important;
     min-height: 0 !important;
+    max-height: none !important;
     height: auto !important;
-    align-self: center;
-    padding: 10px !important;
+    align-self: center !important;
+    padding: 10px 11px !important;
+    box-sizing: border-box;
+    border-radius: 14px;
+    border: 1px solid rgba(196, 159, 86, 0.28);
+    background: linear-gradient(180deg, rgba(22, 19, 14, 0.94), rgba(10, 9, 8, 0.96));
+    box-shadow:
+      0 10px 24px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 228, 162, 0.08);
+    overflow: hidden;
+    transition:
+      border-color 0.2s ease,
+      box-shadow 0.2s ease !important;
+  }
+
+  :scope #gameScreen.game-screen .player-panel.local-player {
+    border-color: rgba(228, 190, 106, 0.5);
+    background: linear-gradient(180deg, rgba(31, 25, 15, 0.96), rgba(12, 10, 8, 0.97));
+  }
+
+  :scope #gameScreen.game-screen .player-panel.active {
+    border-color: #f0ca72 !important;
+    box-shadow:
+      0 0 0 2px rgba(240, 202, 114, 0.24),
+      0 0 28px rgba(240, 202, 114, 0.25),
+      0 12px 26px rgba(0, 0, 0, 0.5) !important;
+  }
+
+  :scope #gameScreen.game-screen .player-name {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-bottom: 6px !important;
+    margin: 0 !important;
+    border-bottom: 1px solid rgba(228, 190, 106, 0.16);
+    font-size: 13px !important;
+    color: #f6e7c4;
+    min-width: 0;
+  }
+
+  :scope #gameScreen.game-screen .player-name > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 700;
+  }
+
+  :scope #gameScreen.game-screen .player-name small {
+    flex: 0 0 auto;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(180, 154, 102, 0.35);
+    background: rgba(18, 16, 12, 0.88);
+    color: #bba982;
+  }
+
+  :scope #gameScreen.game-screen .player-name small.badge-local {
+    border-color: rgba(240, 202, 114, 0.65);
+    background: rgba(154, 112, 34, 0.28);
+    color: #ffe399;
+  }
+
+  :scope #gameScreen.game-screen .player-name small.badge-online {
+    border-color: rgba(108, 214, 255, 0.45);
+    background: rgba(25, 86, 118, 0.25);
+    color: #b7ebff;
+  }
+
+  :scope #gameScreen.game-screen .score-board {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr 1.15fr !important;
+    gap: 5px !important;
+    margin-top: 7px !important;
+    min-height: 0 !important;
+    height: auto !important;
+    align-items: stretch;
+  }
+
+  :scope #gameScreen.game-screen .score-tile,
+  :scope #gameScreen.game-screen .prestige-score {
+    min-width: 0 !important;
+    min-height: 46px !important;
+    height: auto !important;
+    padding: 5px 4px !important;
+    border-radius: 9px;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
     box-sizing: border-box;
   }
-  :scope #gameScreen.game-screen .player-name {
-    flex-wrap: wrap;
+
+  :scope #gameScreen.game-screen .score-tile {
+    gap: 5px;
+    flex-direction: row !important;
+  }
+
+  :scope #gameScreen.game-screen .score-tile .score-icon {
+    font-size: 18px !important;
+    line-height: 1;
+  }
+
+  :scope #gameScreen.game-screen .score-tile small,
+  :scope #gameScreen.game-screen .prestige-score small {
+    display: block;
+    font-size: 7px !important;
+    letter-spacing: 0.65px;
+    line-height: 1.1;
+  }
+
+  :scope #gameScreen.game-screen .score-tile strong {
+    font-size: 19px !important;
+    line-height: 1.05 !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :scope #gameScreen.game-screen .prestige-score {
+    grid-column: auto !important;
+    flex-direction: column !important;
+    gap: 1px !important;
+    border-color: rgba(228, 190, 106, 0.56);
+    background: linear-gradient(180deg, rgba(64, 46, 16, 0.72), rgba(22, 16, 8, 0.96));
+    box-shadow: inset 0 0 14px rgba(240, 202, 114, 0.12);
+  }
+
+  :scope #gameScreen.game-screen .prestige-score strong {
+    font-size: 22px !important;
+    line-height: 1 !important;
+    color: #ffe69e;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :scope #gameScreen.game-screen .pairs-chip {
+    font-style: normal;
+    font-size: 8px;
+    font-weight: 600;
+    color: #d4ba7e;
+    letter-spacing: 0.3px;
+    line-height: 1.1;
+  }
+
+  :scope #gameScreen.game-screen .influence-meter {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 6px !important;
+    padding: 4px 8px !important;
+    border-radius: 8px;
+    border: 1px solid rgba(72, 159, 219, 0.25);
+    background: rgba(7, 19, 31, 0.66);
+    font-size: 8.5px;
+    color: #a9d5ec;
+  }
+
+  :scope #gameScreen.game-screen .influence-meter.ready {
+    border-color: rgba(108, 214, 255, 0.52);
+    background: rgba(10, 32, 50, 0.8);
+  }
+
+  :scope #gameScreen.game-screen .influence-meter.coringa-ready {
+    border-color: #8ee5ff;
+    box-shadow: 0 0 14px rgba(108, 214, 255, 0.24);
+  }
+
+  :scope #gameScreen.game-screen .influence-meter .influence-pips {
+    display: inline-flex;
     gap: 4px;
-    font-size: 12px !important;
-    overflow-wrap: anywhere;
+    margin-left: auto;
   }
-  :scope #gameScreen.game-screen .stats {
-    gap: 4px 8px;
-    font-size: 10px !important;
+
+  :scope #gameScreen.game-screen .influence-meter .influence-pip {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1px solid rgba(120, 204, 245, 0.45);
+    background: rgba(18, 33, 46, 0.7);
   }
-  :scope #gameScreen.game-screen .center-info {
-    gap: 5px !important;
+
+  :scope #gameScreen.game-screen .influence-meter .influence-pip.on {
+    background: radial-gradient(circle at 35% 30%, #ccf4ff, #3ba8de 58%, #0f5f91);
+    border-color: #a4ebff;
+    box-shadow: 0 0 8px rgba(108, 214, 255, 0.55);
   }
-  :scope #gameScreen.game-screen .law-mini {
-    padding: 5px 7px;
+
+  :scope #gameScreen.game-screen .player-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
     gap: 6px;
+    margin-top: 5px !important;
+    font-size: 9.5px;
+    color: #b4a78a;
   }
+
+  :scope #gameScreen.game-screen .player-meta span {
+    border-right: 0;
+    padding-right: 0;
+  }
+
+  :scope #gameScreen.game-screen .public-cards {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px !important;
+    padding: 6px 2px 2px !important;
+    min-height: 0 !important;
+    max-height: 82px;
+    overflow: auto;
+  }
+
+  :scope #gameScreen.game-screen .public-cards:not(:has(.public-card-chip)) {
+    display: none !important;
+    margin-top: 0 !important;
+    padding: 0 !important;
+  }
+
+  :scope #gameScreen.game-screen .public-card-chip img {
+    width: 34px !important;
+    height: auto !important;
+    aspect-ratio: var(--throne-card-ratio);
+    object-fit: contain !important;
+    background: #0c0a07;
+  }
+
+  :scope #gameScreen.game-screen .public-card-chip.corte-open img,
+  :scope #gameScreen.game-screen .public-card-chip.desafio-open img {
+    width: 44px !important;
+    height: auto !important;
+    aspect-ratio: var(--throne-card-ratio);
+    object-fit: contain !important;
+  }
+
+  /* ── Mesa Real Central (Royal Table) ──────────────────────────────────── */
+  :scope #gameScreen.game-screen .royal-table {
+    grid-area: table;
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    align-self: stretch !important;
+    justify-self: stretch !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: min-content !important;
+    max-width: none !important;
+    max-height: none !important;
+    border-radius: 34px !important;
+    border: 2px solid rgba(214, 169, 76, 0.56);
+    background: radial-gradient(
+      ellipse at 50% 48%,
+      rgba(44, 34, 18, 0.85) 0%,
+      rgba(19, 17, 13, 0.95) 56%,
+      #0a0907 100%
+    );
+    box-shadow:
+      0 22px 60px rgba(0, 0, 0, 0.72),
+      inset 0 0 0 1px rgba(255, 224, 146, 0.12),
+      inset 0 0 70px rgba(0, 0, 0, 0.8);
+    display: grid !important;
+    --card-w: clamp(82px, 7.6vw, 114px);
+    --card-h: calc(var(--card-w) * 485 / 347);
+    --court-bank-space: 30px;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    grid-template-rows: max-content minmax(min-content, 1fr) max-content;
+    gap: 8px 14px;
+    padding: 12px 22px;
+    box-sizing: border-box;
+    overflow: visible;
+  }
+
+  :scope #gameScreen.game-screen .royal-table::before {
+    content: '';
+    position: absolute;
+    inset: 9px;
+    border-radius: 26px !important;
+    border: 1px dashed rgba(228, 190, 106, 0.22);
+    pointer-events: none;
+  }
+
+  :scope #gameScreen.game-screen .table-emblem {
+    pointer-events: none;
+    opacity: 0.09;
+    overflow: hidden;
+    border-radius: inherit;
+  }
+
+  :scope #gameScreen.game-screen .table-emblem img {
+    width: clamp(110px, 16vw, 190px);
+    height: auto;
+    object-fit: contain;
+  }
+
+  /* Slots de cartas jogadas na mesa — proporção exata 347/485, ZERO corte/zoom */
+  :scope #gameScreen.game-screen .royal-table .table-card-slot {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    width: var(--card-w);
+    height: var(--card-h);
+    align-self: center;
+    justify-self: center;
+    margin-top: var(--court-bank-space);
+    border-radius: 10px;
+    border: 1px dashed rgba(228, 190, 106, 0.3);
+    background: rgba(7, 7, 6, 0.44);
+    box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.45);
+    z-index: 7;
+  }
+
+  :scope #gameScreen.game-screen .slot-placeholder {
+    font-size: 10px;
+    color: rgba(212, 187, 134, 0.55);
+    text-align: center;
+    padding: 0 5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    white-space: nowrap;
+  }
+
+  :scope #gameScreen.game-screen .revealed-card-wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  :scope #gameScreen.game-screen .slot-right .maneuver-badge {
+    left: auto;
+    right: -4px;
+    transform: none;
+  }
+
+  :scope #gameScreen.game-screen .slot-left .maneuver-badge {
+    left: -4px;
+    transform: none;
+  }
+
+  :scope #gameScreen.game-screen .table-card-slot .card-face {
+    width: 100%;
+    height: 100%;
+    object-fit: contain !important;
+    border-radius: 8px;
+    background: #0c0a07;
+    display: block;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.68);
+  }
+
+  :scope #gameScreen.game-screen .table-card-slot .card-back {
+    width: 100%;
+    height: 100%;
+    border-radius: 8px;
+    box-sizing: border-box;
+  }
+
+  :scope #gameScreen.game-screen .private-hidden-card .private-hidden-peek {
+    object-fit: contain !important;
+    background: #0c0a07;
+  }
+
+  /* Moedas de Influência acima de cada slot da mesa */
+  :scope #gameScreen.game-screen .table-influence-coins {
+    display: contents;
+  }
+
+  :scope #gameScreen.game-screen .coin-bank {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    align-self: start;
+    justify-self: center;
+    min-width: 0;
+    min-height: 24px;
+    padding: 2px 7px;
+    gap: 4px;
+    z-index: 9;
+    pointer-events: auto;
+  }
+
+  :scope #gameScreen.game-screen .influence-coin {
+    width: 19px;
+    height: 19px;
+    font-size: 11px;
+  }
+
+  :scope #gameScreen.game-screen .slot-top,
+  :scope #gameScreen.game-screen .coin-seat-2 {
+    grid-area: 1 / 2;
+  }
+
+  :scope #gameScreen.game-screen .slot-left,
+  :scope #gameScreen.game-screen .coin-seat-1 {
+    grid-area: 2 / 1;
+  }
+
+  :scope #gameScreen.game-screen .slot-right,
+  :scope #gameScreen.game-screen .coin-seat-3 {
+    grid-area: 2 / 3;
+  }
+
+  :scope #gameScreen.game-screen .slot-bottom,
+  :scope #gameScreen.game-screen .coin-seat-0 {
+    grid-area: 3 / 2;
+  }
+
+  /* ── Placa Central de Lei, Trunfo e Decreto ───────────────────────────── */
+  :scope #gameScreen.game-screen .center-info {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    grid-area: 2 / 2;
+    align-self: center;
+    justify-self: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px !important;
+    min-width: 0;
+    max-width: 100% !important;
+    z-index: 6;
+  }
+
+  :scope #gameScreen.game-screen .law-mini {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: max-content;
+    max-width: 100%;
+    padding: 8px 12px;
+    border-radius: 13px;
+    border: 1px solid rgba(228, 190, 106, 0.56);
+    background: linear-gradient(180deg, rgba(24, 20, 13, 0.96), rgba(9, 8, 6, 0.96));
+    box-shadow:
+      0 12px 28px rgba(0, 0, 0, 0.65),
+      inset 0 1px 0 rgba(255, 228, 162, 0.14);
+    box-sizing: border-box;
+  }
+
+  :scope #gameScreen.game-screen .law-mini.has-usurped {
+    border-color: rgba(184, 132, 230, 0.72);
+    box-shadow:
+      0 12px 28px rgba(0, 0, 0, 0.65),
+      0 0 20px rgba(154, 101, 189, 0.24);
+  }
+
   :scope #gameScreen.game-screen .law-mini img {
-    width: 27px;
-    height: 38px;
+    width: 36px;
+    height: 50px;
+    object-fit: contain !important;
+    border-radius: 5px;
+    flex: 0 0 auto;
+    filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.6));
   }
+
+  :scope #gameScreen.game-screen .law-mini-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    text-align: left;
+  }
+
+  :scope #gameScreen.game-screen .law-mini small {
+    font-size: 8.5px;
+    letter-spacing: 1px;
+    color: #b49c68;
+  }
+
   :scope #gameScreen.game-screen .law-mini strong {
-    font-size: 12px;
+    font-size: 14px;
+    letter-spacing: 0.7px;
+    color: #ffe49b;
+    line-height: 1.15;
   }
+
+  :scope #gameScreen.game-screen .law-mini span {
+    font-size: 10px;
+    color: #c2b596;
+  }
+
+  :scope #gameScreen.game-screen .law-usurped-pill {
+    display: inline-block;
+    font-style: normal;
+    font-size: 10px;
+    font-weight: 700;
+    color: #e4c6ff;
+    background: rgba(114, 61, 166, 0.36);
+    border: 1px solid rgba(184, 132, 230, 0.62);
+    border-radius: 999px;
+    padding: 1px 7px;
+    margin: 2px 0;
+    width: max-content;
+  }
+
+  :scope #gameScreen.game-screen .court-signals {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+    max-width: 100%;
+  }
+
+  :scope #gameScreen.game-screen .trump-info {
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(90, 152, 209, 0.55);
+    background: rgba(10, 19, 29, 0.94);
+    color: #dce9f5;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    box-shadow: 0 5px 14px rgba(0, 0, 0, 0.45);
+  }
+
+  :scope #gameScreen.game-screen .trump-info .trump-glyph {
+    min-width: auto;
+    font-size: 15px;
+  }
+
   :scope #gameScreen.game-screen .decree-badge {
     min-width: 0;
     width: max-content;
     max-width: 100%;
+    padding: 6px 12px;
+    border-radius: 11px;
+    border: 1px solid rgba(206, 162, 74, 0.52);
+    background: linear-gradient(135deg, rgba(28, 22, 12, 0.96), rgba(14, 12, 9, 0.96));
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
     box-sizing: border-box;
-    padding: 4px 7px;
-  }
-  :scope #gameScreen.game-screen .decree-badge strong {
-    font-size: 10px;
-  }
-  :scope #gameScreen.game-screen .trump-info {
-    font-size: 9px;
-    padding: 3px 6px;
     text-align: center;
   }
+
+  :scope #gameScreen.game-screen .decree-badge small {
+    font-size: 8px;
+    letter-spacing: 1px;
+    color: #a89262;
+  }
+
+  :scope #gameScreen.game-screen .decree-badge strong {
+    display: block;
+    font-size: 12px;
+    color: #f6db8d;
+    margin-top: 1px;
+  }
+
+  :scope #gameScreen.game-screen .decree-badge[data-decree='espionagem']::after {
+    content: 'clique p/ ver pista';
+    display: block;
+    font-size: 8px;
+    color: #8ad8d0;
+    margin-top: 2px;
+  }
+
+  /* ── Rastreador de Leis da Rodada (Law Tracker) ───────────────────────── */
   :scope #gameScreen.game-screen .law-tracker {
     position: relative !important;
     inset: auto !important;
     transform: none !important;
     grid-area: laws;
     width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
     box-sizing: border-box;
     display: flex !important;
     align-items: center;
     gap: 12px;
-    padding: 6px 10px !important;
+    padding: 6px 12px !important;
+    border-radius: 12px;
+    border: 1px solid rgba(200, 162, 84, 0.24);
+    background: rgba(12, 11, 9, 0.9);
   }
+
   :scope #gameScreen.game-screen .law-tracker h3 {
-    font-size: 9px;
-    margin: 0;
+    font-size: 10px !important;
+    letter-spacing: 1.2px;
+    color: #bfa162;
+    margin: 0 !important;
     white-space: nowrap;
   }
+
   :scope #gameScreen.game-screen #lawTrackerList {
-    display: flex !important;
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     flex: 1;
-    flex-wrap: wrap;
-    justify-content: space-around;
-    gap: 4px 12px;
+    gap: 7px !important;
   }
+
   :scope #gameScreen.game-screen .law-track-row {
-    font-size: 9px;
-    padding: 3px 0;
-    gap: 5px;
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 5px 10px !important;
+    border-radius: 9px;
+    border: 1px solid rgba(168, 140, 82, 0.22);
+    border-top-color: rgba(168, 140, 82, 0.22);
+    background: rgba(20, 18, 13, 0.86);
+    font-size: 11px !important;
+    color: #d6c8a6;
+    transition:
+      border-color 0.2s ease,
+      background 0.2s ease,
+      opacity 0.2s ease;
   }
+
+  :scope #gameScreen.game-screen .law-track-row.current {
+    border-color: rgba(240, 202, 114, 0.78);
+    background: linear-gradient(180deg, rgba(64, 48, 18, 0.62), rgba(24, 19, 10, 0.94));
+    color: #ffeaad;
+    font-weight: 700;
+    box-shadow: 0 0 14px rgba(240, 202, 114, 0.18);
+  }
+
+  :scope #gameScreen.game-screen .law-track-row.usurped-active {
+    border-color: rgba(184, 132, 230, 0.72);
+    background: linear-gradient(180deg, rgba(72, 38, 104, 0.45), rgba(20, 14, 28, 0.92));
+    color: #e6c9ff;
+  }
+
+  :scope #gameScreen.game-screen .law-track-row.exhausted {
+    opacity: 0.46;
+  }
+
+  :scope #gameScreen.game-screen .law-pip {
+    width: 8px;
+    height: 8px;
+    border: 1px solid rgba(212, 168, 76, 0.65);
+    background: rgba(16, 14, 10, 0.9);
+  }
+
+  :scope #gameScreen.game-screen .law-pip.used {
+    background: #e2b44e;
+    box-shadow: 0 0 6px rgba(226, 180, 78, 0.55);
+  }
+
+  /* ── Zona da Mão (Zero Corte, Zero Zoom Bugado, Leque Limpo) ──────────── */
   :scope #gameScreen.game-screen .hand-zone {
     position: relative !important;
     inset: auto !important;
@@ -157,25 +854,159 @@
     min-height: 0 !important;
     height: auto !important;
     box-sizing: border-box;
-    padding: 8px 16px 12px !important;
+    padding: 8px 16px 10px !important;
+    border-top: 1px solid rgba(228, 190, 106, 0.34);
+    background: linear-gradient(180deg, rgba(18, 16, 12, 0.97), rgba(8, 8, 7, 0.99));
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
+    display: grid;
+    grid-template-rows: auto auto;
+    overflow: visible;
+    z-index: 26;
   }
+
+  /* Respeita os botões flutuantes do shell (configurações à esquerda e Biblioteca/Membros à direita) */
+  :scope:not(.court-fullscreen) #gameScreen.game-screen .hand-zone {
+    padding-left: 62px !important;
+    padding-right: 178px !important;
+  }
+
   :scope #gameScreen.game-screen .hand-toolbar {
-    gap: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
     flex-wrap: wrap;
-    margin-bottom: 5px;
+    min-height: 34px;
+    margin-bottom: 2px;
   }
+
+  :scope #gameScreen.game-screen .hand-toolbar strong {
+    font-size: 13px;
+    color: #f6dd99;
+    margin-right: 10px;
+  }
+
   :scope #gameScreen.game-screen :is(#instructionText, #throneHandInstruction) {
-    font-size: 11px;
-    line-height: 1.45;
+    font-size: 12px;
+    color: #cbbda0;
+    line-height: 1.35;
   }
-  :scope #gameScreen.game-screen .hand-card {
-    width: clamp(49px, 6vw, 78px) !important;
-    height: calc(clamp(49px, 6vw, 78px) * 1.4) !important;
+
+  :scope #gameScreen.game-screen .hand-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
-  :scope #gameScreen.game-screen .hand-cards {
-    min-height: 0 !important;
-    padding: 9px 8px 5px;
+
+  :scope #gameScreen.game-screen .influence-toggle {
+    border-radius: 10px;
+    border: 1px solid rgba(90, 164, 214, 0.42);
+    background: linear-gradient(180deg, rgba(16, 30, 44, 0.92), rgba(9, 16, 24, 0.96));
+    padding: 5px 10px;
+    transition:
+      border-color 0.2s ease,
+      box-shadow 0.2s ease;
   }
+
+  :scope #gameScreen.game-screen .influence-toggle.ready:not(.disabled) {
+    border-color: rgba(108, 214, 255, 0.72);
+    box-shadow: 0 0 18px rgba(72, 182, 240, 0.22);
+  }
+
+  /* Container das cartas da mão: padding-top generoso evita cortar hover e selos */
+  :scope #gameScreen.game-screen :is(#humanHand, #throneOnlineHandCards) {
+    display: flex !important;
+    align-items: flex-end !important;
+    justify-content: safe center;
+    height: clamp(118px, 19.5dvh, 174px) !important;
+    min-height: 118px !important;
+    max-height: 174px !important;
+    box-sizing: border-box;
+    padding: 22px 14px 6px !important;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(204, 166, 86, 0.45) transparent;
+  }
+
+  :scope #gameScreen.game-screen :is(#humanHand, #throneOnlineHandCards) .hand-card {
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    height: clamp(82px, var(--hand-card-height, 128px), 146px) !important;
+    width: auto !important;
+    aspect-ratio: var(--throne-card-ratio) !important;
+    flex: 0 0 auto;
+    border-radius: 9px;
+    position: relative;
+    transition:
+      transform 0.18s var(--ease),
+      filter 0.18s ease,
+      box-shadow 0.18s ease;
+    transform-origin: bottom center;
+  }
+
+  :scope #gameScreen.game-screen :is(#humanHand, #throneOnlineHandCards) .hand-card + .hand-card {
+    margin-left: var(--hand-overlap, 0px);
+  }
+
+  :scope #gameScreen.game-screen :is(#humanHand, #throneOnlineHandCards) .hand-card img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain !important;
+    border-radius: 8px;
+    background: #0c0a07;
+    box-shadow:
+      0 8px 18px rgba(0, 0, 0, 0.62),
+      0 0 0 1px rgba(235, 198, 118, 0.24);
+  }
+
+  :scope
+    #gameScreen.game-screen
+    :is(#humanHand, #throneOnlineHandCards)
+    .hand-card:hover:not(.illegal):not(.locked),
+  :scope
+    #gameScreen.game-screen
+    :is(#humanHand, #throneOnlineHandCards)
+    .hand-card:focus-visible:not(.illegal):not(.locked) {
+    transform: translateY(-11px) scale(1.035);
+    z-index: 8;
+    outline: none;
+  }
+
+  :scope
+    #gameScreen.game-screen
+    :is(#humanHand, #throneOnlineHandCards)
+    .hand-card:hover:not(.illegal):not(.locked)
+    img,
+  :scope
+    #gameScreen.game-screen
+    :is(#humanHand, #throneOnlineHandCards)
+    .hand-card:focus-visible:not(.illegal):not(.locked)
+    img {
+    box-shadow:
+      0 14px 26px rgba(0, 0, 0, 0.78),
+      0 0 0 2px #f2cb72,
+      0 0 18px rgba(242, 203, 114, 0.36);
+  }
+
+  :scope #gameScreen.game-screen .hand-card.illegal {
+    opacity: 0.34;
+    filter: grayscale(0.45) brightness(0.8);
+  }
+
+  /* Cartas em modais (escolhas / visualização de mão) também sem zoom/corte */
+  :scope .choice-card img,
+  :scope .deck-preview-card img,
+  :scope .intelligence-reveal img,
+  :scope .private-exchange-card img {
+    object-fit: contain !important;
+    background: #0c0a07;
+  }
+
+  /* Cinemáticas preservadas no topo */
   :scope .exchange-cinematic {
     z-index: 410;
   }
@@ -188,11 +1019,12 @@
     min-width: 105px;
     text-align: center;
   }
+
+  /* ── Modo Tela Cheia da Corte ─────────────────────────────────────────── */
   :scope.court-fullscreen {
-    --court-shell-top: 0px;
-    --court-shell-bottom: 0px;
     overflow: hidden;
   }
+
   :scope.court-fullscreen #gameScreen.game-screen {
     position: fixed !important;
     top: var(--mn-titlebar-height, 0px) !important;
@@ -205,81 +1037,542 @@
     padding: 0 !important;
     z-index: 100;
   }
+
   :scope.court-fullscreen
     :is(#desktopRail, #desktopTopBar, #desktopCallDock, #appRail, #appCallDock, #gamesSideNav) {
     display: none !important;
   }
-  @container court-board (max-width:700px) {
+
+  :scope.court-fullscreen #layoutVoicePanel {
+    display: none !important;
+  }
+
+  /* ── Container query: quando o painel de Membros estreita o tabuleiro (ex: 1100x700) ── */
+  @container court-board (max-width: 880px) {
     :scope #gameScreen.game-screen .royal-table {
-      --card-w: 52px;
+      --card-w: clamp(54px, 7.2cqi, 78px);
+      padding: 8px 10px;
+      gap: 6px 8px;
+    }
+
+    :scope #gameScreen.game-screen .law-mini {
+      padding: 5px 8px;
+      gap: 6px;
+    }
+
+    :scope #gameScreen.game-screen .law-mini img {
+      width: 24px;
+      height: 34px;
+    }
+
+    :scope #gameScreen.game-screen .law-mini strong {
+      font-size: 11px;
+    }
+
+    :scope #gameScreen.game-screen .decree-badge {
+      padding: 4px 8px;
+    }
+
+    :scope #gameScreen.game-screen .decree-badge strong {
+      font-size: 10px;
     }
   }
-  @media (max-width: 1000px) {
+
+  /* ── Breakpoint Médio / Tablet / Janela Estreita (<= 1140px) ──────────── */
+  @media (max-width: 1140px) {
     :scope #gameScreen.game-screen .board-wrap {
       grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-      grid-template-rows: auto minmax(350px, 1fr) auto auto !important;
-      grid-template-areas: 'p2 p3' 'table table' 'p1 p0' 'laws laws' !important;
-      min-height: 540px !important;
-      gap: 8px !important;
-      padding: 10px !important;
+      grid-template-rows: auto minmax(270px, 1fr) auto auto !important;
+      grid-template-areas:
+        'p2 p3'
+        'table table'
+        'p1 p0'
+        'laws laws' !important;
+      gap: 7px !important;
+      padding: 8px 10px !important;
     }
+
     :scope #gameScreen.game-screen .player-panel {
-      padding: 7px 10px !important;
+      padding: 7px 9px !important;
+      border-radius: 11px;
     }
-    :scope #gameScreen.game-screen .public-cards:empty {
-      display: none;
+
+    :scope #gameScreen.game-screen .player-name {
+      font-size: 11px !important;
+      padding-bottom: 4px !important;
     }
+
+    :scope #gameScreen.game-screen .score-board {
+      margin-top: 4px !important;
+      gap: 4px !important;
+    }
+
+    :scope #gameScreen.game-screen .score-tile,
+    :scope #gameScreen.game-screen .prestige-score {
+      min-height: 36px !important;
+      padding: 3px 4px !important;
+    }
+
+    :scope #gameScreen.game-screen .score-tile .score-icon {
+      font-size: 14px !important;
+    }
+
+    :scope #gameScreen.game-screen .score-tile strong {
+      font-size: 15px !important;
+    }
+
+    :scope #gameScreen.game-screen .prestige-score strong {
+      font-size: 16px !important;
+    }
+
+    :scope #gameScreen.game-screen .pairs-chip {
+      font-size: 7px;
+    }
+
+    :scope #gameScreen.game-screen .influence-meter {
+      margin-top: 4px !important;
+      padding: 3px 6px !important;
+      font-size: 7.5px;
+    }
+
+    :scope #gameScreen.game-screen .player-meta {
+      margin-top: 3px !important;
+      font-size: 8px;
+    }
+
+    :scope #gameScreen.game-screen .royal-table {
+      --card-w: clamp(56px, 8.2vw, 82px);
+      --court-bank-space: 28px;
+      border-radius: 22px !important;
+      padding: 8px 12px;
+      gap: 6px 10px;
+    }
+
+    :scope #gameScreen.game-screen .royal-table::before {
+      border-radius: 16px !important;
+      inset: 6px;
+    }
+
+    :scope #gameScreen.game-screen .law-tracker {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 5px;
+      padding: 6px 8px !important;
+    }
+
+    :scope #gameScreen.game-screen #lawTrackerList {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 4px !important;
+    }
+
+    :scope #gameScreen.game-screen .law-track-row {
+      padding: 4px 6px !important;
+      font-size: 9.5px !important;
+    }
+  }
+
+  @media (max-width: 1000px) {
     :scope #gameScreen.game-screen .topbar {
-      padding: 8px 10px;
+      padding: 7px 10px !important;
+      gap: 6px 8px;
     }
+
     :scope #gameScreen.game-screen .brand small {
       display: none;
     }
-    :scope #gameScreen.game-screen .royal-table {
-      --card-w: 58px;
-      border-radius: 9% !important;
-    }
-    :scope #gameScreen.game-screen .hand-card {
-      width: 53px !important;
-      height: 74px !important;
-    }
-  }
-  @media (orientation: portrait) {
-    :scope #gameScreen.game-screen {
-      grid-template-rows: auto minmax(560px, 1fr) auto !important;
-    }
-    :scope #gameScreen.game-screen .board-wrap {
-      min-height: 560px !important;
-    }
-  }
-  @media (max-width: 520px) {
-    :scope #gameScreen.game-screen .board-wrap {
-      grid-template-rows: auto minmax(330px, 1fr) auto auto !important;
-    }
-    :scope #gameScreen.game-screen .topbar {
-      justify-content: center;
-    }
-    :scope #gameScreen.game-screen .round-status {
-      justify-content: center;
-    }
-    :scope #gameScreen.game-screen .royal-table {
-      --card-w: 46px;
-    }
-    :scope #gameScreen.game-screen .law-tracker {
-      flex-direction: column;
-      gap: 3px;
-    }
+
     :scope #gameScreen.game-screen .brand strong {
       font-size: 12px;
+      letter-spacing: 1px;
     }
+
+    :scope #gameScreen.game-screen .round-status span {
+      padding: 4px 8px !important;
+      font-size: 10px;
+    }
+
     :scope #gameScreen.game-screen .hand-zone {
-      padding: 7px !important;
+      padding: 6px 10px 8px !important;
     }
-    :scope #gameScreen.game-screen .hand-card {
-      width: 45px !important;
-      height: 63px !important;
+
+    :scope:not(.court-fullscreen) #gameScreen.game-screen .hand-zone {
+      padding-left: 10px !important;
+      padding-right: 10px !important;
+    }
+
+    :scope #gameScreen.game-screen :is(#humanHand, #throneOnlineHandCards) {
+      height: clamp(104px, 18dvh, 146px) !important;
+      min-height: 104px !important;
+      max-height: 146px !important;
+      padding: 18px 8px 4px !important;
+    }
+
+    :scope #gameScreen.game-screen :is(#humanHand, #throneOnlineHandCards) .hand-card {
+      height: clamp(74px, var(--hand-card-height, 108px), 124px) !important;
     }
   }
+
+  /* ── Breakpoint Mobile / Muito Estreito (<= 560px) ────────────────────── */
+  @media (max-width: 560px) {
+    :scope #gameScreen.game-screen .topbar {
+      justify-content: space-between;
+      padding: 6px 8px !important;
+    }
+
+    :scope #gameScreen.game-screen .brand {
+      display: none;
+    }
+
+    :scope #gameScreen.game-screen .round-status {
+      flex: 1 1 auto;
+      gap: 4px;
+    }
+
+    :scope #gameScreen.game-screen .round-status span {
+      font-size: 9px;
+      padding: 3px 6px !important;
+    }
+
+    :scope #gameScreen.game-screen .royal-table {
+      --card-w: clamp(46px, 11vw, 58px);
+      --court-bank-space: 25px;
+      padding: 6px;
+      gap: 5px;
+    }
+
+    :scope #gameScreen.game-screen .coin-bank {
+      padding: 2px 4px;
+      gap: 2px;
+      min-height: 20px;
+    }
+
+    :scope #gameScreen.game-screen .influence-coin {
+      width: 15px;
+      height: 15px;
+      font-size: 9px;
+    }
+
+    :scope #gameScreen.game-screen .law-mini {
+      padding: 4px 7px;
+      gap: 5px;
+    }
+
+    :scope #gameScreen.game-screen .law-mini img {
+      width: 22px;
+      height: 31px;
+    }
+
+    :scope #gameScreen.game-screen .law-mini small {
+      display: none;
+    }
+
+    :scope #gameScreen.game-screen .law-mini strong {
+      font-size: 10px;
+    }
+
+    :scope #gameScreen.game-screen .decree-badge {
+      min-width: 0;
+      padding: 4px 7px;
+    }
+
+    :scope #gameScreen.game-screen .decree-badge small {
+      display: none;
+    }
+
+    :scope #gameScreen.game-screen .decree-badge strong {
+      font-size: 10px;
+    }
+
+    :scope #gameScreen.game-screen #lawTrackerList {
+      display: flex !important;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px !important;
+    }
+
+    :scope #gameScreen.game-screen .law-track-row {
+      flex: 1 1 auto;
+      min-width: 82px;
+      font-size: 9px !important;
+    }
+
+    :scope #gameScreen.game-screen .score-tile small,
+    :scope #gameScreen.game-screen .prestige-score small,
+    :scope #gameScreen.game-screen .influence-meter .influence-label {
+      display: none !important;
+    }
+  }
+
+  /* ── Notebooks / 720p (<= 780px de altura) ───────────────────────────── */
+  @media (max-height: 780px) {
+    :scope #gameScreen.game-screen .player-panel {
+      padding: 7px 9px !important;
+    }
+
+    :scope #gameScreen.game-screen .score-tile,
+    :scope #gameScreen.game-screen .prestige-score {
+      min-height: 40px !important;
+      padding: 3px 4px !important;
+    }
+
+    :scope #gameScreen.game-screen .public-card-chip.corte-open img,
+    :scope #gameScreen.game-screen .public-card-chip.desafio-open img {
+      width: 34px !important;
+    }
+
+    :scope #gameScreen.game-screen :is(#humanHand, #throneOnlineHandCards) {
+      height: clamp(108px, 18.5dvh, 148px) !important;
+      min-height: 108px !important;
+      max-height: 148px !important;
+      padding: 18px 12px 5px !important;
+    }
+
+    :scope #gameScreen.game-screen :is(#humanHand, #throneOnlineHandCards) .hand-card {
+      height: clamp(78px, var(--hand-card-height, 114px), 124px) !important;
+    }
+  }
+
+  /* ── Janelas Baixas (<= 650px de altura, ex. 800x600 ou 480x520) ──────── */
+  @media (max-height: 650px) {
+    :scope #gameScreen.game-screen .topbar {
+      padding: 4px 10px !important;
+      min-height: 36px !important;
+      gap: 4px 8px;
+    }
+
+    :scope #gameScreen.game-screen .brand {
+      display: none;
+    }
+
+    :scope #gameScreen.game-screen .round-status span {
+      padding: 3px 7px !important;
+      font-size: 9.5px;
+    }
+
+    :scope #gameScreen.game-screen .top-actions .icon-btn {
+      padding: 4px 7px !important;
+      min-height: 26px !important;
+      font-size: 10px !important;
+    }
+
+    :scope #gameScreen.game-screen .board-wrap {
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+      grid-template-rows: max-content minmax(160px, 1fr) auto !important;
+      grid-template-areas:
+        'p0 p1 p2 p3'
+        'table table table table'
+        'laws laws laws laws' !important;
+      gap: 5px !important;
+      padding: 5px 8px !important;
+    }
+
+    :scope #gameScreen.game-screen .player-panel {
+      align-self: stretch !important;
+      padding: 4px 6px !important;
+      border-radius: 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+    }
+
+    :scope #gameScreen.game-screen .player-name {
+      font-size: 10px !important;
+      padding-bottom: 3px !important;
+    }
+
+    :scope #gameScreen.game-screen .player-name small {
+      display: none;
+    }
+
+    :scope #gameScreen.game-screen .score-board {
+      margin-top: 3px !important;
+      gap: 3px !important;
+    }
+
+    :scope #gameScreen.game-screen .score-tile,
+    :scope #gameScreen.game-screen .prestige-score {
+      min-height: 24px !important;
+      padding: 2px 3px !important;
+      border-radius: 6px;
+    }
+
+    :scope #gameScreen.game-screen .score-tile small,
+    :scope #gameScreen.game-screen .prestige-score small,
+    :scope #gameScreen.game-screen .pairs-chip,
+    :scope #gameScreen.game-screen .influence-meter .influence-label {
+      display: none !important;
+    }
+
+    :scope #gameScreen.game-screen .score-tile .score-icon {
+      font-size: 12px !important;
+    }
+
+    :scope #gameScreen.game-screen .score-tile strong,
+    :scope #gameScreen.game-screen .prestige-score strong {
+      font-size: 13px !important;
+    }
+
+    :scope #gameScreen.game-screen .influence-meter {
+      margin-top: 3px !important;
+      padding: 2px 5px !important;
+      font-size: 7.5px;
+    }
+
+    :scope #gameScreen.game-screen .player-meta {
+      margin-top: 2px !important;
+      font-size: 7.5px;
+    }
+
+    :scope #gameScreen.game-screen .public-cards {
+      margin-top: 3px !important;
+      padding: 2px 0 0 !important;
+      gap: 4px;
+      max-height: 36px !important;
+      overflow-x: auto;
+      overflow-y: hidden;
+      flex-wrap: nowrap;
+    }
+
+    :scope #gameScreen.game-screen .public-card-chip img,
+    :scope #gameScreen.game-screen .public-card-chip.corte-open img,
+    :scope #gameScreen.game-screen .public-card-chip.desafio-open img {
+      width: 21px !important;
+      height: auto !important;
+    }
+
+    :scope #gameScreen.game-screen .public-card-chip .public-label {
+      display: none;
+    }
+
+    /* Em janelas muito baixas, Lei/Decreto ficam na linha 1 e as 4 cartas lado a lado na linha 2:
+       ZERO sobreposição e cartas bem maiores e mais legíveis! */
+    :scope #gameScreen.game-screen .royal-table {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: auto max-content;
+      --card-w: clamp(46px, 11.5dvh, 66px);
+      --court-bank-space: 24px;
+      padding: 6px 8px;
+      gap: 6px;
+      border-radius: 18px !important;
+    }
+
+    :scope #gameScreen.game-screen .center-info {
+      grid-area: 1 / 1 / 2 / -1;
+      flex-direction: row;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 100% !important;
+      gap: 6px !important;
+    }
+
+    :scope #gameScreen.game-screen .law-mini {
+      padding: 4px 8px;
+      gap: 6px;
+    }
+
+    :scope #gameScreen.game-screen .law-mini img {
+      width: 22px;
+      height: 31px;
+    }
+
+    :scope #gameScreen.game-screen .law-mini small,
+    :scope #gameScreen.game-screen .decree-badge small,
+    :scope #gameScreen.game-screen .decree-badge[data-decree='espionagem']::after {
+      display: none;
+    }
+
+    :scope #gameScreen.game-screen .law-mini strong,
+    :scope #gameScreen.game-screen .decree-badge strong {
+      font-size: 10.5px;
+    }
+
+    :scope #gameScreen.game-screen .decree-badge {
+      min-width: 0;
+      padding: 4px 9px;
+    }
+
+    :scope #gameScreen.game-screen .slot-bottom,
+    :scope #gameScreen.game-screen .coin-seat-0 {
+      grid-area: 2 / 1;
+    }
+
+    :scope #gameScreen.game-screen .slot-left,
+    :scope #gameScreen.game-screen .coin-seat-1 {
+      grid-area: 2 / 2;
+    }
+
+    :scope #gameScreen.game-screen .slot-top,
+    :scope #gameScreen.game-screen .coin-seat-2 {
+      grid-area: 2 / 3;
+    }
+
+    :scope #gameScreen.game-screen .slot-right,
+    :scope #gameScreen.game-screen .coin-seat-3 {
+      grid-area: 2 / 4;
+    }
+
+    :scope #gameScreen.game-screen .law-tracker {
+      padding: 4px 8px !important;
+      gap: 6px;
+    }
+
+    :scope #gameScreen.game-screen .law-tracker h3 {
+      display: none;
+    }
+
+    :scope #gameScreen.game-screen .law-track-row {
+      padding: 3px 6px !important;
+      font-size: 9px !important;
+    }
+
+    :scope #gameScreen.game-screen .hand-zone {
+      padding: 4px 10px 6px !important;
+    }
+
+    :scope #gameScreen.game-screen .hand-toolbar {
+      display: flex !important;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 28px;
+      gap: 6px;
+    }
+
+    :scope #gameScreen.game-screen .hand-actions {
+      display: flex !important;
+      width: auto !important;
+      flex: 0 0 auto;
+      gap: 6px;
+    }
+
+    :scope #gameScreen.game-screen .hand-actions .small-btn {
+      min-height: 28px !important;
+      padding: 4px 9px !important;
+    }
+
+    :scope #gameScreen.game-screen .influence-toggle {
+      min-width: 0 !important;
+      width: auto !important;
+      min-height: 28px !important;
+      padding: 3px 8px !important;
+    }
+
+    :scope #gameScreen.game-screen .influence-copy small {
+      display: none;
+    }
+
+    :scope #gameScreen.game-screen :is(#humanHand, #throneOnlineHandCards) {
+      height: clamp(86px, 18.5dvh, 112px) !important;
+      min-height: 86px !important;
+      max-height: 112px !important;
+      padding: 14px 8px 3px !important;
+    }
+
+    :scope #gameScreen.game-screen :is(#humanHand, #throneOnlineHandCards) .hand-card {
+      height: clamp(66px, var(--hand-card-height, 84px), 92px) !important;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     :scope .exchange-card-token {
       animation: none !important;
@@ -288,683 +1581,6 @@
     }
     :scope .exchange-center-seal {
       animation: none !important;
-    }
-  }
-  :scope.desktop-app #gameScreen.game-screen .top-actions {
-    display: flex !important;
-  }
-  :scope #gameScreen.game-screen :is(#humanHand, #throneOnlineHandCards) {
-    height: clamp(94px, 17dvh, 136px) !important;
-    min-height: 94px !important;
-    max-height: 136px;
-    box-sizing: border-box;
-    padding: 12px 8px 5px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    justify-content: safe center;
-    gap: 8px;
-  }
-  :scope #gameScreen.game-screen :is(#humanHand, #throneOnlineHandCards) .hand-card {
-    height: clamp(70px, var(--hand-card-height, 108px), 126px) !important;
-    width: auto !important;
-    aspect-ratio: 5/7;
-    flex: none;
-  }
-  :scope.court-fullscreen #gameScreen.game-screen .hand-zone {
-    padding-left: 16px !important;
-  }
-  :scope.desktop-app #gameScreen.game-screen .top-actions > :not(#courtFullscreenHost) {
-    display: none !important;
-  }
-  :scope #gameScreen.game-screen .law-tracker {
-    height: auto !important;
-    max-height: none !important;
-    overflow: visible !important;
-  } /* In the app, the hand owns a bounded row above the call dock. */
-  :scope.desktop-app #gameScreen.game-screen {
-    grid-template-rows: auto minmax(0, 1fr) clamp(140px, 25dvh, 190px) !important;
-    overflow: hidden;
-  }
-  :scope.desktop-app #gameScreen.game-screen .board-wrap {
-    grid-template-rows: minmax(min-content, 1fr) minmax(min-content, 1fr) auto !important;
-    min-height: 0 !important;
-  }
-  :scope.desktop-app #gameScreen.game-screen .hand-zone {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    overflow: hidden;
-    padding: 7px 12px !important;
-  }
-  :scope.desktop-app #gameScreen.game-screen :is(#humanHand, #throneOnlineHandCards) {
-    height: 100% !important;
-    min-height: 0 !important;
-    max-height: none !important;
-  }
-  :scope.desktop-app #gameScreen.game-screen .center-info {
-    gap: 3px !important;
-  }
-  @media (max-width: 1000px) {
-    :scope.desktop-app #gameScreen.game-screen .board-wrap {
-      grid-template-rows: auto minmax(min-content, 1fr) auto auto !important;
-    }
-    :scope.desktop-app #gameScreen.game-screen .player-panel {
-      padding: 4px 7px !important;
-    }
-    :scope.desktop-app #gameScreen.game-screen .score-board {
-      display: flex;
-      gap: 7px;
-      justify-content: space-between;
-    }
-    :scope.desktop-app #gameScreen.game-screen .score-tile {
-      display: flex;
-      flex-direction: row;
-      gap: 3px;
-      padding: 2px !important;
-    }
-    :scope.desktop-app #gameScreen.game-screen .score-board small {
-      display: none;
-    }
-    :scope.desktop-app #gameScreen.game-screen .score-board strong {
-      font-size: 12px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .score-icon {
-      font-size: 13px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .influence-meter {
-      margin: 2px 0;
-      padding: 1px 4px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .public-cards {
-      margin-top: 2px;
-    }
-  }
-  @media (max-height: 650px) {
-    :scope.desktop-app #gameScreen.game-screen .board-wrap {
-      padding: 5px !important;
-      gap: 5px !important;
-    }
-    :scope.desktop-app #gameScreen.game-screen .player-panel {
-      padding: 4px !important;
-    }
-    :scope.desktop-app #gameScreen.game-screen .score-tile {
-      padding: 2px !important;
-    }
-    :scope.desktop-app #gameScreen.game-screen .influence-meter {
-      margin: 2px 0;
-    }
-    :scope.desktop-app #gameScreen.game-screen .law-mini img {
-      width: 20px;
-      height: 28px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .law-mini {
-      padding: 3px 5px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .law-mini strong {
-      font-size: 10px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .decree-badge {
-      padding: 2px 5px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .decree-badge small {
-      display: none;
-    }
-  }
-  :scope.desktop-app #gameScreen.game-screen :is(#humanHand, #throneOnlineHandCards) .hand-card {
-    height: var(--hand-card-height, 100px) !important;
-  }
-  :scope.desktop-app
-    #gameScreen.game-screen
-    :is(#humanHand, #throneOnlineHandCards)
-    .hand-card
-    + .hand-card {
-    margin-left: var(--hand-overlap, 0px);
-  }
-  :scope #gameScreen.game-screen .score-tile {
-    min-width: 0 !important;
-    min-height: 0 !important;
-    height: auto !important;
-  }
-  :scope #gameScreen.game-screen .score-board {
-    min-height: 0 !important;
-    height: auto !important;
-  }
-  @media (max-width: 1000px) {
-    :scope.desktop-app #gameScreen.game-screen .player-name {
-      margin: 0 0 3px !important;
-      font-size: 10px !important;
-      flex-wrap: nowrap;
-    }
-    :scope.desktop-app #gameScreen.game-screen .player-name > span {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    :scope.desktop-app #gameScreen.game-screen .score-board {
-      margin: 0 !important;
-    }
-    :scope.desktop-app #gameScreen.game-screen .score-tile {
-      flex: 1;
-      padding: 2px !important;
-    }
-    :scope.desktop-app #gameScreen.game-screen .player-meta {
-      margin-top: 2px !important;
-      font-size: 6px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .royal-table .table-card-slot {
-      --card-w: clamp(32px, 5dvh, 56px);
-      --card-h: calc(var(--card-w) * 1.4);
-    }
-  }
-  @media (max-height: 650px) {
-    :scope.desktop-app #gameScreen.game-screen .topbar {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto auto;
-      gap: 5px;
-      padding: 4px 8px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .brand {
-      display: none;
-    }
-    :scope.desktop-app #gameScreen.game-screen .round-status {
-      gap: 3px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .round-status span {
-      font-size: 8px;
-      padding: 3px 4px;
-    }
-    :scope.desktop-app #gameScreen.game-screen #turnBadge {
-      max-width: 130px;
-      font-size: 10px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    :scope.desktop-app #gameScreen.game-screen #turnTimer {
-      width: auto;
-    }
-    :scope.desktop-app #gameScreen.game-screen .board-wrap {
-      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-      grid-template-rows: auto minmax(min-content, 1fr) auto !important;
-      grid-template-areas: 'p0 p1 p2 p3' 'table table table table' 'laws laws laws laws' !important;
-    }
-    :scope.desktop-app #gameScreen.game-screen .player-panel {
-      padding: 3px !important;
-    }
-    :scope.desktop-app #gameScreen.game-screen .player-name {
-      font-size: 8px !important;
-    }
-    :scope.desktop-app #gameScreen.game-screen .player-name small {
-      display: none;
-    }
-    :scope.desktop-app #gameScreen.game-screen .score-board {
-      gap: 2px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .score-board strong {
-      font-size: 10px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .score-icon {
-      font-size: 10px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .influence-meter {
-      font-size: 6px;
-      padding: 0 2px !important;
-    }
-    :scope.desktop-app #gameScreen.game-screen .influence-meter .influence-label {
-      display: none;
-    }
-    :scope.desktop-app #gameScreen.game-screen .player-meta {
-      font-size: 5px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .royal-table .table-card-slot {
-      --card-w: 32px;
-      --card-h: 45px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .law-tracker {
-      padding: 3px !important;
-      gap: 2px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .law-tracker h3 {
-      display: none;
-    }
-    :scope.desktop-app #gameScreen.game-screen .law-track-row {
-      font-size: 7px;
-    }
-  }
-  :scope #gameScreen.game-screen .prestige-score {
-    min-width: 0 !important;
-    min-height: 0 !important;
-    height: auto !important;
-    flex: 1;
-    padding: 2px !important;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  @media (max-height: 650px) {
-    :scope.desktop-app #gameScreen.game-screen {
-      grid-template-rows: auto minmax(0, 1fr) 128px !important;
-    }
-    :scope.desktop-app #gameScreen.game-screen .influence-meter > span:nth-child(2) {
-      display: none;
-    }
-  }
-  :scope #gameScreen.game-screen .player-panel {
-    transition:
-      border-color 0.2s,
-      box-shadow 0.2s !important;
-  }
-  :scope #gameScreen.game-screen .public-cards:not(:has(.public-card-chip)) {
-    display: none !important;
-    min-height: 0 !important;
-    padding: 0 !important;
-  }
-  @media (max-width: 1000px) {
-    :scope.desktop-app #gameScreen.game-screen .player-name {
-      padding-bottom: 0 !important;
-      line-height: 1.2;
-    }
-    :scope.desktop-app #gameScreen.game-screen .score-board strong {
-      font-size: 12px !important;
-      line-height: 1.1 !important;
-    }
-  }
-  @media (max-width: 1000px) {
-    :scope.desktop-app #gameScreen.game-screen .topbar {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto auto;
-      gap: 5px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .brand {
-      display: none;
-    }
-    :scope.desktop-app #gameScreen.game-screen .round-status {
-      display: grid !important;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 3px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .round-status span {
-      padding: 3px 4px;
-      font-size: 9px;
-      grid-column: auto !important;
-      min-width: 0;
-    }
-    :scope.desktop-app #gameScreen.game-screen #turnBadge {
-      max-width: 150px;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      font-size: 10px;
-    }
-    :scope.desktop-app #gameScreen.game-screen #turnTimer {
-      width: auto;
-      justify-self: stretch;
-    }
-  }
-  @media (max-width: 1000px) {
-    :scope.desktop-app #gameScreen.game-screen .topbar > .round-status {
-      grid-column: 1 !important;
-      grid-row: 1 !important;
-    }
-    :scope.desktop-app #gameScreen.game-screen .topbar > .top-actions {
-      grid-column: 2 !important;
-      grid-row: 1 !important;
-    }
-    :scope.desktop-app
-      #gameScreen.game-screen
-      .topbar
-      > [data-game-audio-slot]
-      > [data-game-audio] {
-      grid-column: 3 !important;
-      grid-row: 1 !important;
-    }
-  }
-  @media (max-width: 1000px) {
-    :scope.desktop-app #gameScreen.game-screen .round-status #turnBadge,
-    :scope.desktop-app #gameScreen.game-screen .round-status #turnTimer {
-      grid-column: auto !important;
-      grid-row: auto !important;
-      min-height: 0 !important;
-      line-height: 1.2 !important;
-      padding: 4px !important;
-    }
-    :scope.desktop-app #gameScreen.game-screen .player-meta {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 1px;
-      padding-right: 22px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .public-cards {
-      position: absolute;
-      right: 3px;
-      bottom: 3px;
-      width: max-content;
-      max-width: 44px;
-      height: 28px !important;
-      min-height: 0 !important;
-      margin: 0 !important;
-      padding: 0 !important;
-      gap: 2px;
-      overflow-x: auto;
-      overflow-y: hidden;
-      flex-wrap: nowrap;
-    }
-    :scope.desktop-app #gameScreen.game-screen .public-card-chip img {
-      width: 18px !important;
-      height: 25px !important;
-    }
-    :scope.desktop-app #gameScreen.game-screen .public-card-chip .public-label {
-      display: none;
-    }
-  }
-  @media (max-height: 650px) {
-    :scope.desktop-app:has(#gameScreen.game-screen:not(.hidden)) {
-      --desktop-top: 36px;
-    }
-    :scope.desktop-app:has(#gameScreen.game-screen:not(.hidden)) #desktopTopBar {
-      padding: 2px 8px !important;
-    }
-    :scope.desktop-app:has(#gameScreen.game-screen:not(.hidden)) #desktopTopBar button {
-      min-height: 28px;
-      padding: 4px 9px !important;
-      font-size: 10px !important;
-    }
-    :scope.desktop-app #gameScreen.game-screen .hand-toolbar {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 5px;
-      min-height: 0;
-    }
-    :scope.desktop-app #gameScreen.game-screen .hand-actions {
-      width: auto !important;
-      flex-wrap: nowrap;
-      gap: 5px;
-    }
-    :scope.desktop-app #gameScreen.game-screen :is(#instructionText, #throneHandInstruction) {
-      font-size: 8px;
-      line-height: 1.3;
-    }
-    :scope.desktop-app #gameScreen.game-screen #sortHandBtn {
-      padding: 6px;
-      font-size: 8px;
-    }
-    :scope.desktop-app #gameScreen.game-screen :is(#influenceToggleWrap, #throneHandInfluenceWrap) {
-      min-width: 0;
-      width: auto;
-      padding: 4px !important;
-      gap: 4px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .influence-copy strong {
-      font-size: 8px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .influence-copy small {
-      font-size: 6px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .influence-emblem {
-      font-size: 16px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .influence-action {
-      display: none;
-    }
-  } /* Keep the law summary clear of the played cards in short windows. The law's
-   name, image, trump and complete focus/hover description remain available. */
-  @media (max-width: 1000px) and (max-height: 550px) {
-    :scope.desktop-app #gameScreen.game-screen .law-mini small {
-      display: none;
-    }
-  } /* The Discord call panel occupies the left corner on wide screens. */
-  :scope.desktop-app[data-app-layout='discord']:not(.court-fullscreen)
-    #gameScreen.game-screen
-    .hand-zone {
-    padding-left: calc(var(--discord-sidebar) + 12px) !important;
-  }
-  :scope.court-fullscreen #layoutVoicePanel {
-    display: none !important;
-  }
-  @media (max-height: 650px) {
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden)) {
-      --discord-panel-height: 92px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      #layoutVoicePanel {
-      grid-template-rows: 52px 40px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      #layoutVoiceConnection {
-      display: flex;
-      align-items: center;
-      padding: 5px 8px;
-      gap: 6px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      .layout-voice-heading {
-      flex: 1;
-      min-width: 0;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      #layoutCallActions {
-      width: 70px;
-      flex: none;
-      gap: 5px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      #layoutUserBar {
-      height: 40px;
-      padding: 3px 8px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      #layoutProfile
-      .community-avatar {
-      width: 25px;
-      height: 25px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      .layout-user-copy {
-      gap: 1px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      .layout-user-copy
-      strong {
-      font-size: 10px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      .layout-user-copy
-      small {
-      font-size: 8px;
-    }
-  }
-  @media (max-height: 650px) and (max-width: 900px),
-    (max-height: 650px) and (max-aspect-ratio: 3/4) and (max-width: 1200px) {
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden)) {
-      --discord-controls: 92px;
-    }
-  } /* While playing in a narrow window, keep every Discord call control in two compact rows. */
-  @media (max-width: 900px), (max-aspect-ratio: 3/4) and (max-width: 1200px) {
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden)) {
-      --discord-panel-height: 92px;
-      --discord-controls: 92px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      #layoutVoicePanel {
-      grid-template-rows: 52px 40px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      #layoutVoiceConnection {
-      display: flex;
-      align-items: center;
-      padding: 5px 8px;
-      gap: 6px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      .layout-voice-heading {
-      flex: 1;
-      min-width: 0;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      #layoutCallActions {
-      width: 70px;
-      flex: none;
-      gap: 5px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      #layoutUserBar {
-      height: 40px;
-      padding: 3px 8px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      #layoutProfile
-      .community-avatar {
-      width: 25px;
-      height: 25px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      .layout-user-copy {
-      gap: 1px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      .layout-user-copy
-      strong {
-      font-size: 10px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      .layout-user-copy
-      small {
-      font-size: 8px;
-    }
-  }
-  @media (max-height: 650px) {
-    :scope.desktop-app #gameScreen.game-screen .topbar {
-      min-height: 44px !important;
-    }
-    :scope.desktop-app #gameScreen.game-screen #courtFullscreen {
-      width: 32px;
-      height: 32px;
-      min-height: 32px;
-      padding: 4px !important;
-      font-size: 0;
-    }
-    :scope.desktop-app #gameScreen.game-screen #courtFullscreen::before {
-      content: '⛶';
-      display: block;
-      font-size: 20px;
-      line-height: 20px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .tt-audio > summary {
-      height: 32px;
-      box-sizing: border-box;
-      padding: 4px 7px;
-    }
-  }
-  @media (max-height: 650px) and (max-width: 900px),
-    (max-height: 650px) and (max-aspect-ratio: 3/4) and (max-width: 1200px) {
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden)) {
-      --discord-panel-height: 80px;
-      --discord-controls: 80px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      #layoutVoicePanel {
-      grid-template-rows: 44px 36px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      #layoutUserBar {
-      height: 36px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      #layoutUserControls
-      .call-action {
-      height: 30px;
-    }
-    :scope.desktop-app[data-app-layout='discord']:has(#gameScreen.game-screen:not(.hidden))
-      #layoutProfile {
-      padding: 2px;
-    }
-  } /* Cards and the law/decree occupy separate intrinsic tracks. When the shell
-   leaves too little height, the board scrolls instead of covering its controls. */
-  :scope #gameScreen.game-screen .royal-table {
-    display: grid;
-    --court-bank-space: 44px;
-    grid-template-columns: max-content minmax(0, 1fr) max-content;
-    grid-template-rows: max-content minmax(min-content, 1fr) max-content;
-    gap: 8px;
-    padding: 10px;
-    box-sizing: border-box;
-  }
-  :scope #gameScreen.game-screen .royal-table .table-card-slot {
-    position: relative;
-    inset: auto !important;
-    transform: none !important;
-    align-self: center;
-    justify-self: center;
-    margin-top: var(--court-bank-space);
-  }
-  :scope #gameScreen.game-screen .table-influence-coins {
-    display: contents;
-  }
-  :scope #gameScreen.game-screen .coin-bank {
-    position: relative;
-    inset: auto;
-    transform: none;
-    align-self: start;
-    justify-self: center;
-  }
-  :scope #gameScreen.game-screen .slot-top,
-  :scope #gameScreen.game-screen .coin-seat-2 {
-    grid-area: 1 / 2;
-  }
-  :scope #gameScreen.game-screen .slot-left,
-  :scope #gameScreen.game-screen .coin-seat-1 {
-    grid-area: 2 / 1;
-  }
-  :scope #gameScreen.game-screen .slot-right,
-  :scope #gameScreen.game-screen .coin-seat-3 {
-    grid-area: 2 / 3;
-  }
-  :scope #gameScreen.game-screen .slot-bottom,
-  :scope #gameScreen.game-screen .coin-seat-0 {
-    grid-area: 3 / 2;
-  }
-  :scope #gameScreen.game-screen .center-info {
-    position: relative;
-    inset: auto;
-    transform: none !important;
-    grid-area: 2 / 2;
-    align-self: center;
-    justify-self: center;
-    min-width: 0;
-    max-width: 100%;
-  }
-  @media (max-width: 900px) {
-    :scope #gameScreen.game-screen .royal-table {
-      --court-bank-space: 34px;
-    }
-  }
-  @media (max-height: 650px) {
-    :scope.desktop-app #gameScreen.game-screen .royal-table {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      grid-template-rows: auto max-content;
-      padding: 6px;
-      gap: 6px;
-    }
-    :scope.desktop-app #gameScreen.game-screen .center-info {
-      grid-area: 1 / 1 / 2 / -1;
-      flex-direction: row;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-    :scope.desktop-app #gameScreen.game-screen .slot-bottom,
-    :scope.desktop-app #gameScreen.game-screen .coin-seat-0 {
-      grid-area: 2 / 1;
-    }
-    :scope.desktop-app #gameScreen.game-screen .slot-left,
-    :scope.desktop-app #gameScreen.game-screen .coin-seat-1 {
-      grid-area: 2 / 2;
-    }
-    :scope.desktop-app #gameScreen.game-screen .slot-top,
-    :scope.desktop-app #gameScreen.game-screen .coin-seat-2 {
-      grid-area: 2 / 3;
-    }
-    :scope.desktop-app #gameScreen.game-screen .slot-right,
-    :scope.desktop-app #gameScreen.game-screen .coin-seat-3 {
-      grid-area: 2 / 4;
     }
   }
 }

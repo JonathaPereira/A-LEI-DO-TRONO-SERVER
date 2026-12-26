@@ -37,11 +37,12 @@ test('Similo: captain cannot skip votes, exceed quota or override unanimous vote
   assert.throws(() => R.beginElimination(g, 0, [a, b]));
   assert.deepEqual(R.beginElimination(g, 0, [a]).pending, [a]);
 });
-test('Similo all 225 independent deck combinations preserve 120 unique illustrated cards and complete info', () => {
+test('Similo all 1296 independent deck combinations preserve 192 unique illustrated cards and complete info', () => {
   const { CARDS, THEME_IDS, getCard } = require('../src/lib/games/similo/catalog.ts'),
     { cardInfo } = require('../src/lib/games/similo/info.ts');
-  assert.equal(CARDS.length, 120);
-  assert.equal(new Set(CARDS.map((c) => c.id)).size, 120);
+  assert.equal(THEME_IDS.length, 8);
+  assert.equal(CARDS.length, 192);
+  assert.equal(new Set(CARDS.map((c) => c.id)).size, 192);
   for (const c of CARDS) {
     const info = cardInfo(c.id);
     assert(info.context.length > 5);
@@ -61,5 +62,5 @@ test('Similo all 225 independent deck combinations preserve 120 unique illustrat
       assert([...g.hand, ...g.drawPile].every((id) => clueThemes.includes(getCard(id).theme)));
       combinations++;
     }
-  assert.equal(combinations, 225);
+  assert.equal(combinations, 1296);
 });

@@ -515,6 +515,14 @@ export function createSplendor(options: Options) {
       update({ selected });
       sound('chip');
     },
+    deselectToken(color: number) {
+      if (locked() || !Number.isInteger(color) || color < 0 || color > 4) return;
+      if (!state.selected[color]) return;
+      const selected = [...state.selected];
+      selected[color] = Math.max(0, selected[color] - 1);
+      update({ selected });
+      sound('chip');
+    },
     clearSelection() {
       update({ selected: zero() });
     },

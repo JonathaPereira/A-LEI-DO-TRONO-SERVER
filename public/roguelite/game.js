@@ -183,7 +183,7 @@
   }
   $('practiceBtn').onclick=startPractice;
   function pause(){if(engine.status==='running'){engine.status='paused';keys={};pressed={};showScreen('pauseScreen');$('pauseBtn').textContent='▶ Continuar';}else if(engine.status==='paused'){engine.status='running';showScreen(null);$('pauseBtn').textContent='Ⅱ Pausar';canvas.focus();}}
-  function goMenu(){closeDialogs();engine.start({seed:'cinzas-attract'});engine.status='menu';engine.biome=0;engine.camera=0;engine.cameraY=180;engine.player=engine.newPlayer();engine.player.x=420;engine.player.y=engine.groundY(420)-engine.player.h;engine.enemies=[];engine.projectiles=[];engine.effects=[];engine.hazards=[];engine.portals=[];engine.particles=[];engine.fields=[];engine.cleared=false;engine.events=[];keys={};pressed={};$('gameframe').classList.remove('running');$('hud').hidden=true;$('bossHud').hidden=true;$('skillHud').hidden=true;$('actionHints').hidden=true;$('prompt').hidden=true;$('pauseBtn').hidden=true;$('touchControls').hidden=true;$('modeLabel').textContent='UMA VIDA. INFINITAS COMBINAÇÕES.';$('seedLabel').textContent='SEMENTE —';$('runStatus').innerHTML='<i></i> Pronto para explorar';showScreen('menuScreen');renderScores();refreshResume();}
+  function goMenu(){closeDialogs();engine.start({seed:'cinzas-attract'});engine.status='menu';engine.biome=0;engine.camera=0;engine.cameraY=180;engine.player=engine.newPlayer();engine.player.x=420;engine.player.y=engine.groundY(420)-engine.player.h;engine.enemies=[];engine.projectiles=[];engine.effects=[];engine.hazards=[];engine.portals=[];engine.particles=[];engine.fields=[];engine.orbs=[];engine.telegraphs=[];engine.combo=0;engine.frenzy=0;engine.cleared=false;engine.events=[];keys={};pressed={};$('gameframe').classList.remove('running');$('hud').hidden=true;$('comboHud').hidden=true;$('bossHud').hidden=true;$('skillHud').hidden=true;$('actionHints').hidden=true;$('prompt').hidden=true;$('pauseBtn').hidden=true;$('touchControls').hidden=true;$('modeLabel').textContent='UMA VIDA. INFINITAS COMBINAÇÕES.';$('seedLabel').textContent='SEMENTE —';$('runStatus').innerHTML='<i></i> Pronto para explorar';showScreen('menuScreen');renderScores();refreshResume();}
   function renderAchievements(){
     const entries=AbyssPersistence.achievements(stored.legacy,stored.scores);
     $('achievementsTitle').textContent='Conquistas locais · '+entries.filter(entry=>entry.unlocked).length+'/'+entries.length;
@@ -404,6 +404,12 @@
     case 'attack':if(stored.vibration!==false)controller.vibrate(.1,35);break;
     case 'impact':if(event.critical&&stored.vibration!==false)controller.vibrate(.25,50);break;
     case 'skill':if(stored.vibration!==false)controller.vibrate(.3,100);break;
+    case 'perfectdodge':if(stored.vibration!==false)controller.vibrate(.22,45);break;
+    case 'reaction':if(stored.vibration!==false)controller.vibrate(.3,65);break;
+    case 'stagger':if(stored.vibration!==false)controller.vibrate(.36,80);break;
+    case 'overdrive':if(stored.vibration!==false)controller.vibrate(.55,160);toast('CHAMA DESPERTA · +25% poder, +20% crítico e recarga acelerada!',2.4);break;
+    case 'rankup':if(stored.vibration!==false)controller.vibrate(.16,40);break;
+    case 'bossphase':if(stored.vibration!==false)controller.vibrate(.7,220);toast((event.boss||'GUARDIÃO').toUpperCase()+' · FASE II: FÚRIA!',3);break;
     case 'element':toast('Elemento · '+({arcane:'Arcano',fire:'Fogo',frost:'Gelo',lightning:'Raio',poison:'Veneno'}[event.element]),1.5);break;
     case 'breakable':toast(event.effect==='storm'?'Eclipse contido · ataques do guardião continuam':event.name+' · +'+event.rerolls+' renovação · '+(event.healed>0?'+'+Math.round(event.healed)+' vida':'vida cheia'),2.5);saveCheckpoint();break;
     case 'relic':toast('Relíquia · +200 pontos · 3 concedem 1 reroll',2);break;
@@ -420,12 +426,26 @@
   function updateHUD(){
     if(engine.status==='menu')return;const p=engine.player;
     $('hpBar').style.width=Math.max(0,p.hp/p.maxHp*100)+'%';$('hpLabel').textContent=Math.ceil(p.hp)+' / '+Math.round(p.maxHp);$('heroName').textContent=engine.name;$('weaponLabel').textContent=engine.weaponStats().name.toUpperCase();$('regionLabel').textContent=REGIONS[engine.biome].name.toUpperCase();$('roomLabel').textContent=engine.mode==='horde'?`Onda ${engine.stage+1}`:`Etapa ${engine.stage+1} / ${CHAPTERS.length}`;
-    $('zoneLabel').textContent=engine.zoneName();$('terrainStatus').textContent=engine.player.terrain&&engine.player.terrain!=='normal'?TERRAIN[engine.player.terrain].name:'';$('buildLabel').textContent=engine.upgradeCount+' melhorias · '+engine.rerolls+' rerolls';$('killLabel').textContent=engine.kills+' abates';$('timeLabel').textContent=formatTime(engine.time);$('dashStatus').textContent=p.dashCd>0?p.dashCd.toFixed(1)+'s':'ESQUIVA';$('skillStatus').textContent=p.skillCd>0?p.skillCd.toFixed(1)+'s':SPECIALS[p.weapon].name.toUpperCase()+(engine.legacyRune&&p.activeElement==='arcane'?' · '+(engine.legacyRune==='frost'?'GEADA':'ALVORECER'):'');
+    const frenzyPct=clamp(Math.round(engine.frenzy||0),0,100),overdrive=p.overdrive>0;
+    $('frenzyWrap').classList.toggle('overdrive',overdrive);
+    $('frenzyBar').style.width=frenzyPct+'%';
+    $('frenzyLabel').textContent=overdrive?`CHAMA ATIVA · ${p.overdrive.toFixed(1)}s`:`CHAMA · ${frenzyPct}%`;
+    const rank=engine.comboRank(),showCombo=engine.combo>=2||p.reflexBuff>0||overdrive;
+    $('comboHud').hidden=!showCombo;
+    if(showCombo){
+      $('comboHud').style.setProperty('--rankcolor',overdrive?'#ff9848':rank.color);
+      $('comboRank').textContent=overdrive?'★':(rank.rank||'·');
+      $('comboCount').textContent=engine.combo>0?engine.combo+'× COMBO':'PRONTO';
+      const dmgPct=Math.round((rank.damageBonus+(overdrive?.18:0))*100);
+      $('comboBonus').textContent=`+${dmgPct}% DANO · ${rank.mult.toFixed(2).replace(/\.00$/,'')}× PTS`;
+      $('reflexPill').hidden=!(p.reflexBuff>0);
+    }
+    $('zoneLabel').textContent=engine.zoneName();$('terrainStatus').textContent=engine.player.terrain&&engine.player.terrain!=='normal'?TERRAIN[engine.player.terrain].name:'';$('buildLabel').textContent=engine.upgradeCount+' melhorias · '+engine.rerolls+' rerolls';$('killLabel').textContent=engine.kills+' abates';$('timeLabel').textContent=formatTime(engine.time);$('dashStatus').textContent=p.dashCd>0?p.dashCd.toFixed(1)+'s':p.reflexBuff>0?'REFLEXO':'ESQUIVA';$('skillStatus').textContent=p.skillCd>0?p.skillCd.toFixed(1)+'s':SPECIALS[p.weapon].name.toUpperCase()+(engine.legacyRune&&p.activeElement==='arcane'?' · '+(engine.legacyRune==='frost'?'GEADA':'ALVORECER'):'');
     const symbols={fire:'♨',frost:'❄',lightning:'ϟ',poison:'✿'};$('buffIcons').innerHTML=Object.keys(symbols).filter(k=>p[k]>0).map(k=>`<span style="color:${COLORS[k]}">${symbols[k]} ${p[k]}</span>`).join('');
     document.querySelectorAll('[data-element]').forEach(button=>{button.disabled=!p[button.dataset.element];button.classList.toggle('active',p.activeElement===button.dataset.element);});
     const progress=engine.mode==='horde'?Math.max(0,(engine.waveTotal-engine.enemies.length-engine.spawnQueue.length-engine.portals.length)/Math.max(1,engine.waveTotal)):p.x/engine.width;
     $('stageProgress').style.width=clamp(progress*100,0,100)+'%';$('objectiveLabel').textContent=engine.objectiveText();
-    const boss=engine.enemies.find(e=>e.type==='boss');$('bossHud').hidden=!boss;if(boss){$('bossLabel').textContent=REGIONS[engine.biome].boss+(boss.phase===2?' · FÚRIA':'');$('bossBar').style.width=Math.max(0,boss.hp/boss.maxHp*100)+'%';}
+    const boss=engine.enemies.find(e=>e.type==='boss');$('bossHud').hidden=!boss;$('bossHud').classList.toggle('enraged',!!(boss&&boss.phase===2));if(boss){$('bossLabel').textContent=REGIONS[engine.biome].boss+(boss.phase===2?' · FASE II: FÚRIA':'');$('bossBar').style.width=Math.max(0,boss.hp/boss.maxHp*100)+'%';}
     const target=engine.interactable(),nearShrine=engine.shrines.find(s=>!s.used&&Math.abs(p.x-s.x)<130&&Math.abs(p.y+p.h-s.y)<120);$('prompt').hidden=engine.status!=='running'||!target&&!nearShrine&&!engine.cleared;
     if(target)$('prompt').innerHTML=`<kbd>${binding('interact')}</kbd> ${target.type==='exit'?engine.mode==='adventure'&&engine.stage===CHAPTERS.length-1?'Concluir expedição':engine.mode==='horde'?'Próxima onda'+(engine.willDraftAtExit()?' · escolher carta':''):'Avançar · carta · curar '+(engine.bossStage?'15%':'10%'):target.name+' · carta · curar 8%'+(target.rerolls?' · +1 reroll':'')+(target.opensRoute?' · abre rota elevada':'')}`;
     else if(nearShrine)$('prompt').textContent='Derrote os inimigos próximos para ativar o santuário.';

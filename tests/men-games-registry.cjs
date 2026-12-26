@@ -66,7 +66,7 @@ test('getRegisteredGame finds games by canonical ID or destination', () => {
   const atalaia = getRegisteredGame('atalaia');
   assert.ok(atalaia);
   assert.equal(atalaia.title, 'Atalaia');
-  assert.equal(atalaia.launchMode, 'external-window');
+  assert.equal(atalaia.launchMode, 'isolated-iframe');
 
   assert.equal(getRegisteredGame('non-existent-game'), undefined);
 });

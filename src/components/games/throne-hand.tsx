@@ -238,18 +238,41 @@ export function ThroneHandContents({
               {c &&
                 s.dialog === 'suit' &&
                 throneSuits
-                  .filter(
-                    (suit) =>
-                      isCoringa ||
-                      c.hand.some((card) => card.suit === suit && c.hiddenLegal.includes(card.id)),
+                  .filter((suit) =>
+                    isCoringa
+                      ? suit !== c.forbiddenLeadSuit
+                      : c.hand.some(
+                          (card) => card.suit === suit && c.hiddenLegal.includes(card.id),
+                        ),
                   )
                   .map((suit) => (
                     <button
                       key={suit}
-                      className="choice-card"
+                      className="choice-card suit-choice"
                       data-suit={suit}
                       onClick={() => controller.chooseSuit(c, suit)}
                     >
+                      <span
+                        className="suit-glyph"
+                        style={{
+                          color:
+                            suit === 'cetro'
+                              ? '#d4a63f'
+                              : suit === 'chave'
+                                ? '#2f8a5f'
+                                : suit === 'lamina'
+                                  ? '#c84b4b'
+                                  : '#9b6bc2',
+                        }}
+                      >
+                        {suit === 'cetro'
+                          ? '♜'
+                          : suit === 'chave'
+                            ? '⚿'
+                            : suit === 'lamina'
+                              ? '⚔'
+                              : '◉'}
+                      </span>
                       <strong>{names[suit]}</strong>
                     </button>
                   ))}

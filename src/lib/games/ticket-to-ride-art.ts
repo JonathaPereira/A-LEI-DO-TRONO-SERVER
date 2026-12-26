@@ -100,17 +100,24 @@ export function geometry(
   const slots = trackSlots['r' + route.group + '-' + route.lane];
   if (!slots || slots.length !== route.length)
     throw new Error('Route missing from the supplied board calibration.');
-  const wagons = slots.map(([x, y, angle, width], i) => {
-    const before = slots[i - 1] ?? cities[route.a];
-    const after = slots[i + 1] ?? cities[route.b];
-    const radians = (angle * Math.PI) / 180;
-    if (Math.cos(radians) * (after[0] - before[0]) + Math.sin(radians) * (after[1] - before[1]) < 0)
-      angle += 180;
-    return { x, y, angle, width: Math.max(28, Math.min(34, width - 2)) };
+  const wagons = slots.map(([x, y, rawAngle, width]) => {
+    let angle = ((rawAngle % 180) + 180) % 180;
+    if (angle > 90) angle -= 180;
+    return { x, y, angle, width: Math.max(29, Math.min(35, width - 1)) };
   });
   const path = wagons
     .flatMap((w, i) => {
-      const radians = (w.angle * Math.PI) / 180;
+      const before = slots[i - 1] ?? cities[route.a];
+      const after = slots[i + 1] ?? cities[route.b];
+      let dirAngle = w.angle;
+      const baseRad = (dirAngle * Math.PI) / 180;
+      if (
+        Math.cos(baseRad) * (after[0] - before[0]) + Math.sin(baseRad) * (after[1] - before[1]) <
+        0
+      ) {
+        dirAngle += 180;
+      }
+      const radians = (dirAngle * Math.PI) / 180;
       const dx = (Math.cos(radians) * w.width) / 2;
       const dy = (Math.sin(radians) * w.width) / 2;
       return [

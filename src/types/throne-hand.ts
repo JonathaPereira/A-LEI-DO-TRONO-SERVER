@@ -9,6 +9,7 @@ export interface ThroneHandContext {
   readonly phase: string;
   readonly turn: number | null;
   readonly opening: boolean;
+  readonly forbiddenLeadSuit?: ThroneSuit | null;
   readonly automaticReserve: boolean;
   readonly hand: readonly ThroneCard[];
   readonly reserve: ThroneCard | null;

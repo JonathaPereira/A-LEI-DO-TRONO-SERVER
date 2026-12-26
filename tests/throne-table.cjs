@@ -258,3 +258,24 @@ test('the initial demo presentation accepts a starting table with no local seat 
   assert.deepEqual(f.warnings, []);
   f.controller.dispose();
 });
+
+test('usurpedLaw propagates to the table state and appears in law tooltips', async () => {
+  const f = await fixture();
+  const [, , { throneLawTooltip }] = await modules;
+  f.online(
+    raw({
+      currentLaw: 'usurpacao',
+      usurpedLaw: 'estandarte',
+      trump: 'lamina',
+      lawUsage: { ordem: 0, estandarte: 2, revolta: 0, anarquia: 0, usurpacao: 1 },
+    }),
+  );
+  const snap = f.controller.getSnapshot();
+  assert.equal(snap.currentLaw, 'usurpacao');
+  assert.equal(snap.usurpedLaw, 'estandarte');
+  const tip = throneLawTooltip(rules, snap, 'usurpacao');
+  assert.match(tip, /Estandarte/);
+  assert.match(tip, /Lâmina/);
+  f.controller.dispose();
+});
+

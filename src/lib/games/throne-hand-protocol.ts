@@ -72,13 +72,21 @@ export function readThroneHandContext(value: unknown, seat: number): ThroneHandC
   const decreeName = record(value.decree) ? value.decree.name : null;
   if (decreeName != null && (typeof decreeName !== 'string' || decreeName.length > 100))
     throw invalid();
+  const opening = awaiting && !value.plays.length && leader === seat;
+  const previousWinningSuit =
+    typeof value.previousWinningSuit === 'string' &&
+    ['cetro', 'chave', 'lamina', 'mascara'].includes(value.previousWinningSuit)
+      ? (value.previousWinningSuit as ThroneHandContext['forbiddenLeadSuit'])
+      : null;
+  const forbiddenLeadSuit = opening && decreeId === 'sucessao' ? previousWinningSuit : null;
   return freezeGame({
     you: seat,
     round: context.round,
     trick: context.trick,
     phase: context.phase,
     turn,
-    opening: awaiting && !value.plays.length && leader === seat,
+    opening,
+    ...(forbiddenLeadSuit ? { forbiddenLeadSuit } : {}),
     automaticReserve,
     hand: context.hand,
     reserve: context.reserve,

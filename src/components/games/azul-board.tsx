@@ -122,8 +122,13 @@ function Supply(props: View & { state: AzulState }) {
             </div>
           );
         })}
-        <section className="az-center">
-          <strong>CENTRO</strong>
+        <section className="az-center" data-count={s.center.length}>
+          <strong>
+            CENTRO
+            {s.center.length > 0
+              ? ` · ${s.center.length} ${s.center.length === 1 ? 'peça' : 'peças'}`
+              : ''}
+          </strong>
           <div className="az-center-tiles">
             {s.marker && <AzulTile color={5} />}
             {[...new Set(s.center)]

@@ -114,8 +114,18 @@
       if(shelf){const x=shelf.x+shelf.w/2;breakables.push({id:'dawn-conductor',kind:'conductor',name:chapter.conductorName,x:x-28,y:surface(shelf,x)-130,w:56,h:130,platformId:shelf.id,hp:70,maxHp:70,healRatio:0,rerolls:0,score:0,broken:false});}
     }
     const groundAt=x=>{const p=platforms.find(p=>p.oneWay===false&&!p.ceiling&&x>=p.x&&x<=p.x+p.w);return p?surface(p,x):null;};
-    return {width,height,platforms,zones,shrines,relics,decor,tunnels,breakables,spawn,checkpoint,groundAt,chapter:chapter?.name,weather:chapter?.weather||['mist','eclipse','embers'][biome],background:chapter?.background||['forestHD','ruins','forge'][biome]};
+    const hordeWeathers=['mist','eclipse','embers','snow','storm'];
+    const hordeBackgrounds=['forestHD','ruins','forge','glacier','bastion'];
+    return {width,height,platforms,zones,shrines,relics,decor,tunnels,breakables,spawn,checkpoint,groundAt,chapter:chapter?.name,weather:chapter?.weather||hordeWeathers[biome%hordeWeathers.length],background:chapter?.background||hordeBackgrounds[biome%hordeBackgrounds.length]};
   }
-  const WAVE_RULES=[{id:'balanced',name:'Marcha das sombras',description:'Clavas e garras avançam por todos os níveis.',hp:1,speed:1},{id:'swarm',name:'Enxame noturno',description:'Morcegos mergulham; plataformas cobertas de gelo.',hp:.85,speed:1.16},{id:'elite',name:'Corte dos condenados',description:'Elites resistentes e caçadores com investidas.',hp:1.1,speed:.95},{id:'arcane',name:'Cerco arcano',description:'Feiticeiros disparam rajadas de plataformas.',hp:.95,speed:1},{id:'storm',name:'Eclipse instável',description:'Colunas elétricas avisadas no chão; ventos fortes.',hp:1,speed:1.05}];
+  const WAVE_RULES=[
+    {id:'balanced',name:'Marcha das sombras',description:'Clavas, garras e campeões avançam por todos os níveis.',hp:1,speed:1},
+    {id:'swarm',name:'Enxame noturno',description:'Morcegos e aranhas mergulham em alta velocidade.',hp:.88,speed:1.18},
+    {id:'elite',name:'Corte dos condenados',description:'Campeões com afixos elementais lideram a ofensiva.',hp:1.14,speed:1.02},
+    {id:'arcane',name:'Cerco arcano',description:'Feiticeiros e espectros bombardeiam das plataformas.',hp:.98,speed:1.04},
+    {id:'storm',name:'Eclipse instável',description:'Colunas elétricas avisadas no chão; ventos cortantes.',hp:1.04,speed:1.08},
+    {id:'bloodhunt',name:'Caçada de sangue',description:'Inimigos mais velozes e agressivos; +40% de pontos na onda.',hp:1.06,speed:1.2,scoreBonus:1.4},
+    {id:'cataclysm',name:'Cataclismo das cinzas',description:'Descargas elementais caem na arena enquanto elites avançam.',hp:1.1,speed:1.08}
+  ];
   return {create,surface,WAVE_RULES,CHAPTERS,TERRAIN,RUNES,WEAPON_VARIANTS};
 });

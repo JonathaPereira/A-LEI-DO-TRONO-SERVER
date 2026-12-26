@@ -50,6 +50,7 @@ export function createThroneLocalPresentation(
         trick: game.trick,
         phase: game.phase === 'setup' ? 'starting' : game.phase,
         currentLaw: game.currentLaw,
+        usurpedLaw: game.usurpedLaw,
         lawUsage: game.lawUsage,
         trump: game.trump,
         declaredLeadSuit: game.declaredLeadSuit,
@@ -75,6 +76,7 @@ export function createThroneLocalPresentation(
     throneSeats.setLocal({
       turn: game.turn,
       localSeat: game.localPlayerId,
+      maxInfluence: game.decree?.id === 'favor' ? 4 : 3,
       players: game.players.map((p) => ({
         id: p.id,
         seat: p.id,
@@ -108,13 +110,17 @@ export function createThroneLocalPresentation(
     const canInfluence = !!hiddenLegal.length && rules.canInfluence(p, 1);
     const canCoringa = !!coringaLegal.length && rules.canInfluence(p, 3);
     const maxInfluence = game.decree?.id === 'favor' ? 4 : 3;
+    const opening = !!legal.length && !game.plays.length && game.leader === 0;
+    const forbiddenLeadSuit =
+      opening && game.decree?.id === 'sucessao' ? game.previousWinningSuit : null;
     return {
       you: 0,
       round: game.round,
       trick: game.trick,
       phase: game.phase === 'setup' ? 'starting' : game.phase,
       turn: game.turn,
-      opening: !!legal.length && !game.plays.length && game.leader === 0,
+      opening,
+      forbiddenLeadSuit,
       automaticReserve,
       hand: demo ? [] : p.hand,
       reserve: demo ? null : p.reserve,

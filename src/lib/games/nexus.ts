@@ -137,6 +137,33 @@ export function initializeNexus(target: Window): () => void {
     );
   }
 
+  function launchLocal() {
+    if (frame) {
+      frame.focus();
+      return;
+    }
+    frame = doc.createElement('iframe');
+    frame.id = 'nexusFrame';
+    frame.title = 'Nexus · Ecos do Crepúsculo v2.0';
+    frame.allow = 'autoplay; fullscreen; gamepad';
+    frame.allowFullscreen = true;
+    frame.src = '/nexus/index.html';
+    frame.onload = () => {
+      status('Nexus v2.0 pronto! Sua chamada continua ativa no Trono.');
+      frame?.focus();
+    };
+    $('nexusViewport')?.append(frame);
+    const launchBtn = $('nexusLaunch');
+    const localBtn = $('nexusPlayLocal');
+    const fsBtn = $('nexusFullscreen');
+    const closeBtn = $('nexusClose');
+    if (launchBtn) launchBtn.hidden = true;
+    if (localBtn) localBtn.hidden = true;
+    if (fsBtn) fsBtn.hidden = false;
+    if (closeBtn) closeBtn.hidden = false;
+    status('Abrindo Nexus v2.0 (Campanha, Animações 2.5D & Dublagem PT-BR)…');
+  }
+
   async function fullscreen() {
     const screen = $('nexusScreen');
     if (!screen) return;
@@ -162,6 +189,8 @@ export function initializeNexus(target: Window): () => void {
     const cfg = getConfig();
     const playBtn = $('playNexus');
     if (playBtn) playBtn.onclick = open;
+    const localBtn = $('nexusPlayLocal');
+    if (localBtn) localBtn.onclick = () => launchLocal();
     const launchBtn = $('nexusLaunch');
     if (launchBtn) launchBtn.onclick = () => void launch();
     const backBtn = $('nexusBack');
@@ -175,6 +204,8 @@ export function initializeNexus(target: Window): () => void {
           target.confirm('Fechar o Nexus? Em uma partida PvP, a desconexão pode causar derrota.')
         ) {
           stop();
+          const localButton = $('nexusPlayLocal');
+          if (localButton) localButton.hidden = false;
         }
       };
     }

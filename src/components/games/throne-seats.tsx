@@ -4,9 +4,19 @@ import type { ThroneSeatsSnapshot } from '../../types/throne-seats';
 
 const names = { cetro: 'Cetro', chave: 'Chave', lamina: 'Lâmina', mascara: 'Máscara' };
 
-function PlayerDetails({ player: p, local }: { player: ThronePublicPlayer; local: boolean }) {
-  const cap = Math.max(3, p.influence);
+function PlayerDetails({
+  player: p,
+  local,
+  maxInfluence,
+}: {
+  player: ThronePublicPlayer;
+  local: boolean;
+  maxInfluence: number;
+}) {
+  const cap = Math.max(maxInfluence, p.influence);
   const slots = Array.from({ length: cap }, (_, i) => i);
+  const pairs = Math.min(p.totalCrowns, p.totalShadows);
+  const prestige = p.totalCrowns + p.totalShadows + 2 * pairs;
   const influenceTip =
     p.influence >= 3
       ? `Influência ${p.influence}/${cap}: pode usar Sigilo (1), Manobra +3/-3 (2) ou Coringa (3).`
@@ -18,38 +28,42 @@ function PlayerDetails({ player: p, local }: { player: ThronePublicPlayer; local
   return (
     <>
       <div className="player-name">
-        <span>{p.name}</span>
-        <small>{p.ai ? 'IA' : local ? 'VOCÊ' : 'ONLINE'}</small>
+        <span title={p.name}>{p.name}</span>
+        <small className={local ? 'badge-local' : p.ai ? 'badge-ai' : 'badge-online'}>
+          {p.ai ? 'IA' : local ? 'VOCÊ' : 'ONLINE'}
+        </small>
       </div>
       <div className="score-board">
-        <div className="score-tile crown-score">
+        <div className="score-tile crown-score" title={`Coroas totais: ${p.totalCrowns}`}>
           <span className="score-icon">♛</span>
           <div>
             <small>COROAS</small>
             <strong>{p.totalCrowns}</strong>
           </div>
         </div>
-        <div className="score-tile shadow-score">
+        <div className="score-tile shadow-score" title={`Sombras totais: ${p.totalShadows}`}>
           <span className="score-icon">☾</span>
           <div>
             <small>SOMBRAS</small>
             <strong>{p.totalShadows}</strong>
           </div>
         </div>
-        <div className="prestige-score">
-          <small>PRESTÍGIO ATUAL</small>
-          <strong>
-            {p.totalCrowns + p.totalShadows + 2 * Math.min(p.totalCrowns, p.totalShadows)}
-          </strong>
+        <div
+          className="prestige-score"
+          title={`Prestígio = ${p.totalCrowns} Coroas + ${p.totalShadows} Sombras + 2×${pairs} pares = ${prestige}`}
+        >
+          <small>PRESTÍGIO</small>
+          <strong>{prestige}</strong>
+          <em className="pairs-chip">{pairs === 1 ? '1 par' : `${pairs} pares`}</em>
         </div>
       </div>
       <div
-        className={`influence-meter ${p.influence >= 2 ? 'ready' : ''}`}
+        className={`influence-meter ${p.influence >= 2 ? 'ready' : ''} ${p.influence >= 3 ? 'coringa-ready' : ''}`}
         data-tooltip={influenceTip}
         tabIndex={0}
       >
         <span className="influence-mark">✦</span>
-        <span>INFLUÊNCIA</span>
+        <span className="influence-label">INFLUÊNCIA</span>
         <span className="influence-pips">
           {slots.map((i) => (
             <i key={i} className={`influence-pip ${i < p.influence ? 'on' : ''}`} />
@@ -103,12 +117,19 @@ export function ThroneSeatContents({
   panels: readonly HTMLElement[];
   coins: HTMLElement;
 }) {
+  const maxInfluence = s.maxInfluence ?? 3;
   return (
     <>
       {panels.map((host, id) =>
         createPortal(
           <>
-            {s.players[id] && <PlayerDetails player={s.players[id]} local={id === s.localSeat} />}
+            {s.players[id] && (
+              <PlayerDetails
+                player={s.players[id]}
+                local={id === s.localSeat}
+                maxInfluence={maxInfluence}
+              />
+            )}
             {/* The effects owner writes only inside this stable, empty host. */}
             <div
               id={`playerEffects${id}`}
@@ -122,7 +143,7 @@ export function ThroneSeatContents({
       )}
       {createPortal(
         s.players.map((p) => {
-          const cap = Math.max(3, p.influence);
+          const cap = Math.max(maxInfluence, p.influence);
           return (
             <div
               key={p.id}

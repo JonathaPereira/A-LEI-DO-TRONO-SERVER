@@ -9,22 +9,35 @@ const ROWS: Record<ThemeId, number[]> = {
   tales: [0, 246, 486, 733, 983, 1227, 1536],
   monsters: [0, 240, 479, 720, 958, 1204, 1536],
   myths: [0, 247, 485, 706, 947, 1202, 1536],
+  brasil: [0, 288, 576, 864, 1152, 1440, 1728],
+  fantasy: [0, 288, 576, 864, 1152, 1440, 1728],
+  science: [0, 288, 576, 864, 1152, 1440, 1728],
 };
 export function Portrait({ id }: { id: string }) {
   const c = getCard(id),
+    theme = THEMES[c.theme],
     r = Math.floor(c.position / 4),
-    top = ROWS[c.theme][r];
+    top = ROWS[c.theme][r],
+    sheetHeight = ROWS[c.theme][6],
+    href = theme.localArt
+      ? `/assets/similo/${c.theme}.webp`
+      : `https://similo-mn.surge.sh/v1/${c.theme}.webp`;
   return (
-    <div className={styles.art} style={{ '--accent': THEMES[c.theme].color } as CSSProperties}>
+    <div
+      className={styles.art}
+      data-theme={c.theme}
+      style={{ '--accent': theme.color } as CSSProperties}
+    >
       <svg
         viewBox={`${(c.position % 4) * 256} ${top} 256 ${ROWS[c.theme][r + 1] - top}`}
         preserveAspectRatio="xMidYMid slice"
         aria-hidden="true"
       >
-        <image href={`https://similo-mn.surge.sh/v1/${c.theme}.webp`} width="1024" height="1536" />
+        <image href={href} width="1024" height={sheetHeight} />
       </svg>
+      <span className={styles.cardFrame} aria-hidden="true" />
       <span className={styles.caption}>
-        <small>{THEMES[c.theme].name}</small>
+        <small>{theme.name}</small>
         <strong>{c.name}</strong>
       </span>
     </div>
@@ -167,21 +180,32 @@ export function Modal({
 export function DeckPicker({
   label,
   description,
+  stepBadge,
+  whoUses,
   selected,
   onChange,
   disabled = false,
 }: {
   label: string;
   description: string;
+  stepBadge?: string;
+  whoUses?: string;
   selected: ThemeId[];
   onChange: (v: ThemeId[]) => void;
   disabled?: boolean;
 }) {
   const primary = selected[0] || 'animals';
   const secondary = selected[1] || '';
+  const totalCards = selected.length * 24;
   return (
     <fieldset className={styles.deckPicker} disabled={disabled}>
       <legend>{label}</legend>
+      {(stepBadge || whoUses) && (
+        <div className={styles.deckMeta}>
+          {stepBadge && <span className={styles.deckBadge}>{stepBadge}</span>}
+          {whoUses && <span className={styles.deckWho}>{whoUses}</span>}
+        </div>
+      )}
       <p>{description}</p>
       <div className={styles.deckFields}>
         <label>
@@ -218,7 +242,10 @@ export function DeckPicker({
         </label>
       </div>
       <output className={styles.deckSummary}>
-        {selected.map((theme) => THEMES[theme].name).join(' + ')}
+        <span>
+          {selected.map((theme) => THEMES[theme].name).join(' + ')} · {totalCards} cartas
+        </span>
+        <small>{selected.map((theme) => THEMES[theme].description).join(' · ')}</small>
       </output>
     </fieldset>
   );

@@ -209,7 +209,8 @@ test('game mute prevents synthesis; per-game gains and saved values remain indep
   assert.equal(context.sources.length, 0);
   f.owner.setGameVolume('azul', 20);
   f.owner.playSfx('azul-place');
-  assert.equal(context.sources.length, 2);
+  const placedSources = context.sources.length;
+  assert(placedSources >= 3, 'azul-place uses multi-layered ceramic synthesis');
   f.owner.setGameVolume('azul', 50);
   const bus = context.nodes.find((node) => node.gain?.calls.some((call) => call[0] === 'target'));
   assert.deepEqual(bus.gain.calls.at(-1), ['target', 0.5, 0, 0.02]);
@@ -217,7 +218,7 @@ test('game mute prevents synthesis; per-game gains and saved values remain indep
   assert.equal(f.values.get('mnGameVolume:azul'), '50');
   f.owner.setSfxEnabled(false);
   f.owner.playSfx('crown');
-  assert.equal(context.sources.length, 2);
+  assert.equal(context.sources.length, placedSources);
   await f.owner.dispose();
 });
 test('volume and track updates publish immutable state, matching compatibility events and saved keys', async () => {
@@ -321,6 +322,27 @@ test('Similo effects use the shared context, honor global/per-game mute and rele
   const count = context.sources.length;
   f.owner.setSfxEnabled(false);
   f.owner.playSfx('similo-card');
+  assert.equal(context.sources.length, count);
+  await f.owner.dispose();
+  assert(context.sources.every((s) => s.disconnects === 1));
+});
+test('Ticket to Ride effects use the shared context, honor mute and release their own sources', async () => {
+  const f = fixture();
+  await f.owner.ensureAudio();
+  const context = f.contexts[0];
+  f.owner.setGameVolume('ticket-to-ride', 0);
+  f.owner.playSfx('ttr-wagon');
+  assert.equal(context.sources.length, 0);
+  f.owner.setGameVolume('ticket-to-ride', 75);
+  for (const kind of ['ttr-wagon', 'ttr-route-done', 'ttr-card', 'ttr-ticket', 'ttr-turn']) {
+    const before = context.sources.length;
+    f.owner.playSfx(kind);
+    assert(context.sources.length > before, kind);
+  }
+  assert.equal(f.contexts.length, 1);
+  const count = context.sources.length;
+  f.owner.setSfxEnabled(false);
+  f.owner.playSfx('ttr-card');
   assert.equal(context.sources.length, count);
   await f.owner.dispose();
   assert(context.sources.every((s) => s.disconnects === 1));

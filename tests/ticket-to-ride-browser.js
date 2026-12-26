@@ -91,9 +91,30 @@ test(
       for (const page of [a, b]) {
         await expect(page.locator('#ticketToRideChoice')).toBeVisible();
         await expect(page.locator('#ticketToRideKeep')).toBeDisabled();
+        const lateral = await page.evaluate(() => {
+          const choice = document.querySelector('#ticketToRideChoice').getBoundingClientRect();
+          const map = document.querySelector('.tr-map-wrap').getBoundingClientRect();
+          return {
+            choiceRight: choice.right,
+            mapLeft: map.left,
+            guides: document.querySelectorAll('.tr-ticket-route-guide').length,
+            pins: document.querySelectorAll('.tr-guide-pin').length,
+            labels: document.querySelectorAll('.tr-guide-label').length,
+          };
+        });
+        assert(
+          lateral.choiceRight <= lateral.mapLeft + 2,
+          'destination ticket selection must stay on the side without covering the map: ' +
+            JSON.stringify(lateral),
+        );
+        assert(lateral.guides >= 1 && lateral.pins >= 2 && lateral.labels >= 2);
         await page.locator('.tr-ticket-option input').nth(0).check();
         await expect(page.locator('#ticketToRideKeep')).toBeDisabled();
         await page.locator('.tr-ticket-option input').nth(1).check();
+        if (page === a) {
+          await page.locator('.tr-ticket-option').nth(1).hover();
+          await page.screenshot({ path: out + '/ticket-selection.png' });
+        }
         await page.locator('#ticketToRideKeep').click();
         await expect(page.locator('#ticketToRideChoice')).toHaveCount(0);
       }

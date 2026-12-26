@@ -18,6 +18,7 @@ export function TicketToRideScreen() {
           <strong id="ticketToRideStatus" role="status">
             ESTAÇÃO M&amp;N
           </strong>
+          <span className="tr-audio-slot" data-game-audio-slot="" />
           <button id="ticketToRideFullscreen" className="tr-button" type="button">
             Tela cheia
           </button>

@@ -1006,6 +1006,21 @@ export function createThroneService({
           }),
           false
         );
+      if (
+        g.plays.length === 0 &&
+        g.decree?.id === 'sucessao' &&
+        g.previousWinningSuit &&
+        declaredSuit === g.previousWinningSuit
+      )
+        return (
+          sendToSeat(room, seat, {
+            type: 'error',
+            code: 'BAD_DECLARATION',
+            message:
+              'Sob Sucessão, o Coringa não pode abrir declarando o naipe vencedor da vaza anterior.',
+          }),
+          false
+        );
       if (g.plays.length === 0) g.declaredLeadSuit = declaredSuit;
       p.influence -= 3;
     } else if (hidden) {
@@ -1106,7 +1121,7 @@ export function createThroneService({
       });
       broadcastLog(
         room,
-        `<strong>Influência:</strong> ${p.name} usou <strong>${influenceLabel(play)}</strong>${declaredSuit ? ` (${suitName(declaredSuit)})` : ''}.`,
+        `Influência: ${p.name} usou ${influenceLabel(play)}${declaredSuit ? ` (${suitName(declaredSuit)})` : ''}.`,
       );
     }
     broadcastGameEvent(room, {
@@ -1616,7 +1631,7 @@ export function createThroneService({
         });
         broadcastLog(
           room,
-          `<strong>${leaving.name}</strong> ${reason === 'disconnect' ? 'se desconectou' : 'deixou a sala'}. <strong>${gp.name}</strong> assumiu o assento.`,
+          `${leaving.name} ${reason === 'disconnect' ? 'se desconectou' : 'deixou a sala'}. ${gp.name} assumiu o assento.`,
         );
         broadcastGameState(room);
         if (room.game.turn === leaving.seat && room.game.phase === 'await-play') {

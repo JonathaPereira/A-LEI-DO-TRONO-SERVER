@@ -23,6 +23,7 @@ export function initializeTabletopAudio(target: Window): () => void {
       ['splendor', 'splendorScreen'],
       ['love-letter', 'loveLetterScreen'],
       ['similo', 'similoScreen'],
+      ['ticket-to-ride', 'ticketToRideScreen'],
     ] as const
   ).map(([key, id]) => {
     const screen = doc.getElementById(id);

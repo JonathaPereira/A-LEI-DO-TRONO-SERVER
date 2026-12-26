@@ -1,0 +1,106 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const D = require('../public/atalaia/data.js');
+const E = require('../public/atalaia/engine.js');
+
+test('Atalaia v2 catalog exposes 8 towers, 16 evolutions, 4 elemental combos, 22 cards, 5 maps and 9 talents', () => {
+  assert.equal(D.TOWERS.length, 8);
+  let evoCount = 0;
+  for (const t of D.TOWERS) {
+    assert.ok(t.evolutions.A && t.evolutions.B, `Missing evolutions on ${t.id}`);
+    evoCount += 2;
+  }
+  assert.equal(evoCount, 16);
+  assert.equal(Object.keys(D.SYNERGIES).length, 4);
+  assert.equal(D.SPELL_CARDS.length, 8);
+  assert.equal(D.RELIC_CARDS.length, 14);
+  assert.equal(D.MAPS.length, 5);
+  assert.equal(D.TALENTS.length, 9);
+});
+
+test('Atalaia v2 tower placement, Lv.1->3 upgrades, Tier-4 branching evolution and sell refund', () => {
+  const eng = E.createEngine({ mapId: 'forest', mode: 'chronicle', seed: 101 });
+  eng.state.gold = 2000;
+  const placed = eng.placeTower(0, 'ballista');
+  assert.equal(placed.ok, true);
+  assert.equal(placed.tower.level, 1);
+
+  assert.equal(eng.upgradeTower(placed.tower.id).ok, true);
+  assert.equal(placed.tower.level, 2);
+  assert.equal(eng.upgradeTower(placed.tower.id).ok, true);
+  assert.equal(placed.tower.level, 3);
+  assert.equal(eng.upgradeTower(placed.tower.id).ok, false);
+
+  const evolved = eng.evolveTower(placed.tower.id, 'A');
+  assert.equal(evolved.ok, true);
+  assert.equal(placed.tower.level, 4);
+  assert.equal(placed.tower.evolution, 'A');
+  const stats = eng.computeTowerStats(placed.tower);
+  assert.equal(stats.armorPierce, 1.0);
+
+  const goldBefore = eng.state.gold;
+  const sold = eng.sellTower(placed.tower.id);
+  assert.equal(sold.ok, true);
+  assert.equal(eng.state.gold, goldBefore + sold.refund);
+  assert.equal(eng.state.pads[0].towerId, null);
+});
+
+test('Atalaia v2 elemental synergy combos, active spell cards, wave clear and tribute draft work deterministically', () => {
+  const eng = E.createEngine({ mapId: 'forest', mode: 'chronicle', seed: 42 });
+  eng.state.gold = 2500;
+  // Place Frost + Flame + Ballista near entrance for Thermal Shatter combo!
+  assert.equal(eng.placeTower(0, 'frost').ok, true);
+  assert.equal(eng.placeTower(1, 'flame').ok, true);
+  assert.equal(eng.placeTower(2, 'ballista').ok, true);
+  assert.equal(eng.placeTower(3, 'tesla').ok, true);
+
+  assert.equal(eng.state.hand.length, 4);
+  assert.equal(eng.startNextWave(false).ok, true);
+
+  // Advance simulation through waves 1 and 2
+  let sawCombo = false;
+  let playedCard = false;
+  for (let i = 0; i < 3600; i++) {
+    eng.step(0.05);
+    const evs = eng.drainEvents();
+    if (evs.some((ev) => ev.type === 'synergy')) sawCombo = true;
+    if (!playedCard && eng.state.enemies.length >= 2 && eng.state.mana >= 5) {
+      const target = eng.state.enemies[0];
+      const res = eng.playCard(0, target.x, target.y);
+      assert.equal(res.ok, true);
+      assert.equal(eng.state.hand.length, 4);
+      playedCard = true;
+    }
+    if (eng.state.pendingTribute) {
+      assert.equal(eng.state.pendingTribute.length, 3);
+      const pick = eng.chooseTribute(eng.state.pendingTribute[0].id);
+      assert.equal(pick.ok, true);
+      assert.equal(eng.state.relics.length, 1);
+      break;
+    }
+    if (!eng.state.waveActive && eng.state.wave === 1) {
+      const early = eng.startNextWave(true);
+      assert.equal(early.ok, true);
+      assert(early.bonusGold > 0);
+    }
+  }
+
+  assert.equal(playedCard, true);
+  assert(eng.state.kills >= 12, `Expected kills >= 12, got ${eng.state.kills}`);
+  assert.equal(eng.state.relics.length, 1, 'Expected Tribute Relic draft after wave 2');
+  assert.equal(sawCombo, true, 'Expected Thermal Shatter elemental combo to trigger');
+});
+
+test('Atalaia v2 endless mode applies dynamic mutators and awards crystal shards on defeat', () => {
+  const eng = E.createEngine({ mapId: 'eclipse', mode: 'endless', seed: 77, talents: { grd_shards: 2 } });
+  const w3 = D.buildWave(3, eng.state.map, 'endless');
+  assert.ok(w3.mutator, 'Wave 3 in endless mode should have a dynamic mutator');
+
+  // Let wave 1 & bosses breach crystal to verify defeat + shards calculation
+  eng.state.crystalHp = 1;
+  eng.startNextWave(false);
+  for (let i = 0; i < 1500 && eng.state.status === 'playing'; i++) eng.step(0.05);
+  assert.equal(eng.state.status, 'defeat');
+  assert(eng.state.shardsEarned >= 15, `Expected shardsEarned >= 15, got ${eng.state.shardsEarned}`);
+});

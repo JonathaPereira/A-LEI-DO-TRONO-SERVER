@@ -83,6 +83,15 @@ export function readThroneLocalHand(value: unknown, demo: boolean): ThroneHandCo
     value.decreeName.length > 100
   )
     throw invalid();
+  const forbiddenLeadSuit =
+    value.forbiddenLeadSuit == null
+      ? null
+      : typeof value.forbiddenLeadSuit === 'string' &&
+          ['cetro', 'chave', 'lamina', 'mascara'].includes(value.forbiddenLeadSuit)
+        ? (value.forbiddenLeadSuit as ThroneHandContext['forbiddenLeadSuit'])
+        : (() => {
+            throw invalid();
+          })();
   return freezeGame({
     you: 0,
     round: integer(value.round, 1, 3),
@@ -97,6 +106,7 @@ export function readThroneLocalHand(value: unknown, demo: boolean): ThroneHandCo
     hiddenLegal,
     coringaLegal,
     opening,
+    ...(forbiddenLeadSuit ? { forbiddenLeadSuit } : {}),
     automaticReserve,
     canUseInfluence,
     canUseManeuver,

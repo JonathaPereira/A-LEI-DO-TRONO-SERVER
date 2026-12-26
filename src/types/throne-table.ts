@@ -6,6 +6,7 @@ export type ThroneCourtState = Pick<
   | 'trick'
   | 'phase'
   | 'currentLaw'
+  | 'usurpedLaw'
   | 'lawUsage'
   | 'trump'
   | 'declaredLeadSuit'

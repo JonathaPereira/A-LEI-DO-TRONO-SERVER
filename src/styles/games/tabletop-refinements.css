@@ -1,63 +1,115 @@
 @scope (#gameSurface) {
-  /* Center tiles are physical pieces, collected into one selectable group per color. */
+  /* Stable Azul market: factories keep fixed size/position regardless of center tile count. */
+  .az-market-ring {
+    display: flex !important;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    align-content: flex-start;
+    gap: 10px;
+    aspect-ratio: auto !important;
+    max-width: 580px !important;
+    width: 100%;
+    margin: 8px auto !important;
+  }
+  .az-market-ring .az-factory {
+    position: relative !important;
+    inset: auto !important;
+    left: auto !important;
+    top: auto !important;
+    transform: none !important;
+    flex: 0 0 auto;
+    width: clamp(84px, 18%, 102px) !important;
+    aspect-ratio: 1;
+  }
+  .az-market-ring[data-factories='7'] .az-factory {
+    width: clamp(82px, 21.5%, 98px) !important;
+  }
+  .az-market-ring[data-factories='9'] .az-factory {
+    width: clamp(80px, 17.5%, 94px) !important;
+  }
+  .az-market-ring .az-center {
+    position: static !important;
+    inset: auto !important;
+    transform: none !important;
+    flex: 1 0 100%;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 98px !important;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 16px !important;
+    padding: 11px 14px !important;
+    box-sizing: border-box;
+    border-style: solid;
+  }
   .az-center-tiles {
+    width: 100%;
     max-height: none !important;
     overflow: visible !important;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 7px !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    padding: 2px;
   }
   .az-center-tiles .az-center-group {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 3px;
-    padding: 5px !important;
-    border: 1px solid #b4976955;
-    border-radius: 7px;
+    padding: 4px 5px !important;
+    border: 1px solid #b4976966;
+    border-radius: 8px;
     max-width: 100%;
     box-sizing: border-box;
-    background: #fff5d516;
+    background: #fff7df52;
   }
-  .az-center-tiles .az-center-group .az-tile {
-    width: 25px !important;
-    height: 25px !important;
-    flex: 0 0 25px;
+  .az-center-tiles .az-center-group .az-tile,
+  .az-center-tiles > .az-tile {
+    width: 24px !important;
+    height: 24px !important;
+    flex: 0 0 24px;
+  }
+  .az-market-ring.az-market-expanded .az-center-tiles {
+    gap: 5px !important;
+  }
+  .az-market-ring.az-market-expanded .az-center-tiles .az-center-group {
+    padding: 3px 4px !important;
+    gap: 2px;
+  }
+  .az-market-ring.az-market-expanded .az-center-tiles .az-center-group .az-tile,
+  .az-market-ring.az-market-expanded .az-center-tiles > .az-tile {
+    width: 21px !important;
+    height: 21px !important;
+    flex: 0 0 21px;
   }
   .az-center-tiles .az-center-group.selected {
     outline: 2px solid #f4c768;
-    background: #ffdf8540;
+    background: #ffdf8555;
   }
-  .az-market-ring.az-market-expanded {
-    display: grid !important;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 12px;
-    aspect-ratio: auto !important;
-  }
-  .az-market-ring.az-market-expanded .az-factory {
-    position: relative !important;
-    inset: auto !important;
-    transform: none !important;
-    width: 100% !important;
-  }
-  .az-market-ring.az-market-expanded .az-center {
-    position: static !important;
-    inset: auto !important;
-    transform: none !important;
-    grid-column: 1/-1;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    border-radius: 16px !important;
-    width: 100% !important;
-    height: auto !important;
-    min-height: 80px !important;
-    padding: 14px !important;
-    box-sizing: border-box;
-  }
-  .az-market-expanded .az-center-tiles {
-    width: 100%;
-    justify-content: flex-start !important;
-    flex-wrap: wrap;
+  @media (orientation: landscape) and (max-height: 800px) {
+    .az-market-ring {
+      gap: 7px;
+      margin: 4px auto !important;
+    }
+    .az-market-ring .az-factory {
+      width: clamp(80px, 16.5%, 90px) !important;
+    }
+    .az-market-ring[data-factories='7'] .az-factory {
+      width: clamp(80px, 20%, 88px) !important;
+    }
+    .az-market-ring[data-factories='9'] .az-factory {
+      width: clamp(80px, 16.5%, 86px) !important;
+    }
+    .az-market-ring .az-center {
+      min-height: 82px !important;
+      padding: 8px 12px !important;
+    }
   }
   .az-score-flight {
     position: fixed;
@@ -94,95 +146,648 @@
       box-shadow: 0 0 7px #ffe1a266;
       filter: brightness(1);
     }
-  } /* Per-color purchase power: permanent card discount + consumable chip. */
+  }
+
+  /* Splendor Renaissance Bank Medallions & Merchant Ledger HUD (central market untouched). */
+  .sp-chip {
+    border: 2.5px solid #efe1be !important;
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, var(--gem), black 42%),
+      inset 0 0 0 4px #ffffff30,
+      inset 0 -3px 6px #00000045,
+      0 3px 0 color-mix(in srgb, var(--gem), black 48%),
+      0 5px 8px #00000066 !important;
+    background:
+      radial-gradient(circle at 32% 22%, #ffffff66 0, transparent 36%),
+      radial-gradient(
+        circle at 50% 45%,
+        color-mix(in srgb, var(--gem), white 18%) 0%,
+        var(--gem) 52%,
+        color-mix(in srgb, var(--gem), black 42%) 100%
+      ) !important;
+  }
+  .sp-chip::before {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    border-radius: 50%;
+    border: 1.5px dashed #fff3d266;
+    pointer-events: none;
+  }
+  .sp-gem-0.sp-chip {
+    border-color: #d8cdb0 !important;
+    box-shadow:
+      inset 0 0 0 2px #7c858e88,
+      inset 0 0 0 4px #ffffff88,
+      0 3px 0 #7f8384,
+      0 5px 8px #0006 !important;
+  }
+  .sp-gem-5.sp-chip {
+    border-color: #ffebb0 !important;
+    background:
+      radial-gradient(circle at 30% 22%, #fff8d4 0, transparent 38%),
+      radial-gradient(circle at 50% 48%, #f3cd67 0%, #c89128 58%, #6d470d 100%) !important;
+  }
+
+  /* Renaissance Velvet Gem Treasury (Bank) */
+  .sp-bank {
+    position: relative;
+    padding: 10px 6px 10px !important;
+    border-radius: 16px !important;
+    border: 1px solid #c9a76866 !important;
+    background:
+      radial-gradient(ellipse at 50% 0%, #5b3b4244, transparent 58%),
+      linear-gradient(180deg, #1d161df2, #121018f5) !important;
+    box-shadow:
+      inset 0 1px 0 #f4dc9e33,
+      inset 0 0 18px #00000055,
+      0 8px 20px #00000044;
+    transition:
+      border-color 0.2s,
+      box-shadow 0.2s;
+  }
+  .sp-bank.sp-bank-mine {
+    border-color: #e6c17399 !important;
+    box-shadow:
+      inset 0 1px 0 #ffe7a855,
+      inset 0 0 20px #00000044,
+      0 0 18px #d8ae5d22,
+      0 8px 20px #0000004d;
+  }
+  .sp-bank header {
+    gap: 2px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #d5b4732e;
+  }
+  .sp-bank header .sp-eyebrow {
+    font-family: Georgia, serif;
+    font-size: 8px !important;
+    letter-spacing: 0.16em;
+    color: #f2d493;
+  }
+  .sp-bank header small {
+    display: block !important;
+    font-size: 7.5px !important;
+    line-height: 1.3;
+    color: #cfc1ae;
+  }
+  .sp-bank.sp-bank-picking header small {
+    color: #ffe29a;
+    font-weight: 600;
+  }
+  .sp-bank-tokens {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px !important;
+    padding: 12px 0 4px !important;
+  }
+  .sp-bank-token {
+    padding: 2px 2px 7px !important;
+    border-radius: 12px;
+    transition:
+      transform 0.18s ease,
+      opacity 0.18s ease,
+      filter 0.18s ease;
+  }
+  .sp-bank-token:disabled {
+    filter: saturate(0.92);
+    opacity: 1;
+  }
+  .sp-bank-token:hover:not(:disabled) {
+    transform: translateY(-4px) scale(1.05);
+  }
+  .sp-bank-token:hover:not(:disabled) .sp-chip {
+    filter: brightness(1.12);
+  }
+  .sp-bank-token.selected {
+    transform: translateY(-5px) scale(1.06);
+    filter: none;
+  }
+  .sp-bank-token.selected .sp-chip {
+    outline: 2px solid #ffe49c;
+    outline-offset: 2px;
+    filter: brightness(1.16);
+  }
+  .sp-bank-token.sp-bank-dim {
+    opacity: 0.44;
+    filter: saturate(0.65);
+  }
+  .sp-bank-token.sp-bank-empty .sp-chip {
+    opacity: 0.32;
+    filter: grayscale(0.85);
+    border-color: #7d746666 !important;
+    box-shadow: inset 0 2px 8px #00000099 !important;
+  }
+  /* Physical ceramic coin stack height by remaining pile size */
+  .sp-bank-token[data-stack='4'] .sp-chip {
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, var(--gem), black 42%),
+      inset 0 0 0 4px #ffffff30,
+      0 2px 0 #e6d3a7,
+      0 4px 0 color-mix(in srgb, var(--gem), black 52%),
+      0 6px 0 #d4be8e,
+      0 8px 0 color-mix(in srgb, var(--gem), black 60%),
+      0 11px 11px #00000077 !important;
+  }
+  .sp-bank-token[data-stack='3'] .sp-chip {
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, var(--gem), black 42%),
+      inset 0 0 0 4px #ffffff30,
+      0 2px 0 #e6d3a7,
+      0 4px 0 color-mix(in srgb, var(--gem), black 52%),
+      0 6px 0 #c7b082,
+      0 8px 9px #0000006b !important;
+  }
+  .sp-bank-token[data-stack='2'] .sp-chip {
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, var(--gem), black 42%),
+      inset 0 0 0 4px #ffffff30,
+      0 2px 0 #dcc89d,
+      0 4px 0 color-mix(in srgb, var(--gem), black 52%),
+      0 6px 8px #00000066 !important;
+  }
+  .sp-bank-token[data-stack='1'] .sp-chip {
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, var(--gem), black 42%),
+      inset 0 0 0 4px #ffffff30,
+      0 2px 0 color-mix(in srgb, var(--gem), black 55%),
+      0 4px 6px #00000055 !important;
+  }
+  .sp-bank .sp-chip {
+    width: 42px !important;
+    height: 42px !important;
+  }
+  .sp-bank .sp-chip b {
+    font-family: Georgia, serif;
+    font-size: 19px !important;
+  }
+  .sp-token-selected {
+    top: -5px !important;
+    right: -3px !important;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 4px !important;
+    display: grid;
+    place-items: center;
+    font-size: 10px !important;
+    font-weight: 800;
+    background: linear-gradient(145deg, #ffe9a8, #c89438) !important;
+    border: 1.5px solid #fff7db !important;
+    color: #241709 !important;
+    box-shadow: 0 2px 6px #00000088;
+    z-index: 2;
+  }
+  .sp-double-hint {
+    position: absolute;
+    bottom: 0;
+    left: 2px;
+    padding: 1px 4px;
+    border-radius: 999px;
+    background: #231910eb;
+    border: 1px solid #f0c973;
+    color: #ffe7a6;
+    font: 750 8px/1.1 var(--ui-font);
+    letter-spacing: 0.03em;
+    box-shadow: 0 2px 5px #0008;
+    z-index: 2;
+  }
+  .sp-gold-tag {
+    margin-top: 9px;
+    font: 700 6.5px/1 var(--ui-font);
+    letter-spacing: 0.14em;
+    color: #f0ce7c;
+    opacity: 0.92;
+  }
+  .sp-bank-quick {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #d5b47333;
+  }
+  .sp-bank-confirm {
+    flex: 1;
+    min-width: 0;
+    padding: 5px 4px;
+    border-radius: 7px;
+    border: 1px solid #e6c274;
+    background: linear-gradient(145deg, #e5c374, #a87b32);
+    color: #20150b;
+    font: 750 9px/1.1 var(--ui-font);
+    cursor: pointer;
+    box-shadow: 0 2px 6px #0006;
+    transition:
+      transform 0.15s,
+      filter 0.15s,
+      box-shadow 0.15s;
+  }
+  .sp-bank-confirm:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+  }
+  .sp-bank-confirm.sp-bank-ready {
+    box-shadow:
+      0 0 12px #f2ca7466,
+      0 2px 6px #0006;
+  }
+  .sp-bank-clear {
+    flex: none;
+    width: 20px;
+    height: 22px;
+    padding: 0;
+    border-radius: 6px;
+    border: 1px solid #9c866466;
+    background: #271e26;
+    color: #e6d1ae;
+    font: 700 12px/1 var(--ui-font);
+    cursor: pointer;
+  }
+  .sp-bank-clear:hover {
+    background: #3b2d38;
+    color: #fff2d6;
+  }
+
+  /* Interactive picked chips in Action Bar */
+  .sp-picked-pill {
+    position: relative;
+    display: inline-flex;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    border-radius: 50%;
+    transition: transform 0.15s;
+  }
+  .sp-picked-pill:hover {
+    transform: translateY(-2px) scale(1.08);
+  }
+  .sp-picked-pill:hover .sp-gem {
+    outline: 1.5px solid #ff9d8a;
+    outline-offset: 1px;
+  }
+  .sp-take-ready {
+    box-shadow:
+      0 0 0 1px #fff0c255,
+      0 0 16px #eab95b55 !important;
+  }
+
+  /* Merchant Table Layout & Thematic Coins/Cards Ledger */
+  .sp-table {
+    display: grid;
+    max-width: 1520px;
+    margin: auto;
+    align-items: start;
+    grid-template-columns: 268px minmax(0, 1fr) 178px;
+    gap: 12px;
+  }
+  .sp-side {
+    grid-template-columns: 74px minmax(0, 1fr) !important;
+    gap: 10px !important;
+  }
+  .sp-players {
+    grid-column: 1;
+    grid-row: 2;
+    display: grid;
+    align-content: start;
+    gap: 7px;
+    min-width: 0;
+  }
+  .sp-players .sp-opponents {
+    display: contents;
+  }
+  .sp-players .sp-player {
+    display: block;
+    grid-column: auto;
+    grid-row: auto;
+    padding: 8px 9px 7px;
+    min-width: 0;
+    border-radius: 12px;
+    border: 1px solid #b898624d;
+    background:
+      radial-gradient(ellipse at 10% 0%, #3a4a5e44, transparent 58%),
+      linear-gradient(155deg, #1d2533f2, #121722f5);
+    box-shadow:
+      inset 0 1px 0 #f6e1b21f,
+      0 4px 12px #00000044;
+    transition:
+      border-color 0.2s,
+      box-shadow 0.2s;
+  }
+  .sp-players .sp-player.sp-self {
+    border-color: #d6b26f7a;
+    background:
+      radial-gradient(ellipse at 12% 0%, #4b47314a, transparent 62%),
+      linear-gradient(155deg, #212a38f5, #141a26f7);
+  }
+  .sp-players .sp-player.sp-player-active {
+    border-color: #f3cd7a;
+    box-shadow:
+      inset 3px 0 0 #f3cd7a,
+      inset 0 1px 0 #ffe9b533,
+      0 0 16px #eab95b2a,
+      0 5px 14px #00000055;
+  }
+  .sp-players .sp-player > header {
+    margin-bottom: 6px;
+    gap: 6px;
+    min-height: 24px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid #d5b47329;
+  }
+  .sp-player-id {
+    min-width: 0;
+    flex: 1;
+  }
+  .sp-players .sp-player > header strong {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-family: Georgia, serif;
+    font-size: 11.5px;
+    letter-spacing: 0.02em;
+    color: #f8ecd2;
+  }
+  .sp-self-tag {
+    font: 700 7px/1 var(--ui-font);
+    font-style: normal;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 2px 5px;
+    border-radius: 999px;
+    background: #d8b2632b;
+    border: 1px solid #e4c17566;
+    color: #f6db97;
+    flex: none;
+  }
+  .sp-players .sp-player > header small {
+    display: none;
+  }
+  .sp-player-badges {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+  }
+  .sp-cap-pill,
+  .sp-noble-pill {
+    font: 700 8px/1 var(--ui-font);
+    padding: 3px 5px;
+    border-radius: 999px;
+    border: 1px solid #9fb3bd44;
+    background: #0d141ee0;
+    color: #cfdae0;
+    letter-spacing: 0.03em;
+  }
+  .sp-tokens-high .sp-cap-pill {
+    border-color: #e6b35c99;
+    color: #ffd98d;
+    background: #302214e6;
+  }
+  .sp-cap-pill.sp-cap-full {
+    border-color: #e87b64cc;
+    color: #ffc1b0;
+    background: #3d1b1ae8;
+  }
+  .sp-noble-pill {
+    border-color: #e2bd6d77;
+    background: #2f2419e6;
+    color: #ffe39c;
+  }
+  .sp-players .sp-score {
+    width: 26px;
+    height: 26px;
+    font-size: 15px;
+    border: 1.5px solid #e7c272;
+    color: #fff0c2;
+    background: radial-gradient(circle at 30% 25%, #6e4e27, #2b1d12);
+    box-shadow:
+      inset 0 0 0 2px #1a120c,
+      0 2px 5px #0007;
+  }
+
+  /* Vertical Gem-Column Jeweler's Ledger */
   .sp-player .sp-inventory.sp-purchasing-power,
   .sp-self .sp-inventory.sp-purchasing-power {
     display: block !important;
-    padding: 9px !important;
-    border: 1px solid #bba47b55;
-    border-radius: 10px;
-    background: #101b2466;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
     min-width: 0;
   }
-  .sp-resource-colors {
+  .sp-players :is(.sp-inventory-title, .sp-resource-name, .sp-resource-plus) {
+    display: none;
+  }
+  .sp-players .sp-resource-legend {
+    display: none;
+  }
+  .sp-players .sp-self .sp-resource-legend {
+    display: block;
+    margin-top: 5px;
+    font-size: 7.5px;
+    line-height: 1.3;
+    color: #bfb4a1;
+    text-align: center;
+    letter-spacing: 0.02em;
+  }
+  .sp-players .sp-resource-colors {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    gap: 4px;
   }
-  .sp-resource-color {
+  .sp-players .sp-resource-color {
     min-width: 0;
-    padding: 5px 2px;
-    border-radius: 6px;
-    background: #d9d9d608;
+    padding: 4px 2px 3px;
+    border-radius: 7px;
+    border: 1px solid color-mix(in srgb, var(--col-gem, #c8c4b8), transparent 72%);
+    border-top: 2px solid color-mix(in srgb, var(--col-gem, #c8c4b8), transparent 10%);
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--col-gem, #c8c4b8), transparent 86%),
+      #090d1466
+    );
     display: grid;
     justify-items: center;
-    gap: 5px;
-  }
-  .sp-resource-name {
-    font-size: 8px;
-    color: #d5c6af;
-    line-height: 1.3;
-    text-align: center;
-  }
-  .sp-resource-equation {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
     gap: 3px;
+    transition:
+      border-color 0.2s,
+      background 0.2s;
   }
-  .sp-resource-equation .sp-bonus-card {
+  .sp-players .sp-resource-color.sp-col-zero {
+    border-color: #b5a3821c;
+    border-top-color: color-mix(in srgb, var(--col-gem, #c8c4b8), transparent 62%);
+    background: linear-gradient(180deg, #ffffff03, #090d1438);
+  }
+  .sp-players .sp-resource-color.sp-col-0 {
+    --col-gem: #ebe7da;
+  }
+  .sp-players .sp-resource-color.sp-col-1 {
+    --col-gem: #2f89d6;
+  }
+  .sp-players .sp-resource-color.sp-col-2 {
+    --col-gem: #2fa36c;
+  }
+  .sp-players .sp-resource-color.sp-col-3 {
+    --col-gem: #d44251;
+  }
+  .sp-players .sp-resource-color.sp-col-4 {
+    --col-gem: #595264;
+  }
+  .sp-players .sp-resource-color.sp-col-5 {
+    --col-gem: #e5b74a;
+  }
+  .sp-players .sp-resource-equation {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: 100%;
+  }
+
+  /* Gem-colored Miniature Development Card Crest (Permanent Bonus) */
+  .sp-players .sp-resource-equation .sp-bonus-card {
+    --card-gem: var(--col-gem);
     min-width: 0 !important;
-    width: 22px;
-    height: 27px !important;
-    padding: 2px !important;
-    gap: 0;
+    width: 26px;
+    height: 21px !important;
+    padding: 0 !important;
+    border-radius: 4px;
+    border: 1px solid color-mix(in srgb, var(--card-gem), #fff5d9 48%);
+    background: linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--card-gem), white 14%),
+      color-mix(in srgb, var(--card-gem), black 36%)
+    );
+    box-shadow:
+      inset 0 1px 0 #ffffff44,
+      1.5px 1.5px 0 #0c1119cc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     position: relative;
+    transition: opacity 0.2s;
   }
-  .sp-resource-equation .sp-bonus-card > .sp-gem {
+  .sp-players .sp-resource-equation .sp-bonus-card.sp-bonus-color-0 {
+    color: #1c2832;
+    text-shadow: 0 1px #ffffffaa;
+  }
+  .sp-players .sp-resource-equation .sp-bonus-card.sp-is-zero {
+    opacity: 0.34;
+    filter: saturate(0.42);
+    box-shadow: none;
+  }
+  .sp-players .sp-resource-equation .sp-bonus-card > .sp-gem {
     position: absolute;
     inset: 2px auto auto 2px;
-    width: 8px !important;
-    height: 8px !important;
-    opacity: 0.65;
+    width: 6px !important;
+    height: 6px !important;
+    border-width: 1px;
+    opacity: 0.78;
+    box-shadow: none;
   }
-  .sp-resource-equation .sp-bonus-card > b {
-    font-size: 13px;
+  .sp-players .sp-resource-equation .sp-bonus-card > .sp-gem i {
+    display: none;
+  }
+  .sp-players .sp-resource-equation .sp-bonus-card > b {
+    position: relative;
     z-index: 1;
+    font: 800 11px/1 var(--ui-font) !important;
   }
-  .sp-resource-equation .sp-wallet-color {
+  .sp-gold-crest {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 21px;
+    font-size: 11px;
+    color: #e9c46f;
+    opacity: 0.7;
+  }
+
+  /* Round Ceramic Coin in Merchant Pouch */
+  .sp-players .sp-resource-equation .sp-wallet-color {
     flex: none;
+    display: grid;
+    place-items: center;
+    transition: opacity 0.2s;
   }
-  .sp-resource-equation .sp-chip {
-    width: 25px !important;
-    height: 25px !important;
+  .sp-players .sp-resource-equation .sp-wallet-color.sp-is-zero {
+    opacity: 0.34;
+    filter: saturate(0.45);
   }
-  .sp-resource-equation .sp-chip b {
-    font-size: 13px !important;
+  .sp-players .sp-resource-equation .sp-chip {
+    width: 22px !important;
+    height: 22px !important;
+    border-width: 2px !important;
+    box-shadow:
+      inset 0 0 0 1.5px color-mix(in srgb, var(--gem), black 40%),
+      0 2px 0 color-mix(in srgb, var(--gem), black 52%),
+      0 3px 5px #0006 !important;
   }
-  .sp-resource-plus {
-    font: 700 11px var(--ui-font);
-    color: #c5b9a3;
+  .sp-players .sp-resource-equation .sp-chip::before {
+    inset: 1.5px;
+    border-width: 1px;
   }
-  .sp-resource-total {
-    font-size: 12px;
-    color: #ffe1a0;
-    line-height: 1.2;
+  .sp-players .sp-resource-equation .sp-chip b {
+    font-size: 11px !important;
   }
-  .sp-resource-legend {
-    display: block;
+  .sp-players .sp-resource-equation .sp-chip i {
+    font-size: 14px !important;
+  }
+
+  /* Per-Color Total Power Pill */
+  .sp-players .sp-resource-total {
+    font: 700 9px/1.15 var(--ui-font);
+    color: #ffe39c;
+    white-space: nowrap;
+    text-align: center;
+    letter-spacing: 0.01em;
+  }
+  .sp-players .sp-resource-total.sp-is-zero {
+    color: #8f9aa6;
+    font-weight: 500;
+  }
+  .sp-players .sp-resource-color:last-child .sp-resource-total {
+    font-size: 6.5px;
+    line-height: 1.1;
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+
+  /* Merchant Footer & Reserves */
+  .sp-players .sp-player-foot {
+    margin: 5px 0 0;
+    padding-top: 4px;
+    border-top: 1px solid #d5b4731f;
+    gap: 4px;
+  }
+  .sp-players .sp-player-foot > small {
+    font-size: 7.5px;
+    color: #b7c3cb;
+  }
+  .sp-players .sp-player-foot > .sp-link {
+    padding: 1px 4px;
     font-size: 8px;
-    color: #c3b9ac;
-    line-height: 1.6;
-    margin-top: 9px;
+    color: #ebd097;
+    border-radius: 5px;
   }
-  .sp-self .sp-resource-colors {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+  .sp-player-details {
+    font-size: 8px;
+    color: #d2c1a7;
+    margin-top: 3px;
   }
-  .sp-self .sp-resource-equation .sp-bonus-card {
-    width: 25px;
-    height: 30px !important;
+  .sp-player-details summary {
+    cursor: pointer;
   }
+  .sp-player-details .sp-reserved {
+    margin-top: 5px;
+    display: flex;
+    gap: 5px;
+  }
+  .sp-player-details .sp-card {
+    width: 45px;
+  }
+
+  /* Event banner & Purchase showcase */
   .sp-event-copy {
     display: grid;
     gap: 5px;
@@ -264,157 +869,14 @@
       transform: translate(-50%, -50%) scale(1);
     }
   }
-  @container sp-screen (max-width:1000px) {
-    .sp-opponents .sp-resource-colors {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
-  }
-  @container sp-screen (max-width:800px) {
-    .sp-self .sp-inventory {
-      grid-column: 1/-1;
-      grid-row: 2;
-    }
-    .sp-opponents .sp-resource-colors {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .sp-self .sp-resource-equation {
-      gap: 2px;
-    }
-  }
-  @container sp-screen (max-width:420px) {
-    .sp-self .sp-resource-colors {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .sp-resource-equation {
-      flex-wrap: nowrap;
-    }
-    .sp-event-banner {
-      gap: 7px;
-    }
-    .sp-event-value {
-      font-size: 24px !important;
-    }
-  }
   @media (prefers-reduced-motion: reduce) {
     .az-scoring .az-connected,
     .sp-purchase-showcase {
       animation: none !important;
     }
   }
-  .sp-resource-total {
-    text-align: center;
-    overflow-wrap: anywhere;
-  }
-  .sp-resource-color:last-child .sp-resource-total {
-    font-size: 9px;
-    line-height: 1.5;
-  } /* Keep every merchant beside the market; expand reserves only when needed. */
-  .sp-table {
-    display: grid;
-    max-width: 1500px;
-    margin: auto;
-    align-items: start;
-    grid-template-columns: 245px minmax(0, 1fr) 170px;
-    gap: 12px;
-  }
-  .sp-players {
-    grid-column: 1;
-    grid-row: 2;
-    display: grid;
-    align-content: start;
-    gap: 6px;
-    min-width: 0;
-  }
-  .sp-players .sp-opponents {
-    display: contents;
-  }
-  .sp-players .sp-player {
-    display: block;
-    grid-column: auto;
-    grid-row: auto;
-    padding: 7px 8px;
-    min-width: 0;
-  }
-  .sp-players .sp-player > header {
-    margin-bottom: 4px;
-    gap: 4px;
-    min-height: 23px;
-  }
-  .sp-players .sp-player > header strong {
-    font-size: 11px;
-  }
-  .sp-players .sp-player > header small {
-    display: none;
-  }
-  .sp-players .sp-score {
-    width: 25px;
-    height: 25px;
-    font-size: 16px;
-  }
-  .sp-players .sp-inventory.sp-purchasing-power {
-    padding: 3px !important;
-    border: 0;
-    background: none;
-  }
-  .sp-players :is(.sp-inventory-title, .sp-resource-legend, .sp-resource-name, .sp-resource-plus) {
-    display: none;
-  }
-  .sp-players .sp-resource-colors {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 2px;
-  }
-  .sp-players .sp-resource-color {
-    gap: 2px;
-    padding: 2px 0;
-  }
-  .sp-players .sp-resource-equation {
-    flex-wrap: nowrap;
-    gap: 2px;
-  }
-  .sp-players .sp-resource-equation .sp-bonus-card {
-    width: 16px;
-    height: 20px !important;
-  }
-  .sp-players .sp-resource-equation .sp-chip {
-    width: 17px !important;
-    height: 17px !important;
-    border-width: 1px;
-  }
-  .sp-players .sp-resource-equation :is(.sp-chip b, .sp-bonus-card > b) {
-    font-size: 10px !important;
-  }
-  .sp-players .sp-resource-total {
-    font-size: 9px;
-    white-space: nowrap;
-    line-height: 1.2;
-  }
-  .sp-players .sp-resource-color:last-child .sp-resource-total {
-    font-size: 7px;
-  }
-  .sp-players .sp-player-foot {
-    margin: 3px 0 0;
-    gap: 2px;
-  }
-  .sp-players .sp-player-foot > .sp-link {
-    padding: 0;
-    font-size: 8px;
-  }
-  .sp-player-details {
-    font-size: 8px;
-    color: #c9bdab;
-    margin-top: 3px;
-  }
-  .sp-player-details summary {
-    cursor: pointer;
-  }
-  .sp-player-details .sp-reserved {
-    margin-top: 5px;
-    display: flex;
-    gap: 5px;
-  }
-  .sp-player-details .sp-card {
-    width: 45px;
-  }
+
+  /* Responsive container rules preserving central market and 4-player desktop fit */
   @container sp-screen (min-width:801px) {
     .sp-table > .sp-center {
       grid-column: 2;
@@ -423,6 +885,23 @@
     .sp-table > .sp-side {
       grid-column: 3;
       grid-row: 2;
+    }
+  }
+  @container sp-screen (min-width:801px) and (max-width:1060px) {
+    .sp-table {
+      grid-template-columns: 244px minmax(0, 1fr) 164px;
+      gap: 10px;
+    }
+    .sp-side {
+      grid-template-columns: 64px minmax(0, 1fr) !important;
+      gap: 8px !important;
+    }
+    .sp-bank .sp-chip {
+      width: 36px !important;
+      height: 36px !important;
+    }
+    .sp-bank .sp-chip b {
+      font-size: 17px !important;
     }
   }
   @container sp-screen (max-width:800px) {
@@ -441,13 +920,43 @@
     .sp-table > .sp-side {
       grid-column: 1;
       grid-row: 4;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) !important;
+    }
+    .sp-bank-tokens {
+      grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+      gap: 4px !important;
+      padding: 8px 0 4px !important;
+    }
+    .sp-bank .sp-chip {
+      width: 32px !important;
+      height: 32px !important;
+    }
+    .sp-bank .sp-chip b {
+      font-size: 15px !important;
     }
   }
   @container sp-screen (max-width:480px) {
     .sp-players {
       grid-template-columns: minmax(0, 1fr);
     }
+    .sp-table > .sp-side {
+      grid-template-columns: minmax(0, 1fr) !important;
+    }
+    .sp-bank .sp-chip {
+      width: 36px !important;
+      height: 36px !important;
+    }
   }
+  @container sp-screen (max-width:420px) {
+    .sp-event-banner {
+      gap: 7px;
+    }
+    .sp-event-value {
+      font-size: 24px !important;
+    }
+  }
+
+  /* Tight 720p landscape fit: guarantees all 4 merchant ledgers stay visible without scroll */
   @media (orientation: landscape) and (max-height: 800px) {
     .sp-screen[data-playing='true'] .sp-heading {
       margin-bottom: 4px;
@@ -459,28 +968,102 @@
       margin-bottom: 4px;
     }
     .sp-screen[data-playing='true'] .sp-action-bar {
-      padding: 8px 12px;
+      padding: 7px 12px;
     }
     .sp-screen[data-playing='true'] .sp-action-bar small {
       display: none;
     }
+    .sp-players {
+      gap: 4px;
+    }
     .sp-players .sp-player {
-      padding: 5px 7px;
+      padding: 4px 7px 4px;
     }
     .sp-players .sp-player > header {
-      min-height: 20px;
-      margin-bottom: 2px;
+      min-height: 19px;
+      margin-bottom: 3px;
+      padding-bottom: 3px;
+    }
+    .sp-players .sp-player > header strong {
+      font-size: 10.5px;
     }
     .sp-players .sp-score {
       width: 21px;
       height: 21px;
-      font-size: 14px;
+      font-size: 13px;
+    }
+    .sp-cap-pill,
+    .sp-noble-pill {
+      font-size: 7px;
+      padding: 2px 4px;
+    }
+    .sp-players .sp-self .sp-resource-legend {
+      display: none;
+    }
+    .sp-players .sp-resource-color {
+      padding: 2px 1px;
+      gap: 2px;
+    }
+    .sp-players .sp-resource-equation {
+      gap: 2px;
+    }
+    .sp-players .sp-resource-equation .sp-bonus-card {
+      width: 22px;
+      height: 17px !important;
+    }
+    .sp-players .sp-resource-equation .sp-bonus-card > b {
+      font-size: 10px !important;
+    }
+    .sp-gold-crest {
+      width: 22px;
+      height: 17px;
+      font-size: 10px;
+    }
+    .sp-players .sp-resource-equation .sp-chip {
+      width: 18px !important;
+      height: 18px !important;
+      border-width: 1.5px !important;
+    }
+    .sp-players .sp-resource-equation .sp-chip b {
+      font-size: 10px !important;
+    }
+    .sp-players .sp-resource-total {
+      font-size: 8px;
+    }
+    .sp-players .sp-resource-color:last-child .sp-resource-total {
+      font-size: 6px;
     }
     .sp-players .sp-player-foot {
-      margin-top: 0;
+      margin-top: 2px;
+      padding-top: 2px;
     }
     .sp-players .sp-player-details {
       margin-top: 1px;
+      font-size: 7.5px;
+    }
+    .sp-side {
+      grid-template-columns: 60px minmax(0, 1fr) !important;
+      gap: 8px !important;
+    }
+    .sp-bank {
+      padding: 7px 4px !important;
+    }
+    .sp-bank header small {
+      display: none !important;
+    }
+    .sp-bank-tokens {
+      gap: 8px !important;
+      padding: 8px 0 2px !important;
+    }
+    .sp-bank .sp-chip {
+      width: 32px !important;
+      height: 32px !important;
+    }
+    .sp-bank .sp-chip b {
+      font-size: 15px !important;
+    }
+    .sp-gold-tag {
+      display: none;
     }
   }
 }

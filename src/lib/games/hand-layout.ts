@@ -8,17 +8,25 @@ interface HandSpace {
   paddingY: number;
   gap: number;
 }
-/** Keep the established card ratio and overlap when the desktop table is crowded. */
+const CARD_ASPECT = 485 / 347;
+/** Keep the exact card ratio (347x485) and overlap smoothly without clipping or awkward zoom. */
 export function handGeometry(space: HandSpace) {
   const { count, width, height, paddingX, paddingY, gap } = space;
   if (!count || !width || !height) return null;
-  const available = width - paddingX,
+  const available = Math.max(80, width - paddingX),
     cardWidth = (available - gap * (count - 1)) / count,
-    room = Math.max(24, height - paddingY),
-    cardHeight = Math.min(room, 126, Math.max(70, cardWidth * 1.4)),
+    room = Math.max(54, height - paddingY),
+    cardHeight = Math.min(room, 146, Math.max(76, cardWidth * CARD_ASPECT)),
+    actualCardWidth = cardHeight / CARD_ASPECT,
     overlap =
       count > 1
-        ? Math.min(0, (available - (count * cardHeight) / 1.4 - gap * (count - 1)) / (count - 1))
+        ? Math.min(
+            0,
+            Math.max(
+              -actualCardWidth * 0.42,
+              (available - count * actualCardWidth - gap * (count - 1)) / (count - 1),
+            ),
+          )
         : 0;
   return { height: cardHeight, overlap };
 }

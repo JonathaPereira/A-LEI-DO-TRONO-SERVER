@@ -100,6 +100,7 @@ export function ThroneTableContents({
   tracker: HTMLElement;
 }) {
   const law = rules.laws[s?.currentLaw || 'ordem'],
+    usurped = s?.currentLaw === 'usurpacao' && s.usurpedLaw ? rules.laws[s.usurpedLaw] : null,
     decree = rules.decrees.find((d) => d.id === s?.decree),
     trump = s?.trump ? throneSuitDetails[s.trump] : null;
   return (
@@ -110,7 +111,7 @@ export function ThroneTableContents({
           play && s ? (
             <TablePlay key={`${s.round}:${s.trick}:${id}`} play={play} state={s} />
           ) : (
-            <span>{s?.names[id] || `J${id + 1}`}</span>
+            <span className="slot-placeholder">{s?.names[id] || `J${id + 1}`}</span>
           ),
           slot,
           String(id),
@@ -119,37 +120,53 @@ export function ThroneTableContents({
       {createPortal(
         <>
           <div
-            className="law-mini"
+            className={`law-mini ${usurped ? 'has-usurped' : ''}`}
             data-tooltip={throneLawTooltip(rules, s, s?.currentLaw || 'ordem')}
             tabIndex={0}
           >
             <img id="currentLawImg" src={law.img} alt="Lei atual" />
-            <div>
+            <div className="law-mini-copy">
               <small>LEI ATUAL</small>
               <strong id="currentLawName">{law.name.toUpperCase()}</strong>
+              {usurped && (
+                <em id="usurpedLawBadge" className="law-usurped-pill">
+                  ↳ {usurped.name}
+                </em>
+              )}
               <span id="lawUsesText">Uso {Math.min(2, s?.lawUsage[s.currentLaw] || 1)} de 2</span>
             </div>
           </div>
-          <div id="trumpInfo" className={`trump-info ${trump ? '' : 'hidden'}`}>
-            Trunfo:{' '}
-            <strong id="trumpSuitText">
-              {trump ? (
-                <span className="trump-glyph" style={{ color: trump.color }}>
-                  {trump.glyph}
+          <div className="court-signals">
+            <div id="trumpInfo" className={`trump-info ${trump ? '' : 'hidden'}`}>
+              Trunfo:{' '}
+              <strong id="trumpSuitText">
+                {trump ? (
+                  <span className="trump-glyph" style={{ color: trump.color }}>
+                    {trump.glyph}
+                  </span>
+                ) : (
+                  '—'
+                )}
+              </strong>
+              {trump && <span className="trump-name">{trump.name}</span>}
+            </div>
+            <div
+              id="leadSuitInfo"
+              className={`trump-info lead-suit-info ${s?.declaredLeadSuit ? '' : 'hidden'}`}
+            >
+              Naipe anunciado:{' '}
+              {s?.declaredLeadSuit && (
+                <span
+                  className="lead-suit-glyph"
+                  style={{ color: throneSuitDetails[s.declaredLeadSuit].color }}
+                >
+                  {throneSuitDetails[s.declaredLeadSuit].glyph}
                 </span>
-              ) : (
-                '—'
               )}
-            </strong>
-          </div>
-          <div
-            id="leadSuitInfo"
-            className={`trump-info lead-suit-info ${s?.declaredLeadSuit ? '' : 'hidden'}`}
-          >
-            Naipe anunciado:{' '}
-            <strong id="leadSuitText">
-              {s?.declaredLeadSuit ? throneSuitDetails[s.declaredLeadSuit].name : '—'}
-            </strong>
+              <strong id="leadSuitText">
+                {s?.declaredLeadSuit ? throneSuitDetails[s.declaredLeadSuit].name : '—'}
+              </strong>
+            </div>
           </div>
           <div
             id="decreeBadge"
@@ -170,21 +187,27 @@ export function ThroneTableContents({
         court,
       )}
       {createPortal(
-        throneLaws.map((id) => (
-          <div
-            key={id}
-            className={`law-track-row ${s?.currentLaw === id ? 'current' : ''}`}
-            data-tooltip={throneLawTooltip(rules, s, id)}
-            tabIndex={0}
-          >
-            <span>{rules.laws[id].name}</span>
-            <span className="law-pips">
-              {[0, 1].map((i) => (
-                <i key={i} className={`law-pip ${i < (s?.lawUsage[id] || 0) ? 'used' : ''}`} />
-              ))}
-            </span>
-          </div>
-        )),
+        throneLaws.map((id) => {
+          const used = s?.lawUsage[id] || 0;
+          const isCurrent = s?.currentLaw === id;
+          const isUsurped = s?.currentLaw === 'usurpacao' && s?.usurpedLaw === id;
+          const isExhausted = used >= 2 && !isCurrent;
+          return (
+            <div
+              key={id}
+              className={`law-track-row ${isCurrent ? 'current' : ''} ${isUsurped ? 'usurped-active' : ''} ${isExhausted ? 'exhausted' : ''}`}
+              data-tooltip={throneLawTooltip(rules, s, id)}
+              tabIndex={0}
+            >
+              <span className="law-track-name">{rules.laws[id].name}</span>
+              <span className="law-pips" aria-label={`${used} de 2 usos`}>
+                {[0, 1].map((i) => (
+                  <i key={i} className={`law-pip ${i < used ? 'used' : ''}`} />
+                ))}
+              </span>
+            </div>
+          );
+        }),
         tracker,
       )}
     </>
