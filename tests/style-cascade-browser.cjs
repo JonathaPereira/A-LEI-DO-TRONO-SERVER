@@ -199,6 +199,7 @@ test(
       );
       await context.addInitScript(
         ({ base, data }) => {
+          if (window !== window.top) return;
           window.TRONO_BACKEND_URL = base;
           sessionStorage.setItem('mn-auth-session-v1', JSON.stringify(data));
           localStorage.setItem('tronoMusicEnabled', '0');
