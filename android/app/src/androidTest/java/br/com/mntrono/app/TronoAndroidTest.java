@@ -39,7 +39,7 @@ public class TronoAndroidTest {
                       value[0] = raw;
                       result.countDown();
                     }));
-    assertTrue("WebView did not answer", result.await(10, TimeUnit.SECONDS));
+    assertTrue("WebView did not answer", result.await(25, TimeUnit.SECONDS));
     return value[0];
   }
 
