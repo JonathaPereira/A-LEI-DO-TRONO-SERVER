@@ -11,11 +11,14 @@ function isGameAsset(relativePath) {
   const normalized = relativePath.split(path.sep).join('/');
   return (
     normalized.startsWith('roguelite/') ||
+    normalized.startsWith('atalaia/') ||
+    normalized.startsWith('nexus/') ||
     normalized.startsWith('assets/azul/') ||
     normalized.startsWith('assets/cards/') ||
     normalized.startsWith('assets/ticket-to-ride/') ||
     normalized.startsWith('assets/splendor/') ||
     normalized.startsWith('assets/love-letter/') ||
+    normalized.startsWith('assets/similo/') ||
     normalized.startsWith('assets/manual/') ||
     normalized.startsWith('manual/')
   );

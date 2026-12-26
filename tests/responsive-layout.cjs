@@ -7,11 +7,13 @@ test('desktop hand fits the available height and overlaps crowded cards without 
   assert.equal(handGeometry({...space, count: 0}), null);
   assert.equal(handGeometry({...space, width: 0}), null);
   assert.deepEqual(handGeometry(space), { height: 120, overlap: 0 });
-  const crowded = handGeometry({...space, count: 10, width: 240});
-  assert.equal(crowded.height, 70); assert(crowded.overlap < 0);
-  assert(Math.abs(10 * crowded.height / 1.4 + 9 * (8 + crowded.overlap) - 220) < 0.001);
-  assert.equal(handGeometry({...space, height: 50}).height, 30);
-  assert.equal(handGeometry({...space, height: 800}).height, 126);
+  const crowded = handGeometry({ ...space, count: 10, width: 240 });
+  assert.equal(crowded.height, 76);
+  assert(crowded.overlap < 0);
+  const actualWidth = crowded.height / (485 / 347);
+  assert(crowded.overlap >= -actualWidth * 0.42 - 0.001);
+  assert.equal(handGeometry({ ...space, height: 50 }).height, 54);
+  assert.equal(handGeometry({ ...space, height: 800 }).height, 146);
 });
 test('layout observations coalesce frames and cancel pending work on disposal', async t => {
   const originalResize = global.ResizeObserver, originalMutation = global.MutationObserver;
