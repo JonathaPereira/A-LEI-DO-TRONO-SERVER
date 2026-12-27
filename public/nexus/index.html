@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Nexus · Ecos do Crepúsculo v2.0</title>
+    <link rel="icon" href="data:," />
+    <title>Nexus · Ecos do Crepúsculo</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
@@ -12,7 +13,7 @@
       <section id="hubView" class="view hub">
         <header class="hub-header">
           <div class="hub-title">
-            <small>RPG TÁTICO 3V3 · 24 HERÓIS · DUBLAGEM NEURAL PT-BR · v2.0</small>
+            <small>RPG TÁTICO 3V3 · 24 HERÓIS · 6 AFINIDADES · DUBLAGEM PT-BR</small>
             <h1>NEXUS · Ecos do Crepúsculo</h1>
           </div>
           <nav class="hub-tabs" role="tablist">
@@ -32,7 +33,7 @@
         <div class="trio-bar">
           <div>
             <strong style="font-size: 12px; color: var(--gold); letter-spacing: 0.8px">SEU TRIO ATIVO</strong>
-            <div style="font-size: 10.5px; color: var(--muted)">Clique em Heróis para trocar integrantes e engastes</div>
+            <div style="font-size: 10.5px; color: var(--muted)">Slot 1 = Frente · Slots 2 e 3 = Retaguarda · Clique em Heróis para montar gemas</div>
           </div>
           <div id="activeTrioSlots" class="trio-slots"></div>
           <span id="campaignProgressPill" class="round-pill">0 / 9 Missões</span>
@@ -41,32 +42,56 @@
         <div id="hubBody" class="hub-body"></div>
       </section>
 
-      <!-- LIVE 2.5D BATTLE VIEW -->
+      <!-- LIVE 2.5D TACTICAL BATTLE VIEW (Classic Nexus Flanking Cards + Preview + 4 Core Actions + Trio) -->
       <section id="battleView" class="view battle-view hidden">
         <header class="battle-top">
-          <span id="roundPill" class="round-pill">Rodada 1</span>
-          <span id="missionTitlePill" style="font-size: 12.5px; font-weight: 800; color: var(--cyan); white-space: nowrap"></span>
+          <div class="turn-title">
+            <strong id="activeActorBanner">Veyra · sua vez</strong>
+            <small id="missionTitlePill">01 · Os portões silenciosos</small>
+          </div>
           <div id="turnStrip" class="turn-strip" aria-label="Ordem de iniciativa"></div>
-          <div style="display: flex; gap: 6px">
-            <button id="autoBtn" type="button" style="font-size: 11.5px; font-weight: 800">Auto: Off</button>
-            <button id="speedBtn" type="button" style="font-size: 11.5px; font-weight: 800">1×</button>
-            <button id="battleMuteBtn" type="button" style="font-size: 11.5px; font-weight: 800">Som</button>
-            <button id="retreatBtn" type="button" style="font-size: 11.5px; font-weight: 800">Sair</button>
+          <div class="battle-top-actions">
+            <button id="autoBtn" type="button">Auto: Off [A]</button>
+            <button id="speedBtn" type="button">1×</button>
+            <button id="battleMuteBtn" type="button">Som</button>
+            <button id="retreatBtn" type="button">Menu</button>
           </div>
         </header>
 
+        <!-- Arena Preview & Fracture Banner (classic PROJETO-NEXUS!) -->
+        <div class="arena-banner">
+          <span class="team-tag ally">SUA EQUIPE</span>
+          <div class="preview-center">
+            <div id="roundFractureLine" class="round-fracture">RODADA 01 · FRATURA EM 11 RODADAS</div>
+            <div id="previewLine" class="preview-line">Selecione uma habilidade e escolha o alvo</div>
+          </div>
+          <span class="team-tag rival">EQUIPE RIVAL</span>
+        </div>
+
         <main class="battle-stage">
           <canvas id="battleCanvas" width="1280" height="720"></canvas>
+          <aside id="allyCards" class="side-cards left" aria-label="Sua equipe"></aside>
+          <aside id="rivalCards" class="side-cards right" aria-label="Equipe rival"></aside>
           <div id="voiceSubtitle" class="voice-subtitle" role="status" aria-live="polite"></div>
         </main>
 
         <footer class="battle-bottom">
           <div id="actorCard" class="actor-card"></div>
-          <div id="skillDeck" class="skill-deck"></div>
-          <div class="resonance-box">
-            <span>✦ Ressonância <b id="resPct">0%</b></span>
-            <div class="res-meter"><div id="resFill" class="res-fill"></div></div>
-            <div id="targetHint" class="target-hint">Escolha uma habilidade e clique no alvo</div>
+
+          <div class="command-center">
+            <div id="skillDeck" class="skill-deck"></div>
+            <div class="target-footer">
+              <div id="skillDescLine" class="skill-desc-line"></div>
+              <div class="target-controls">
+                <span class="alvo-label">ALVO</span>
+                <div id="targetPills" class="target-pills"></div>
+                <div class="res-inline" title="Ressonância do Trio">
+                  <span>✦ <b id="resPct">0%</b></span>
+                  <span class="res-mini-bar"><span id="resFill" class="res-fill"></span></span>
+                </div>
+                <button id="confirmActionBtn" class="confirm-cta" type="button">Usar habilidade</button>
+              </div>
+            </div>
           </div>
         </footer>
       </section>

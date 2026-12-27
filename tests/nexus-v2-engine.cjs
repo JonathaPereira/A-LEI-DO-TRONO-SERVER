@@ -30,9 +30,16 @@ test('Nexus v2 catalog has all 24 heroes, 3 chapters, 9 missions, 24 pose sheets
   for (const arena of ['sanctum', 'tides', 'forge']) {
     assert(fs.existsSync(path.resolve('public/nexus/assets/arenas', `${arena}.webp`)));
   }
+  const AudioMod = require('../public/nexus/audio.js');
+  const sfxEntries = Object.entries(AudioMod.SFX_MANIFEST);
+  assert.equal(sfxEntries.length, 18, 'Nexus must bundle 18 organic stereo MP3 SFX');
+  for (const [k, rel] of sfxEntries) {
+    const abs = path.resolve('public/nexus', rel);
+    assert(fs.existsSync(abs) && fs.statSync(abs).size > 1000, `Missing/empty Nexus SFX ${k}: ${rel}`);
+  }
 });
 
-test('Nexus v2 combat engine handles 6-class advantage, gem boosts, status combos, Boss Phase II and Trio Resonance', () => {
+test('Nexus v2 combat engine handles 6-class advantage, gem boosts, Guard, live Preview, status combos, Boss Phase II and Trio Resonance', () => {
   assert.equal(E.classMultiplier('igneo', 'natural'), 1.25);
   assert.equal(E.classMultiplier('natural', 'igneo'), 0.85);
   assert.equal(E.classMultiplier('lumi', 'igneo'), 1.25);
@@ -48,11 +55,22 @@ test('Nexus v2 combat engine handles 6-class advantage, gem boosts, status combo
   assert(veyra.attack > D.HERO_BY_ID.veyra.attack);
   assert.equal(veyra.energy, 52);
 
+  // Verify live damage preview + Guard (Postura defensiva)
+  const firstEnemy = battle.enemiesOf(0)[0];
+  const prev = battle.previewAction(veyra.uid, 'basic', firstEnemy.uid);
+  assert.ok(prev && prev.normalHp > 0 && prev.critHp > prev.normalHp, 'Live damage preview must compute normal & crit');
+
+  const guardRes = battle.executeAction('guard', veyra.uid);
+  assert.equal(guardRes.ok, true);
+  assert.equal(veyra.guarding, true);
+  assert(veyra.shield > 0 && veyra.energy === 77, 'Guard must grant shield and +25 energy');
+
   // Simulate full AI-driven battle to completion and verify Trio Resonance & Boss Phase II trigger
   let sawTrio = false;
   let sawBossPhase = false;
-  for (let i = 0; i < 120 && battle.state.status === 'playing'; i++) {
+  for (let i = 0; i < 140 && battle.state.status === 'playing'; i++) {
     const actor = battle.getActiveUnit();
+    if (!actor) break;
     const move = battle.chooseAiAction(actor);
     assert.ok(move, 'AI must always produce a valid move');
     const res = battle.executeAction(move.slotKey, move.targetUid);

@@ -46,7 +46,18 @@
 
   const uiState = {
     selectedSkill: 'basic',
+    selectedTargetUid: null,
     hoverUid: null,
+  };
+
+  const POS_LABELS = ['FRENTE', 'ATRÁS ↑', 'ATRÁS ↓'];
+  const STATUS_ICONS = {
+    burn: '🔥 Queima',
+    bleed: '🩸 Sangra',
+    regen: '✦ Regen',
+    taunt: '🛡 Provoca',
+    vulnerable: '⚡ Vuln.',
+    atkUp: '▲ +ATK',
   };
 
   const $ = (id) => document.getElementById(id);
@@ -448,16 +459,118 @@
     resultOverlay.classList.remove('hidden');
   }
 
+  function renderSideCards(containerId, team, actor, validsSet, human) {
+    const el = $(containerId);
+    el.innerHTML = '';
+    const units = battle.state.units
+      .filter((u) => u.team === team)
+      .sort((a, b) => {
+        // Order cleanly vertically matching arena: ATRÁS ↑ (slot 1), FRENTE (slot 0), ATRÁS ↓ (slot 2)
+        const order = { 1: 0, 0: 1, 2: 2 };
+        return (order[a.slot] ?? a.slot) - (order[b.slot] ?? b.slot);
+      });
+
+    for (const u of units) {
+      const cls = D.CLASS_BY_ID[u.classId];
+      const shieldCap = Math.round(u.maxHp * 0.6);
+      const hpPct = Math.max(0, Math.min(100, (u.hp / u.maxHp) * 100));
+      const enPct = Math.max(0, Math.min(100, (u.energy / u.maxEnergy) * 100));
+      const shPct = Math.max(0, Math.min(100, (u.shield / Math.max(1, shieldCap)) * 100));
+
+      let advHtml = '';
+      if (actor && u.alive && u.team !== actor.team) {
+        const mult = battle.classMultiplier(actor.classId, u.classId);
+        if (mult > 1) advHtml = `<span class="uh-adv strong">VULNERÁVEL +25%</span>`;
+        else if (mult < 1) advHtml = `<span class="uh-adv weak">RESISTENTE -15%</span>`;
+      }
+
+      const chips = [];
+      if (u.guarding) chips.push('<span class="uh-chip">🛡 Postura</span>');
+      for (const [k, turns] of Object.entries(u.statuses)) {
+        if (turns > 0 && STATUS_ICONS[k]) chips.push(`<span class="uh-chip">${STATUS_ICONS[k]}</span>`);
+      }
+
+      const isActive = actor?.uid === u.uid;
+      const isSelected = uiState.selectedTargetUid === u.uid && validsSet.has(u.uid);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `unit-hud-card${isActive ? ' active-turn' : ''}${isSelected ? ' selected-target' : ''}${!u.alive ? ' ko' : ''}`;
+      card.dataset.unitUid = u.uid;
+      card.innerHTML = `
+        <div class="uh-head">
+          <strong>${u.name}</strong>
+          <span class="uh-pos">${POS_LABELS[u.slot] || ''}</span>
+        </div>
+        <div class="uh-sub">
+          <span style="color:${cls.color}">${cls.name.toUpperCase()} · ${u.role}</span>
+          ${advHtml}
+        </div>
+        <div class="bar-row"><span>VIDA</span><div class="bar-track"><div class="bar-fill hp" style="width:${hpPct}%"></div><span class="bar-val">${u.hp} / ${u.maxHp}</span></div></div>
+        <div class="bar-row"><span>ENERGIA</span><div class="bar-track"><div class="bar-fill en" style="width:${enPct}%"></div><span class="bar-val">${u.energy} / ${u.maxEnergy}</span></div></div>
+        <div class="bar-row"><span>ESCUDO</span><div class="bar-track"><div class="bar-fill sh" style="width:${shPct}%"></div><span class="bar-val">${u.shield} / ${shieldCap}</span></div></div>
+        ${chips.length ? `<div class="uh-statuses">${chips.join('')}</div>` : ''}
+      `;
+      card.addEventListener('click', () => {
+        if (!human || !validsSet.has(u.uid)) return;
+        if (uiState.selectedTargetUid === u.uid) {
+          performMove(uiState.selectedSkill, u.uid);
+        } else {
+          uiState.selectedTargetUid = u.uid;
+          syncBattleHud();
+        }
+      });
+      el.appendChild(card);
+    }
+  }
+
   function syncBattleHud() {
     if (!battle) return;
     const s = battle.state;
     const actor = battle.getActiveUnit();
-    $('roundPill').textContent = `Rodada ${s.round}`;
+    const human = isHumanTurn(actor) && !renderer.anim;
+
+    // Ensure selectedSkill is legal for current actor
+    if (actor && !battle.canUseSkill(actor, uiState.selectedSkill)) {
+      uiState.selectedSkill = 'basic';
+    }
+    const valids = actor ? battle.validTargets(actor, uiState.selectedSkill) : [];
+    const validsSet = new Set(valids.map((u) => u.uid));
+    if (!uiState.selectedTargetUid || !validsSet.has(uiState.selectedTargetUid)) {
+      uiState.selectedTargetUid = valids[0]?.uid || null;
+    }
+
+    $('activeActorBanner').textContent = actor
+      ? `${actor.name} · ${human ? 'sua vez' : 'vez do rival'}`
+      : 'Combate encerrado';
     $('missionTitlePill').textContent = s.mission
       ? `${s.mission.name}${s.mission.field ? ` · ✦ ${s.mission.field.name}` : ''}`
       : s.mode === 'local'
         ? 'Duelo Local 2P'
         : 'Arena Livre vs IA';
+
+    // Fracture Countdown + Live Damage Preview Banner (exact classic Nexus experience!)
+    const roundsToFracture = Math.max(0, (s.fractureRound || 12) - s.round);
+    $('roundFractureLine').textContent =
+      roundsToFracture > 0
+        ? `RODADA ${String(s.round).padStart(2, '0')} · FRATURA EM ${roundsToFracture} ${roundsToFracture === 1 ? 'RODADA' : 'RODADAS'}`
+        : `RODADA ${String(s.round).padStart(2, '0')} · ⚠ FRATURA ATIVA`;
+
+    const prev = actor ? battle.previewAction(actor.uid, uiState.selectedSkill, uiState.selectedTargetUid) : null;
+    if (prev) {
+      if (prev.kind === 'guard') {
+        $('previewLine').textContent = `PRÉVIA · ${prev.skillName} · +${prev.shieldGain} esc. · +${prev.energyGain} EN · -35% dano recebido`;
+      } else if (prev.kind === 'heal') {
+        $('previewLine').textContent = `PRÉVIA · ${prev.skillName} (${prev.cost} EN) · Alvo: ${prev.targetName} · +${prev.amount} PV e Purificação`;
+      } else if (prev.kind === 'shield') {
+        $('previewLine').textContent = `PRÉVIA · ${prev.skillName} (${prev.cost} EN) · Alvo: ${prev.targetName} · +${prev.amount} esc. e +ATK`;
+      } else {
+        const advTag = prev.advantage === 'strong' ? ' · +25% VANTAGEM' : prev.advantage === 'weak' ? ' · -15% RESIST.' : '';
+        const comboTag = prev.combo ? ' · ✦ COMBO!' : '';
+        $('previewLine').textContent = `PRÉVIA · ${prev.skillName} · custo ${prev.cost} EN · Normal: -${prev.normalHp} PV / -${prev.normalShield} esc. | Crítico: -${prev.critHp} PV / -${prev.critShield} esc.${advTag}${comboTag}`;
+      }
+    } else {
+      $('previewLine').textContent = 'Aguardando próximo turno…';
+    }
 
     // Turn Order Strip
     const strip = $('turnStrip');
@@ -471,45 +584,62 @@
       strip.appendChild(pip);
     });
 
-    // Active Actor Card & Skill Deck
+    // Flanking 3v3 Unit Cards
+    renderSideCards('allyCards', 0, actor, validsSet, human);
+    renderSideCards('rivalCards', 1, actor, validsSet, human);
+
+    // Resonance inline meter
     const resVal = actor ? s.resonance[actor.team] : s.resonance[0];
     $('resPct').textContent = `${resVal}%`;
     $('resFill').style.width = `${resVal}%`;
 
+    // Active Actor Card (with 3 separate VIDA / ENERGIA / ESCUDO bars!)
     if (actor) {
       const cls = D.CLASS_BY_ID[actor.classId];
+      const shCap = Math.round(actor.maxHp * 0.6);
       $('actorCard').innerHTML = `
-        <div class="hero-thumb" style="background-image:url('./assets/poses/${actor.heroId}.webp');border-color:${cls.color}"></div>
-        <div>
-          <strong>${actor.name}</strong>
-          <small style="color:${cls.color}">${cls.name} · ${actor.role} · EN ${actor.energy}/100</small>
+        <div class="actor-head">
+          <div class="hero-thumb" style="background-image:url('./assets/poses/${actor.heroId}.webp');border-color:${cls.color}"></div>
+          <div>
+            <strong>${actor.name}</strong>
+            <small style="color:${cls.color}">${cls.name} · ${actor.role}</small>
+          </div>
         </div>
+        <div class="bar-row"><span>VIDA</span><div class="bar-track"><div class="bar-fill hp" style="width:${(actor.hp / actor.maxHp) * 100}%"></div><span class="bar-val">${actor.hp} / ${actor.maxHp}</span></div></div>
+        <div class="bar-row"><span>ENERGIA</span><div class="bar-track"><div class="bar-fill en" style="width:${(actor.energy / actor.maxEnergy) * 100}%"></div><span class="bar-val">${actor.energy} / ${actor.maxEnergy}</span></div></div>
+        <div class="bar-row"><span>ESCUDO</span><div class="bar-track"><div class="bar-fill sh" style="width:${(actor.shield / Math.max(1, shCap)) * 100}%"></div><span class="bar-val">${actor.shield} / ${shCap}</span></div></div>
       `;
     }
 
+    // 4 Core Classic Skills (1 ATAQUE, 2 TÉCNICA, 3 SUPREMO, 4 DEFESA) + 5 TRIO when ready!
     const deck = $('skillDeck');
     deck.innerHTML = '';
-    const human = isHumanTurn(actor) && !renderer.anim;
+    const trioReady = actor && battle.canUseSkill(actor, 'trio');
+    deck.classList.toggle('has-trio', !!trioReady);
     const keys = [
-      { key: 'basic', label: '1 · BÁSICO' },
+      { key: 'basic', label: '1 · ATAQUE' },
       { key: 'skill', label: '2 · TÉCNICA' },
       { key: 'ultimate', label: '3 · SUPREMO' },
-      { key: 'trio', label: '4 · TRIO 100%' },
+      { key: 'guard', label: '4 · DEFESA' },
     ];
+    if (trioReady) keys.push({ key: 'trio', label: '5 · TRIO 100%' });
+
     for (const item of keys) {
       if (!actor) break;
       const sk = battle.getSkillDef(actor, item.key);
       const ok = human && battle.canUseSkill(actor, item.key);
-      const cd = item.key === 'skill' && actor.cooldowns.skill > 0 ? `CD ${actor.cooldowns.skill}` : '';
+      const cd = item.key === 'skill' && actor.cooldowns.skill > 0 ? `REC ${actor.cooldowns.skill}T` : '';
       const costTxt =
         item.key === 'basic'
           ? `+${24 + (s.mission?.field?.basicEnergyBonus || 0)} EN`
-          : item.key === 'trio'
-            ? `${s.resonance[actor.team]}%`
-            : `${sk.cost} EN`;
+          : item.key === 'guard'
+            ? '+25 EN · ESC'
+            : item.key === 'trio'
+              ? '✦ 100%'
+              : `${sk.cost} EN`;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `skill-card${uiState.selectedSkill === item.key ? ' active' : ''}${item.key === 'trio' && ok ? ' trio-ready' : ''}`;
+      btn.className = `skill-card${uiState.selectedSkill === item.key ? ' active' : ''}${item.key === 'trio' ? ' trio-ready' : ''}`;
       btn.disabled = !ok;
       btn.dataset.skillKey = item.key;
       btn.innerHTML = `
@@ -518,35 +648,61 @@
           <span>${cd || costTxt}</span>
         </div>
         <strong>${sk.name}</strong>
-        <small>${sk.description}</small>
+        <small>${sk.kind === 'aoe' || item.key === 'trio' ? 'ÁREA · Todos os rivais' : item.key === 'guard' ? 'VOCÊ · Escudo + Energia' : sk.description}</small>
       `;
       btn.addEventListener('click', () => {
+        if (!ok) return;
         uiState.selectedSkill = item.key;
-        const valids = battle.validTargets(actor, item.key);
-        // Auto-execute AoE / Trio immediately for punchy responsive feel!
-        if (item.key === 'trio' || sk.kind === 'aoe') {
-          if (valids[0]) performMove(item.key, valids[0].uid);
-          return;
-        }
         syncBattleHud();
       });
       deck.appendChild(btn);
     }
 
-    $('targetHint').textContent = !human
-      ? renderer.anim
-        ? 'Executando ação…'
-        : 'Turno do adversário…'
-      : 'Clique no alvo na arena para atacar/curar';
+    // Skill Description + Target Quick-Select Pills + Confirm CTA!
+    const selSk = actor ? battle.getSkillDef(actor, uiState.selectedSkill) : null;
+    $('skillDescLine').textContent = selSk ? selSk.description : '';
 
-    $('autoBtn').textContent = autoCombat ? 'Auto: On' : 'Auto: Off';
+    const pills = $('targetPills');
+    pills.innerHTML = '';
+    for (const t of valids) {
+      const mult = actor && t.team !== actor.team ? battle.classMultiplier(actor.classId, t.classId) : 1;
+      const adv = mult > 1 ? ' +25%' : mult < 1 ? ' -15%' : '';
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `target-pill${uiState.selectedTargetUid === t.uid ? ' selected' : ''}`;
+      b.textContent = `${t.name}${adv}`;
+      b.disabled = !human;
+      b.addEventListener('click', () => {
+        uiState.selectedTargetUid = t.uid;
+        syncBattleHud();
+      });
+      pills.appendChild(b);
+    }
+
+    const confirmBtn = $('confirmActionBtn');
+    const selectedTarget = valids.find((u) => u.uid === uiState.selectedTargetUid) || valids[0];
+    confirmBtn.disabled = !human || !selectedTarget;
+    confirmBtn.textContent = !human
+      ? renderer.anim
+        ? 'Executando…'
+        : 'Turno rival…'
+      : uiState.selectedSkill === 'guard'
+        ? 'Defender (+25 EN)'
+        : uiState.selectedSkill === 'trio' || selSk?.kind === 'aoe'
+          ? 'Lançar em Área'
+          : selectedTarget
+            ? `Usar em ${selectedTarget.name}`
+            : 'Usar habilidade';
+
+    $('autoBtn').textContent = autoCombat ? 'Auto: On [A]' : 'Auto: Off [A]';
     $('speedBtn').textContent = `${speed}×`;
     $('battleMuteBtn').textContent = audio.muted ? 'Mudo' : 'Som';
   }
 
   function canvasCoords(e) {
     const rect = canvas.getBoundingClientRect();
-    const sc = Math.min(rect.width / 1280, rect.height / 720);
+    // Matches CSS object-fit: cover on 1280x720 canvas!
+    const sc = Math.max(rect.width / 1280, rect.height / 720);
     const ox = (rect.width - 1280 * sc) / 2;
     const oy = (rect.height - 720 * sc) / 2;
     return { x: (e.clientX - rect.left - ox) / sc, y: (e.clientY - rect.top - oy) / sc };
@@ -569,7 +725,50 @@
     if (!hit) return;
     const valids = battle.validTargets(actor, uiState.selectedSkill);
     if (valids.some((u) => u.uid === hit.uid)) {
+      uiState.selectedTargetUid = hit.uid;
       performMove(uiState.selectedSkill, hit.uid);
+    }
+  });
+
+  $('confirmActionBtn').addEventListener('click', () => {
+    if (!battle || renderer.anim || battle.state.status !== 'playing') return;
+    const actor = battle.getActiveUnit();
+    if (!isHumanTurn(actor)) return;
+    const valids = battle.validTargets(actor, uiState.selectedSkill);
+    const tgt = valids.find((u) => u.uid === uiState.selectedTargetUid) || valids[0];
+    if (tgt) performMove(uiState.selectedSkill, tgt.uid);
+  });
+
+  // Classic Nexus Keyboard Shortcuts (1-5 skills, Left/Right targets, Enter confirm, A auto, Esc menu)
+  window.addEventListener('keydown', (e) => {
+    if (!battle || battleView.classList.contains('hidden')) return;
+    const actor = battle.getActiveUnit();
+    if (e.key.toLowerCase() === 'a') {
+      autoCombat = !autoCombat;
+      syncBattleHud();
+      scheduleTurnIfNeeded();
+      return;
+    }
+    if (e.key === 'Escape') {
+      $('retreatBtn').click();
+      return;
+    }
+    if (!isHumanTurn(actor) || renderer.anim) return;
+    const keyMap = { '1': 'basic', '2': 'skill', '3': 'ultimate', '4': 'guard', '5': 'trio' };
+    if (keyMap[e.key] && battle.canUseSkill(actor, keyMap[e.key])) {
+      uiState.selectedSkill = keyMap[e.key];
+      syncBattleHud();
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const valids = battle.validTargets(actor, uiState.selectedSkill);
+      if (valids.length > 1) {
+        const idx = Math.max(0, valids.findIndex((u) => u.uid === uiState.selectedTargetUid));
+        const next = (idx + (e.key === 'ArrowRight' ? 1 : -1) + valids.length) % valids.length;
+        uiState.selectedTargetUid = valids[next].uid;
+        syncBattleHud();
+      }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      $('confirmActionBtn').click();
     }
   });
 

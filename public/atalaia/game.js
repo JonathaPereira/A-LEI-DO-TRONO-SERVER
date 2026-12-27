@@ -198,7 +198,7 @@
       btn.title = `${t.name} (${t.cost}g) — ${t.role}`;
       btn.innerHTML = `
         <span class="tower-key">${t.hotkey}</span>
-        <div class="tower-thumb" style="background-position:${artBgPos(t.artIndex)}"></div>
+        <div class="tower-thumb" style="background-image:url('./assets/hd/turret_${t.id}.webp')"></div>
         <div class="tower-meta">
           <strong>${t.short}</strong>
           <span>${t.cost}g</span>
@@ -277,7 +277,8 @@
     const base = D.TOWER_BY_ID[tower.typeId];
     const stats = engine.computeTowerStats(tower);
     const evo = tower.evolution ? base.evolutions[tower.evolution] : null;
-    inspArt.style.backgroundPosition = artBgPos(base.artIndex);
+    inspArt.style.backgroundImage = `url('./assets/hd/turret_${tower.typeId}.webp')`;
+    inspArt.style.backgroundPosition = 'center';
     inspName.textContent = evo ? evo.name : base.name;
     inspTier.textContent = evo
       ? `Evolução Mestra (Nv. 4 · ${evo.tag})`
@@ -487,6 +488,9 @@
   }
 
   function canvasCoords(e) {
+    if (typeof renderer.screenToWorld === 'function') {
+      return renderer.screenToWorld(e.clientX, e.clientY);
+    }
     const rect = canvas.getBoundingClientRect();
     const scale = Math.min(rect.width / D.WORLD_W, rect.height / D.WORLD_H);
     const drawW = D.WORLD_W * scale;
@@ -504,7 +508,7 @@
     uiState.mouse = pos;
     let found = null;
     for (const pad of engine.state.pads) {
-      if (pad.towerId === null && Math.hypot(pos.x - pad.x, pos.y - pad.y) <= 30) {
+      if (pad.towerId === null && Math.hypot(pos.x - pad.x, pos.y - pad.y) <= 38) {
         found = pad.index;
         break;
       }
@@ -513,6 +517,7 @@
   });
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
     if (inMenu || engine.state.pendingTribute || engine.state.status !== 'playing') return;
     audio.ensure();
     const pos = canvasCoords(e);
@@ -581,6 +586,14 @@
     audio.muted = !audio.muted;
     syncHud();
   });
+
+  const camResetBtn = $('camResetBtn');
+  if (camResetBtn) {
+    camResetBtn.addEventListener('click', () => {
+      renderer.resetCamera?.();
+      showToast('🎥 Câmera centralizada (Roda dá zoom · Botão direito arrasta)');
+    });
+  }
 
   $('codexBtn').addEventListener('click', () => codexOverlay.classList.remove('hidden'));
   $('openCodexMenuBtn').addEventListener('click', () => codexOverlay.classList.remove('hidden'));

@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
     <title>Atalaia · Guardiões do Cristal</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
@@ -26,6 +27,7 @@
         </div>
 
         <div class="hud-controls">
+          <button id="camResetBtn" type="button" title="Centralizar câmera (Roda dá zoom · Botão direito arrasta)">🎥 Câmera</button>
           <button id="speedBtn" type="button" title="Velocidade">1×</button>
           <button id="pauseBtn" type="button" title="Pausar (P)">Pausar</button>
           <button id="muteBtn" type="button" title="Áudio">Som</button>
@@ -94,7 +96,7 @@
         <div class="menu-shell">
           <div class="menu-top">
             <div class="menu-brand">
-              <span class="eyebrow">TOWER DEFENSE TÁTICO & DECKBUILDER · v2.0</span>
+              <span class="eyebrow">TOWER DEFENSE 2.5D HD TÁTICO & DECKBUILDER</span>
               <h1>Atalaia · Guardiões do Cristal</h1>
               <p>
                 Combine 8 torres com 16 evoluções ramificadas, detone combos elementais e domine sua
@@ -203,7 +205,7 @@
     <script src="./data.js"></script>
     <script src="./engine.js"></script>
     <script src="./audio.js"></script>
-    <script src="./renderer.js"></script>
+    <script src="./renderer-25d.js"></script>
     <script src="./game.js"></script>
   </body>
 </html>

@@ -193,3 +193,140 @@ test('Guardiao entra em Fase II (Furia) abaixo de 50% de vida e checkpoints perm
   const hcp = horde.checkpointData();
   assert.equal(new Engine().restoreCheckpoint(hcp), true, 'checkpoint de horda deve restaurar sem erro');
 });
+
+test('Subterraneo possui passagem de descida/subida, teto/chao isolados e ambiente cavernoso', () => {
+  const engine = new Engine();
+  engine.start({ mode: 'adventure', seed: 'underground-test' });
+  const down = engine.passages.find((p) => p.kind === 'down');
+  const up = engine.passages.find((p) => p.kind === 'up');
+  assert.ok(down && up, 'capitulo de exploracao deve ter passagem para o subterraneo e retorno');
+
+  const p = engine.player;
+  assert.equal(engine.environment().underground, false, 'heroi comeca na superficie');
+
+  p.x = down.x - p.w / 2;
+  p.y = down.y - p.h;
+  const target = engine.interactable();
+  assert.equal(target?.type, 'passage', 'passagem de descida deve ser interativa');
+  assert.equal(engine.useCheckpoint(), true);
+
+  assert.ok(p.y > 1180, 'heroi deve ser teleportado para a camara subterranea');
+  assert.equal(engine.environment().underground, true, 'ambiente deve sinalizar subterraneo');
+  assert.ok(engine.groundY(p.x + p.w / 2, p.y) >= 1480, 'chao subterraneo deve ser isolado do chao da superficie');
+
+  // Return to surface via upward shaft
+  p.x = up.x - p.w / 2;
+  p.y = up.y - p.h;
+  assert.equal(engine.useCheckpoint(), true);
+  assert.ok(p.y < 1100, 'passagem de subida deve retornar a superficie');
+  assert.equal(engine.environment().underground, false);
+});
+
+test('Puzzles de superficie, portao fisico subterraneo e ritual da Horda funcionam corretamente', () => {
+  const engine = new Engine();
+  engine.start({ mode: 'adventure', seed: 'puzzles-test' });
+  engine.enemies = [];
+
+  // 1. Surface puzzle (braziers or conduits) unlocks vault
+  const surfacePuzzle = engine.puzzles.find((pz) => !pz.underground);
+  assert.ok(surfacePuzzle && surfacePuzzle.nodes.length >= 2, 'deve existir puzzle de superficie');
+  for (const node of surfacePuzzle.nodes) {
+    assert.equal(engine.activatePuzzleNode(surfacePuzzle, node, 'fire'), true);
+  }
+  assert.equal(surfacePuzzle.solved, true, 'ativar todos os nos deve resolver puzzle');
+  assert.ok(engine.puzzlesSolved >= 1);
+
+  // Open unlocked surface vault
+  const p = engine.player;
+  p.x = surfacePuzzle.vault.x - p.w / 2;
+  p.y = surfacePuzzle.vault.y - p.h;
+  const rerollsBefore = engine.rerolls;
+  assert.equal(engine.useCheckpoint(), true);
+  assert.equal(surfacePuzzle.vault.opened, true);
+  assert.equal(engine.rerolls, rerollsBefore + 1, 'cofre do puzzle deve conceder +1 reroll');
+
+  // 2. Underground puzzle gate physically blocks movement until solved
+  const ugPuzzle = engine.puzzles.find((pz) => pz.underground && pz.gate);
+  assert.ok(ugPuzzle, 'deve existir puzzle subterraneo com portao fisico');
+  p.x = ugPuzzle.gate.x - p.w - 4;
+  p.y = ugPuzzle.gate.y + ugPuzzle.gate.h - p.h;
+  p.vx = 600;
+  engine.moveBody(p, 0.1);
+  assert.ok(p.x + p.w <= ugPuzzle.gate.x, 'portao fechado deve bloquear passagem do heroi');
+
+  for (const node of ugPuzzle.nodes) {
+    engine.activatePuzzleNode(ugPuzzle, node, 'arcane');
+  }
+  assert.equal(ugPuzzle.solved, true);
+  for (let i = 0; i < 90; i++) engine.update(1 / 60, {});
+  assert.ok(ugPuzzle.gate.open >= 0.9, 'portao deve abrir apos resolver o mecanismo subterraneo');
+
+  // 3. Horde Arena Ritual triggers storm across enemies and enters cooldown
+  const horde = new Engine();
+  horde.start({ mode: 'horde', seed: 'horde-ritual-test' });
+  horde.enemies = [];
+  const dummy = horde.addEnemy('brute', horde.player.x + 120, horde.player.y);
+  dummy.maxHp = 2000;
+  dummy.hp = 2000;
+  const ritual = horde.puzzles.find((pz) => pz.reward === 'arenaBlast');
+  assert.ok(ritual && ritual.nodes.length === 2, 'Horda deve ter ritual de arena com 2 pilares');
+  for (const node of ritual.nodes) {
+    horde.activatePuzzleNode(ritual, node, 'lightning');
+  }
+  assert.ok(dummy.hp < 2000, 'Tempestade da Arena deve causar dano aos inimigos');
+  assert.ok(ritual.cooldown >= 30, 'ritual da Horda deve entrar em recarga apos disparar');
+});
+
+test('Chefe rebalanceado possui vida elevada, armadura de furia na Fase II e novos golpes de bioma', () => {
+  const engine = new Engine();
+  engine.start({ mode: 'adventure', seed: 'boss-v6-test' });
+  engine.stage = 4;
+  engine.loadStage();
+  const boss = engine.enemies.find((e) => e.type === 'boss');
+  assert.ok(boss && boss.maxHp >= 1500, 'guardiao rebalanceado deve ter vida base >= 1500');
+
+  // Phase II triggers below 55% HP and applies 15% fury armor outside stagger
+  boss.hp = boss.maxHp * 0.52;
+  engine.bossAI(boss, 1 / 60);
+  assert.equal(boss.phase, 2, 'Fase II deve ativar abaixo de 55% de vida');
+  const hpBefore = boss.hp;
+  engine.damageEnemy(boss, 100, false, false, 'physical', false);
+  const dmgDealt = hpBefore - boss.hp;
+  assert.ok(dmgDealt <= 88, `armadura de furia na Fase II deve reduzir dano recebido (recebeu ${dmgDealt})`);
+
+  // Verify new biome moves execute without errors and emit hazards/effects
+  for (const move of ['vineCage', 'blinkSlash', 'lightningStorm', 'lavaRain']) {
+    engine.hazards = [];
+    engine.effects = [];
+    boss.action = 'windup';
+    boss.actionTime = 0;
+    boss.nextAction = move;
+    engine.bossAI(boss, 1 / 60);
+    if (move === 'blinkSlash') {
+      assert.ok(engine.effects.some((ef) => ef.type === 'slash'), 'blinkSlash deve gerar corte apos teleporte');
+    } else {
+      assert.ok(engine.hazards.length >= 4, `${move} deve gerar hazards na arena`);
+    }
+  }
+});
+
+test('Manifesto de SFX organicos v6 possui todos os 24 arquivos MP3 no disco e no asset-manifest', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const AudioMod = require('../public/roguelite/audio.js');
+  const root = path.resolve(__dirname, '../public/roguelite');
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'asset-manifest.json'), 'utf8'));
+  const manifestPaths = new Set(manifest.files.map((f) => f.path));
+
+  const entries = Object.entries(AudioMod.SFX_MANIFEST);
+  assert.equal(entries.length, 24, 'devem existir 24 efeitos sonoros organicos v6');
+  for (const [key, rel] of entries) {
+    const abs = path.join(root, rel);
+    assert.ok(fs.existsSync(abs), `arquivo de audio ausente para ${key}: ${rel}`);
+    assert.ok(fs.statSync(abs).size > 500, `arquivo de audio vazio para ${key}: ${rel}`);
+    assert.ok(manifestPaths.has(rel), `asset-manifest.json deve incluir ${rel}`);
+  }
+  const sum = manifest.files.reduce((acc, f) => acc + f.bytes, 0);
+  assert.equal(sum, manifest.bytes, 'bytes totais do asset-manifest.json devem bater com a soma dos arquivos');
+});
+

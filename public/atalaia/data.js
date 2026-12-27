@@ -888,10 +888,16 @@
       id: 'forest',
       act: 'ATO I',
       name: 'Bosque da Vigília',
-      subtitle: 'Clareira antiga sob vigília das torres de pedra.',
+      subtitle: 'Fortaleza em terraços sobre cachoeiras com rotas gêmeas ao redor do bastião central.',
       boss: 'boss_roots',
       startGold: 260,
       waves: 15,
+      hdMap: './assets/hd/map_forest.webp',
+      waterfalls: [
+        { x: 214, y: 148, w: 46, h: 98 },
+        { x: 124, y: 318, w: 44, h: 108 },
+        { x: 1034, y: 492, w: 58, h: 104 },
+      ],
       palette: {
         bgTop: '#16281c',
         bgBot: '#0f1c14',
@@ -899,49 +905,85 @@
         roadInner: '#78654b',
         roadStone: '#968264',
         accent: '#6ee07f',
-        particle: '#d7ff82',
+        particle: '#ffe89e',
       },
       paths: [
+        // Rota Sul/Leste: ponte de entrada -> curva sul -> escadaria leste -> ponte do Cristal
         [
-          { x: -30, y: 170 },
-          { x: 240, y: 170 },
-          { x: 310, y: 210 },
-          { x: 310, y: 510 },
-          { x: 375, y: 555 },
-          { x: 640, y: 555 },
-          { x: 700, y: 500 },
-          { x: 700, y: 205 },
-          { x: 765, y: 160 },
-          { x: 1085, y: 160 },
-          { x: 1085, y: 420 },
+          { x: -16, y: 684 },
+          { x: 86, y: 636 },
+          { x: 176, y: 585 },
+          { x: 254, y: 538 },
+          { x: 332, y: 488 },
+          { x: 396, y: 492 },
+          { x: 488, y: 510 },
+          { x: 588, y: 520 },
+          { x: 702, y: 502 },
+          { x: 796, y: 456 },
+          { x: 842, y: 404 },
+          { x: 846, y: 358 },
+          { x: 864, y: 316 },
+          { x: 882, y: 282 },
+          { x: 862, y: 240 },
+          { x: 902, y: 200 },
+          { x: 960, y: 162 },
+          { x: 1042, y: 122 },
+        ],
+        // Rota Norte/Oeste: ponte de entrada -> curva oeste -> topo do bastião -> escada central -> ponte do Cristal
+        [
+          { x: -16, y: 684 },
+          { x: 86, y: 636 },
+          { x: 176, y: 585 },
+          { x: 254, y: 538 },
+          { x: 332, y: 488 },
+          { x: 342, y: 452 },
+          { x: 308, y: 396 },
+          { x: 306, y: 326 },
+          { x: 346, y: 260 },
+          { x: 428, y: 228 },
+          { x: 514, y: 242 },
+          { x: 576, y: 294 },
+          { x: 606, y: 304 },
+          { x: 648, y: 266 },
+          { x: 684, y: 224 },
+          { x: 746, y: 242 },
+          { x: 848, y: 240 },
+          { x: 902, y: 200 },
+          { x: 960, y: 162 },
+          { x: 1042, y: 122 },
         ],
       ],
       pads: [
-        { x: 155, y: 262 },
-        { x: 225, y: 360 },
-        { x: 225, y: 475 },
-        { x: 405, y: 260 },
-        { x: 405, y: 390 },
-        { x: 505, y: 465, bonus: 'high' },
-        { x: 605, y: 390 },
-        { x: 605, y: 260 },
-        { x: 505, y: 185, bonus: 'rune' },
-        { x: 795, y: 265 },
-        { x: 795, y: 410 },
-        { x: 920, y: 265, bonus: 'high' },
-        { x: 955, y: 395 },
-        { x: 935, y: 520 },
+        { x: 244, y: 408 }, // 0: Torre da Ponte de Entrada (choke inicial)
+        { x: 423, y: 290, bonus: 'high' }, // 1: Bastião Central Oeste (cobre ambas as rotas)
+        { x: 508, y: 350, bonus: 'rune' }, // 2: Bastião Central Meio (coração tático)
+        { x: 664, y: 382, bonus: 'high' }, // 3: Bastião Central Leste (cobre ambas as rotas)
+        { x: 484, y: 554 }, // 4: Torreão Sudoeste
+        { x: 212, y: 268 }, // 5: Torre da Cachoeira Oeste
+        { x: 684, y: 566 }, // 6: Torreão Sul-Centro
+        { x: 854, y: 492 }, // 7: Baluarte Sudeste
+        { x: 928, y: 362 }, // 8: Torre da Cachoeira Leste
+        { x: 740, y: 174, bonus: 'high' }, // 9: Cabeça de Ponte do Cristal
+        { x: 328, y: 122 }, // 10: Torreão Noroeste
+        { x: 492, y: 108 }, // 11: Muralha Norte
+        { x: 680, y: 90 }, // 12: Penhasco Nordeste
       ],
-      crystal: { x: 1085, y: 450 },
+      crystal: { x: 1042, y: 118 },
     },
     {
       id: 'canyon',
       act: 'ATO II',
       name: 'Desfiladeiro Rubro',
-      subtitle: 'Garganta vulcânica com curvas fechadas e rios de magma.',
+      subtitle: 'Fortaleza vulcânica de basalto sobre rios de magma com encruzilhada central elevada.',
       boss: 'boss_forge',
       startGold: 290,
       waves: 15,
+      hdMap: './assets/hd/map_canyon.webp',
+      weather: 'embers',
+      waterfalls: [
+        { x: 142, y: 210, w: 62, h: 175, kind: 'lava' },
+        { x: 706, y: 142, w: 72, h: 178, kind: 'lava' },
+      ],
       palette: {
         bgTop: '#2b1614',
         bgBot: '#180d0d',
@@ -949,51 +991,79 @@
         roadInner: '#6b4238',
         roadStone: '#8c5a4d',
         accent: '#ff7d3b',
-        particle: '#ffae42',
+        particle: '#ff9944',
       },
       paths: [
+        // Rota Sul/Leste: ponte de entrada -> muralha sul -> escadaria leste -> encruzilhada -> ponte do altar
         [
-          { x: -30, y: 540 },
-          { x: 210, y: 540 },
-          { x: 260, y: 485 },
-          { x: 260, y: 185 },
-          { x: 320, y: 135 },
-          { x: 580, y: 135 },
-          { x: 635, y: 190 },
-          { x: 635, y: 420 },
-          { x: 695, y: 470 },
-          { x: 910, y: 470 },
-          { x: 960, y: 410 },
-          { x: 960, y: 245 },
-          { x: 1075, y: 245 },
+          { x: -12, y: 694 },
+          { x: 110, y: 628 },
+          { x: 212, y: 568 },
+          { x: 312, y: 508 },
+          { x: 388, y: 492 },
+          { x: 506, y: 540 },
+          { x: 656, y: 558 },
+          { x: 792, y: 530 },
+          { x: 824, y: 466 },
+          { x: 760, y: 418 },
+          { x: 714, y: 368 },
+          { x: 684, y: 326 },
+          { x: 736, y: 300 },
+          { x: 834, y: 240 },
+          { x: 930, y: 184 },
+          { x: 1016, y: 128 },
+          { x: 1046, y: 98 },
+        ],
+        // Rota Norte/Oeste: ponte de entrada -> curva oeste -> escada noroeste -> encruzilhada -> ponte do altar
+        [
+          { x: -12, y: 694 },
+          { x: 110, y: 628 },
+          { x: 212, y: 568 },
+          { x: 312, y: 508 },
+          { x: 312, y: 442 },
+          { x: 266, y: 368 },
+          { x: 278, y: 298 },
+          { x: 354, y: 242 },
+          { x: 428, y: 224 },
+          { x: 464, y: 260 },
+          { x: 554, y: 308 },
+          { x: 626, y: 344 },
+          { x: 736, y: 300 },
+          { x: 834, y: 240 },
+          { x: 930, y: 184 },
+          { x: 1016, y: 128 },
+          { x: 1046, y: 98 },
         ],
       ],
       pads: [
-        { x: 165, y: 425 },
-        { x: 165, y: 290 },
-        { x: 355, y: 240, bonus: 'high' },
-        { x: 355, y: 375 },
-        { x: 355, y: 505 },
-        { x: 465, y: 240 },
-        { x: 540, y: 315, bonus: 'rune' },
-        { x: 530, y: 445 },
-        { x: 735, y: 240 },
-        { x: 735, y: 365 },
-        { x: 850, y: 365, bonus: 'high' },
-        { x: 850, y: 240 },
-        { x: 785, y: 565 },
-        { x: 1055, y: 370 },
+        { x: 472, y: 333, bonus: 'high' }, // 0: Encruzilhada Oeste
+        { x: 625, y: 420, bonus: 'rune' }, // 1: Encruzilhada Sul
+        { x: 623, y: 263, bonus: 'high' }, // 2: Encruzilhada Norte
+        { x: 782, y: 348, bonus: 'rune' }, // 3: Encruzilhada Leste
+        { x: 182, y: 374 }, // 4: Baluarte da Ponte Oeste
+        { x: 506, y: 602 }, // 5: Torreão Sudoeste
+        { x: 264, y: 232 }, // 6: Torre da Cachoeira de Magma
+        { x: 788, y: 602 }, // 7: Torreão Sul-Centro
+        { x: 460, y: 158 }, // 8: Pináculo Noroeste
+        { x: 954, y: 522 }, // 9: Baluarte Sudeste
+        { x: 1046, y: 420 }, // 10: Mirante Leste
       ],
-      crystal: { x: 1095, y: 245 },
+      crystal: { x: 1046, y: 86 },
     },
     {
       id: 'swamp',
       act: 'ATO III',
       name: 'Pântano das Brumas',
-      subtitle: 'Duas trilhas traiçoeiras que convergem na ponte central.',
+      subtitle: 'Cidadela submersa onde duas trilhas traiçoeiras convergem rumo à ilha central.',
       boss: 'boss_swamp',
       startGold: 320,
       waves: 15,
+      hdMap: './assets/hd/map_swamp.webp',
+      weather: 'fireflies',
+      waterfalls: [
+        { x: 184, y: 145, w: 68, h: 138, kind: 'water' },
+        { x: 856, y: 112, w: 62, h: 122, kind: 'water' },
+      ],
       palette: {
         bgTop: '#162426',
         bgBot: '#0d1519',
@@ -1001,50 +1071,89 @@
         roadInner: '#485e57',
         roadStone: '#658077',
         accent: '#69f0b0',
-        particle: '#7dffcf',
+        particle: '#8aff9e',
       },
       paths: [
+        // Rota A: Ponte das Tochas Sudoeste -> Muralha Sul -> Escadaria Leste -> Ponte do Altar
         [
-          { x: -30, y: 160 },
-          { x: 320, y: 160 },
-          { x: 460, y: 345 },
-          { x: 775, y: 345 },
-          { x: 895, y: 205 },
-          { x: 1085, y: 360 },
+          { x: -12, y: 718 },
+          { x: 98, y: 662 },
+          { x: 204, y: 600 },
+          { x: 292, y: 558 },
+          { x: 382, y: 548 },
+          { x: 504, y: 570 },
+          { x: 656, y: 580 },
+          { x: 804, y: 558 },
+          { x: 896, y: 512 },
+          { x: 892, y: 466 },
+          { x: 864, y: 432 },
+          { x: 822, y: 382 },
+          { x: 772, y: 336 },
+          { x: 742, y: 304 },
+          { x: 776, y: 268 },
+          { x: 860, y: 224 },
+          { x: 946, y: 178 },
+          { x: 1062, y: 130 },
         ],
+        // Rota B: Portão das Ruínas Norte -> Escada das Tochas -> Passarela Oeste -> Convergência
         [
-          { x: -30, y: 555 },
-          { x: 320, y: 555 },
-          { x: 460, y: 345 },
-          { x: 775, y: 345 },
-          { x: 895, y: 515 },
-          { x: 1085, y: 360 },
+          { x: 402, y: 22 },
+          { x: 412, y: 82 },
+          { x: 520, y: 114 },
+          { x: 472, y: 146 },
+          { x: 428, y: 198 },
+          { x: 392, y: 246 },
+          { x: 312, y: 272 },
+          { x: 248, y: 316 },
+          { x: 238, y: 376 },
+          { x: 284, y: 448 },
+          { x: 348, y: 526 },
+          { x: 504, y: 570 },
+          { x: 656, y: 580 },
+          { x: 804, y: 558 },
+          { x: 896, y: 512 },
+          { x: 892, y: 466 },
+          { x: 864, y: 432 },
+          { x: 822, y: 382 },
+          { x: 772, y: 336 },
+          { x: 742, y: 304 },
+          { x: 776, y: 268 },
+          { x: 860, y: 224 },
+          { x: 946, y: 178 },
+          { x: 1062, y: 130 },
         ],
       ],
       pads: [
-        { x: 165, y: 255 },
-        { x: 165, y: 455 },
-        { x: 295, y: 355, bonus: 'rune' },
-        { x: 450, y: 215 },
-        { x: 450, y: 485 },
-        { x: 575, y: 248, bonus: 'high' },
-        { x: 575, y: 448, bonus: 'high' },
-        { x: 695, y: 248 },
-        { x: 695, y: 448 },
-        { x: 890, y: 355, bonus: 'rune' },
-        { x: 995, y: 235 },
-        { x: 995, y: 485 },
+        { x: 506, y: 336, bonus: 'high' }, // 0: Ilha Central Oeste
+        { x: 642, y: 404, bonus: 'rune' }, // 1: Ilha Central Sul
+        { x: 590, y: 272, bonus: 'high' }, // 2: Ilha Central Norte
+        { x: 732, y: 242, bonus: 'rune' }, // 3: Cabeça de Ponte Norte
+        { x: 845, y: 302 }, // 4: Cabeça de Ponte Sul
+        { x: 190, y: 448 }, // 5: Torre das Tochas Oeste
+        { x: 454, y: 604 }, // 6: Muralha Sudoeste
+        { x: 732, y: 622 }, // 7: Muralha Sul-Centro
+        { x: 910, y: 570 }, // 8: Bastião Sudeste
+        { x: 976, y: 452 }, // 9: Mirante do Pântano Leste
+        { x: 188, y: 296 }, // 10: Vigia Noroeste
+        { x: 640, y: 128 }, // 11: Ruínas do Norte
       ],
-      crystal: { x: 1095, y: 360 },
+      crystal: { x: 1062, y: 126 },
     },
     {
       id: 'glacier',
       act: 'ATO IV',
       name: 'Cidadela Gélida',
-      subtitle: 'Muralhas alpinas sob nevasca com rotas cruzadas.',
+      subtitle: 'Muralhas alpinas nevadas com cerco invertido sobre cascatas congeladas.',
       boss: 'boss_frost',
       startGold: 350,
       waves: 15,
+      hdMap: './assets/hd/map_glacier.webp',
+      weather: 'snow',
+      waterfalls: [
+        { x: 986, y: 148, w: 46, h: 98, kind: 'ice' },
+        { x: 1076, y: 318, w: 44, h: 108, kind: 'ice' },
+        { x: 166, y: 492, w: 58, h: 104, kind: 'ice' },
+      ],
       palette: {
         bgTop: '#142333',
         bgBot: '#0c1624',
@@ -1052,52 +1161,85 @@
         roadInner: '#53718c',
         roadStone: '#7ea2bf',
         accent: '#7ce8ff',
-        particle: '#d6f7ff',
+        particle: '#e8faff',
       },
       paths: [
+        // Rota Sul/Oeste (cerco vindo da ponte sudeste rumo à cidadela gélida noroeste!)
         [
-          { x: -30, y: 150 },
-          { x: 260, y: 150 },
-          { x: 260, y: 360 },
-          { x: 620, y: 360 },
-          { x: 620, y: 170 },
-          { x: 940, y: 170 },
-          { x: 1080, y: 360 },
+          { x: 1216, y: 684 },
+          { x: 1114, y: 636 },
+          { x: 1024, y: 585 },
+          { x: 946, y: 538 },
+          { x: 868, y: 488 },
+          { x: 804, y: 492 },
+          { x: 712, y: 510 },
+          { x: 612, y: 520 },
+          { x: 498, y: 502 },
+          { x: 404, y: 456 },
+          { x: 358, y: 404 },
+          { x: 354, y: 358 },
+          { x: 336, y: 316 },
+          { x: 318, y: 282 },
+          { x: 338, y: 240 },
+          { x: 298, y: 200 },
+          { x: 240, y: 162 },
+          { x: 158, y: 122 },
         ],
+        // Rota Norte/Leste (contorno superior do bastião gélido -> escada central -> ponte noroeste)
         [
-          { x: -30, y: 570 },
-          { x: 440, y: 570 },
-          { x: 440, y: 360 },
-          { x: 790, y: 360 },
-          { x: 790, y: 550 },
-          { x: 960, y: 550 },
-          { x: 1080, y: 360 },
+          { x: 1216, y: 684 },
+          { x: 1114, y: 636 },
+          { x: 1024, y: 585 },
+          { x: 946, y: 538 },
+          { x: 868, y: 488 },
+          { x: 858, y: 452 },
+          { x: 892, y: 396 },
+          { x: 894, y: 326 },
+          { x: 854, y: 260 },
+          { x: 772, y: 228 },
+          { x: 686, y: 242 },
+          { x: 624, y: 294 },
+          { x: 594, y: 304 },
+          { x: 552, y: 266 },
+          { x: 516, y: 224 },
+          { x: 454, y: 242 },
+          { x: 352, y: 240 },
+          { x: 298, y: 200 },
+          { x: 240, y: 162 },
+          { x: 158, y: 122 },
         ],
       ],
       pads: [
-        { x: 155, y: 255 },
-        { x: 155, y: 465 },
-        { x: 355, y: 255, bonus: 'high' },
-        { x: 355, y: 465 },
-        { x: 525, y: 255, bonus: 'rune' },
-        { x: 525, y: 465 },
-        { x: 705, y: 255 },
-        { x: 705, y: 465, bonus: 'high' },
-        { x: 870, y: 265 },
-        { x: 870, y: 455 },
-        { x: 985, y: 360, bonus: 'rune' },
-        { x: 1020, y: 245 },
+        { x: 956, y: 408 }, // 0: Torre da Ponte Gélida
+        { x: 777, y: 290, bonus: 'high' }, // 1: Bastião Central Leste
+        { x: 692, y: 350, bonus: 'rune' }, // 2: Bastião Central Meio
+        { x: 536, y: 382, bonus: 'high' }, // 3: Bastião Central Oeste
+        { x: 716, y: 554 }, // 4: Torreão Sudeste
+        { x: 988, y: 268 }, // 5: Torre da Cascata Leste
+        { x: 516, y: 566 }, // 6: Torreão Sul-Centro
+        { x: 346, y: 492 }, // 7: Baluarte Sudoeste
+        { x: 272, y: 362 }, // 8: Torre da Cascata Oeste
+        { x: 460, y: 174, bonus: 'high' }, // 9: Cabeça de Ponte Noroeste
+        { x: 872, y: 122 }, // 10: Torreão Nordeste
+        { x: 708, y: 108 }, // 11: Muralha Norte
+        { x: 520, y: 90 }, // 12: Penhasco Noroeste
       ],
-      crystal: { x: 1095, y: 360 },
+      crystal: { x: 158, y: 118 },
     },
     {
       id: 'eclipse',
       act: 'ATO V',
       name: 'Trono do Eclipse',
-      subtitle: 'Santuário astral sob cerco total de portais duplos.',
+      subtitle: 'Cidadela astral de obsidiana sobre cascatas cósmicas sob cerco imperial.',
       boss: 'boss_eclipse',
       startGold: 390,
       waves: 15,
+      hdMap: './assets/hd/map_eclipse.webp',
+      weather: 'astral',
+      waterfalls: [
+        { x: 1058, y: 210, w: 62, h: 175, kind: 'astral' },
+        { x: 494, y: 142, w: 72, h: 178, kind: 'astral' },
+      ],
       palette: {
         bgTop: '#211333',
         bgBot: '#110a1c',
@@ -1108,41 +1250,61 @@
         particle: '#ffe07d',
       },
       paths: [
+        // Rota Sul/Oeste (assalto pela ponte sudeste -> escadaria oeste -> encruzilhada -> trono noroeste)
         [
-          { x: -30, y: 150 },
-          { x: 240, y: 150 },
-          { x: 360, y: 270 },
-          { x: 660, y: 270 },
-          { x: 790, y: 155 },
-          { x: 980, y: 155 },
-          { x: 1085, y: 360 },
+          { x: 1212, y: 694 },
+          { x: 1090, y: 628 },
+          { x: 988, y: 568 },
+          { x: 888, y: 508 },
+          { x: 812, y: 492 },
+          { x: 694, y: 540 },
+          { x: 544, y: 558 },
+          { x: 408, y: 530 },
+          { x: 376, y: 466 },
+          { x: 440, y: 418 },
+          { x: 486, y: 368 },
+          { x: 516, y: 326 },
+          { x: 464, y: 300 },
+          { x: 366, y: 240 },
+          { x: 270, y: 184 },
+          { x: 184, y: 128 },
+          { x: 154, y: 98 },
         ],
+        // Rota Norte/Leste (curva leste -> escada nordeste -> encruzilhada -> trono noroeste)
         [
-          { x: -30, y: 570 },
-          { x: 240, y: 570 },
-          { x: 360, y: 450 },
-          { x: 660, y: 450 },
-          { x: 790, y: 565 },
-          { x: 980, y: 565 },
-          { x: 1085, y: 360 },
+          { x: 1212, y: 694 },
+          { x: 1090, y: 628 },
+          { x: 988, y: 568 },
+          { x: 888, y: 508 },
+          { x: 888, y: 442 },
+          { x: 934, y: 368 },
+          { x: 922, y: 298 },
+          { x: 846, y: 242 },
+          { x: 772, y: 224 },
+          { x: 736, y: 260 },
+          { x: 646, y: 308 },
+          { x: 574, y: 344 },
+          { x: 464, y: 300 },
+          { x: 366, y: 240 },
+          { x: 270, y: 184 },
+          { x: 184, y: 128 },
+          { x: 154, y: 98 },
         ],
       ],
       pads: [
-        { x: 155, y: 255 },
-        { x: 155, y: 465 },
-        { x: 265, y: 360, bonus: 'rune' },
-        { x: 445, y: 175 },
-        { x: 445, y: 360, bonus: 'high' },
-        { x: 445, y: 545 },
-        { x: 585, y: 175 },
-        { x: 585, y: 360, bonus: 'rune' },
-        { x: 585, y: 545 },
-        { x: 745, y: 360, bonus: 'high' },
-        { x: 895, y: 255 },
-        { x: 895, y: 465 },
-        { x: 990, y: 360 },
+        { x: 728, y: 333, bonus: 'high' }, // 0: Encruzilhada Leste
+        { x: 575, y: 420, bonus: 'rune' }, // 1: Encruzilhada Sul
+        { x: 577, y: 263, bonus: 'high' }, // 2: Encruzilhada Norte
+        { x: 418, y: 348, bonus: 'rune' }, // 3: Encruzilhada Oeste
+        { x: 1018, y: 374 }, // 4: Baluarte da Ponte Leste
+        { x: 694, y: 602 }, // 5: Torreão Sudeste
+        { x: 936, y: 232 }, // 6: Torre da Cascata Astral
+        { x: 412, y: 602 }, // 7: Torreão Sul-Centro
+        { x: 740, y: 158 }, // 8: Pináculo Nordeste
+        { x: 246, y: 522 }, // 9: Baluarte Sudoeste
+        { x: 154, y: 420 }, // 10: Mirante do Eclipse
       ],
-      crystal: { x: 1095, y: 360 },
+      crystal: { x: 154, y: 86 },
     },
   ];
   const MAP_BY_ID = Object.fromEntries(MAPS.map((m) => [m.id, m]));

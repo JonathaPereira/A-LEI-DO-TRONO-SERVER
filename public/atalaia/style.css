@@ -200,9 +200,9 @@ button:disabled {
 #gameCanvas {
   width: 100%;
   height: 100%;
-  object-fit: contain;
   display: block;
   cursor: crosshair;
+  touch-action: none;
 }
 
 /* Boss HP Banner */
@@ -291,12 +291,14 @@ button:disabled {
 }
 
 .insp-art {
-  width: 52px;
-  height: 52px;
+  width: 54px;
+  height: 54px;
   border-radius: 10px;
   border: 1px solid var(--gold);
-  background-image: url('./assets/towers.webp');
-  background-size: 400% 200%;
+  background: radial-gradient(circle at 50% 60%, #233042, #0d131d);
+  background-size: 92% 92%;
+  background-position: center;
+  background-repeat: no-repeat;
   flex: none;
 }
 
@@ -457,9 +459,10 @@ button:disabled {
 
 .tower-thumb {
   width: 100%;
-  height: 42px;
-  background-image: url('./assets/towers.webp');
-  background-size: 400% 200%;
+  height: 44px;
+  background-color: #101722;
+  background-size: contain;
+  background-position: center;
   background-repeat: no-repeat;
 }
 

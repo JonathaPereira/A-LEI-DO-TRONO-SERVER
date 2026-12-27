@@ -412,7 +412,9 @@
     case 'bossphase':if(stored.vibration!==false)controller.vibrate(.7,220);toast((event.boss||'GUARDIÃO').toUpperCase()+' · FASE II: FÚRIA!',3);break;
     case 'element':toast('Elemento · '+({arcane:'Arcano',fire:'Fogo',frost:'Gelo',lightning:'Raio',poison:'Veneno'}[event.element]),1.5);break;
     case 'breakable':toast(event.effect==='storm'?'Eclipse contido · ataques do guardião continuam':event.name+' · +'+event.rerolls+' renovação · '+(event.healed>0?'+'+Math.round(event.healed)+' vida':'vida cheia'),2.5);saveCheckpoint();break;
-    case 'relic':toast('Relíquia · +200 pontos · 3 concedem 1 reroll',2);break;
+    case 'relic':toast(event.vault?`${event.name||'Cofre'} aberto · +1 reroll · cura!`:'Relíquia · +200 pontos · 3 concedem 1 reroll',2.6);break;
+    case 'puzzle':if(event.solved)toast(`Enigma resolvido: ${event.name}!`,2.8);break;
+    case 'underground':toast(event.kind==='down'?'Você desceu ao Subterrâneo! Explore e resolva o mecanismo.':'Você retornou à superfície.',3);break;
     case 'fall':toast('Você retornou ao último terreno seguro.',2);break;
     case 'hurt':if(stored.vibration!==false)controller.vibrate(.55,120);break;
     case 'bosskill':if(stored.vibration!==false)controller.vibrate(.8,260);toast('GUARDIÃO DERROTADO · +1 reroll',3);break;
@@ -447,8 +449,14 @@
     $('stageProgress').style.width=clamp(progress*100,0,100)+'%';$('objectiveLabel').textContent=engine.objectiveText();
     const boss=engine.enemies.find(e=>e.type==='boss');$('bossHud').hidden=!boss;$('bossHud').classList.toggle('enraged',!!(boss&&boss.phase===2));if(boss){$('bossLabel').textContent=REGIONS[engine.biome].boss+(boss.phase===2?' · FASE II: FÚRIA':'');$('bossBar').style.width=Math.max(0,boss.hp/boss.maxHp*100)+'%';}
     const target=engine.interactable(),nearShrine=engine.shrines.find(s=>!s.used&&Math.abs(p.x-s.x)<130&&Math.abs(p.y+p.h-s.y)<120);$('prompt').hidden=engine.status!=='running'||!target&&!nearShrine&&!engine.cleared;
-    if(target)$('prompt').innerHTML=`<kbd>${binding('interact')}</kbd> ${target.type==='exit'?engine.mode==='adventure'&&engine.stage===CHAPTERS.length-1?'Concluir expedição':engine.mode==='horde'?'Próxima onda'+(engine.willDraftAtExit()?' · escolher carta':''):'Avançar · carta · curar '+(engine.bossStage?'15%':'10%'):target.name+' · carta · curar 8%'+(target.rerolls?' · +1 reroll':'')+(target.opensRoute?' · abre rota elevada':'')}`;
-    else if(nearShrine)$('prompt').textContent='Derrote os inimigos próximos para ativar o santuário.';
+    if(target){
+      const key=`<kbd>${binding('interact')}</kbd>`;
+      if(target.type==='exit')$('prompt').innerHTML=`${key} ${engine.mode==='adventure'&&engine.stage===CHAPTERS.length-1?'Concluir expedição':engine.mode==='horde'?'Próxima onda'+(engine.willDraftAtExit()?' · escolher carta':''):'Avançar · carta · curar '+(engine.bossStage?'15%':'10%')}`;
+      else if(target.type==='passage')$('prompt').innerHTML=`${key} ${target.label} · explorar câmara`;
+      else if(target.type==='puzzleNode')$('prompt').innerHTML=`${key} Ativar ${target.name} <small>(ou ataque)</small>`;
+      else if(target.type==='vault')$('prompt').innerHTML=`${key} Abrir ${target.name} · +1 reroll · cura · orbes`;
+      else $('prompt').innerHTML=`${key} ${target.name} · carta · curar 8%${target.rerolls?' · +1 reroll':''}${target.opensRoute?' · abre rota elevada':''}`;
+    }else if(nearShrine)$('prompt').textContent='Derrote os inimigos próximos para ativar o santuário.';
     else if(engine.cleared)$('prompt').textContent=`Portal de saída ${engine.checkpoint.x>p.x?'→':'←'} · ${Math.round(Math.abs(engine.checkpoint.x-p.x))}m`;
     $('waveBanner').hidden=engine.mode!=='horde';$('skillRecharge').style.width=clamp((1-p.skillCd/(SPECIALS[p.weapon].cooldown/p.magicRate))*100,0,100)+'%';$('runStatus').innerHTML='<i></i> '+(engine.status==='running'?'Run em andamento':engine.status==='ended'?'Run concluída':'Jornada em pausa');
   }

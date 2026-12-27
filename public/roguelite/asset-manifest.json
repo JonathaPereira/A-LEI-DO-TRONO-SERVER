@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "id": "cinzas-do-abismo",
-  "version": "0.5",
-  "cacheKey": "b658adb67b0098169561",
-  "bytes": 22413359,
+  "version": "0.6",
+  "cacheKey": "e8d9c390ce08576ed887",
+  "bytes": 22663101,
   "files": [
     {
       "path": "assets/catalogue-cover.png",
@@ -454,6 +454,150 @@
       "bytes": 446652,
       "sha256": "968d170029f76a2aa2499a408ac79d4cac48d97dc4b4b0e7368465028c099c63",
       "type": "image/webp"
+    },
+    {
+      "path": "assets/v6/sfx/arcane-cast.mp3",
+      "bytes": 9918,
+      "sha256": "b9632a37607676eabee5a3e727437cca76eb88eb9a8c5e19462952fcdfa09d39",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/blade-swing.mp3",
+      "bytes": 4433,
+      "sha256": "d1a95abde422df8b9277269d1de2a57fb873593d485bca8432f5adef842579df",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/boss-roar.mp3",
+      "bytes": 21987,
+      "sha256": "53d2e39ca0160c5db0cdbd9c6a056978a26d70916993bc5de2c2d42fcbed0dd1",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/bow-release.mp3",
+      "bytes": 5530,
+      "sha256": "eae8872205e4647b0c9bd147382391e789a7b0e77b9476ae248b9560ab9d9afe",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/dash-whoosh.mp3",
+      "bytes": 5164,
+      "sha256": "03a3f397a47d099de8820179c21baea80b71e2c869e384be44336a1af8d636c6",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/fire-burn.mp3",
+      "bytes": 8821,
+      "sha256": "7d08e6a7a452074ff839ef257243ff23299d95df1c9bdb591c0ea8504f3be875",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/fire-whoosh.mp3",
+      "bytes": 12844,
+      "sha256": "d007066a4028585cd0e0a73e29795fe4e3cd3d26f4c1b1bbc7c643befd9bc007",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/frost-shatter.mp3",
+      "bytes": 9553,
+      "sha256": "b638768385e728b52d39bf75e98360ca2dc2c42ad2063a0cf3e868a7c9a62e67",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/gate-open.mp3",
+      "bytes": 21255,
+      "sha256": "627b8eeab41c711a23ea15899e14f24a09a6322176be640e2094c820ed24dcd7",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/hammer-swing.mp3",
+      "bytes": 6993,
+      "sha256": "90a94e0ab9db6f41e1c4d9d335f27fa4d918578b85d22b56ef23610cbafd13cb",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/impact-crit.mp3",
+      "bytes": 7358,
+      "sha256": "d80fac6595217bc35abc256ca2d78ac1df9770dee4c61efd60062fe469f2459d",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/impact-flesh.mp3",
+      "bytes": 4433,
+      "sha256": "e7e34c5107a24de0c7c9a40cbb3067f86ce4aeed66050188f8702a503b5b0426",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/impact-metal.mp3",
+      "bytes": 7358,
+      "sha256": "4bde8147cdec70e8e6a75ba366c27ae66b7fde73c61185ed9158995d45414d78",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/lightning-strike.mp3",
+      "bytes": 19793,
+      "sha256": "2ffef115d0cf250f5978234e35d8de0b63ccc388258200a7f5a8f3d2d81d5182",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/lightning-zap.mp3",
+      "bytes": 5895,
+      "sha256": "1cc37288d4e1c7f71f67715395603364106e3b0674f9347d116fc08e1d68dedb",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/overdrive-roar.mp3",
+      "bytes": 18330,
+      "sha256": "baaf5c085c3cdcf94708bb63be4d33fa5aa891e92fd7908827d01398e0660044",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/perfect-dodge.mp3",
+      "bytes": 11015,
+      "sha256": "3ed257dfb0730183d45b9ad4575122073242447592f6550d8dbafc2f6ea544ff",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/poison-hiss.mp3",
+      "bytes": 8821,
+      "sha256": "e0f5ce8d5f075a5e3ccff72af9185fc3b500cd5af13bf37d3e4a27b1df61a404",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/puzzle-chime.mp3",
+      "bytes": 12844,
+      "sha256": "c9d9213147d477ba09eed3662de671534cbc20ae7418bb604920a72650d1fd05",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/reaction-boom.mp3",
+      "bytes": 14307,
+      "sha256": "306bd10c239a86af916760529b8497072eaaae74d154f5830ea5256c977ad005",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/relic-pickup.mp3",
+      "bytes": 16501,
+      "sha256": "4f3588f861eff7133011b971ef3a6c1c806b96bc870c9d8cbcb033b176b7654a",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/stagger-break.mp3",
+      "bytes": 9918,
+      "sha256": "09d43739bd0ae4ae4b89ac01fe606215c9901243db5d2067a2ff56ba71b4f47a",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/step-stone.mp3",
+      "bytes": 2970,
+      "sha256": "200115b7a6051c050d53bfb7adbdec8291e54eafd0fcbe1d7210fe009265471f",
+      "type": "audio/mpeg"
+    },
+    {
+      "path": "assets/v6/sfx/step-water.mp3",
+      "bytes": 3701,
+      "sha256": "500f5884f97d7a6873d50ba0c75f67dc09aed86984cb640c18b55fd3cc5d0929",
+      "type": "audio/mpeg"
     }
   ]
 }

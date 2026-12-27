@@ -104,3 +104,51 @@ test('Atalaia v2 endless mode applies dynamic mutators and awards crystal shards
   assert.equal(eng.state.status, 'defeat');
   assert(eng.state.shardsEarned >= 15, `Expected shardsEarned >= 15, got ${eng.state.shardsEarned}`);
 });
+
+test('Atalaia HD 2.5D engine bundles renderer-25d.js, 2K map, 16 HD cutout sprites, and 16 organic MP3 SFX', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const AudioMod = require('../public/atalaia/audio.js');
+  const root = path.resolve(__dirname, '../public/atalaia');
+
+  for (const rel of [
+    'renderer-25d.js',
+    'assets/hd/map_forest.webp',
+    'assets/hd/map_canyon.webp',
+    'assets/hd/map_swamp.webp',
+    'assets/hd/map_glacier.webp',
+    'assets/hd/map_eclipse.webp',
+    'assets/hd/turret_ballista.webp',
+    'assets/hd/turret_mortar.webp',
+    'assets/hd/turret_flame.webp',
+    'assets/hd/turret_tesla.webp',
+    'assets/hd/turret_frost.webp',
+    'assets/hd/turret_alchemist.webp',
+    'assets/hd/turret_solar.webp',
+    'assets/hd/turret_sanctuary.webp',
+    'assets/hd/mob_skeleton.webp',
+    'assets/hd/mob_wolf.webp',
+    'assets/hd/mob_spider.webp',
+    'assets/hd/mob_golem.webp',
+    'assets/hd/mob_dreadknight.webp',
+    'assets/hd/mob_gargoyle.webp',
+    'assets/hd/mob_wraith.webp',
+    'assets/hd/mob_boss_roots.webp',
+  ]) {
+    const abs = path.join(root, rel);
+    assert.ok(fs.existsSync(abs), `Missing Atalaia HD 2.5D asset: ${rel}`);
+    assert.ok(fs.statSync(abs).size > 2000, `Empty Atalaia HD 2.5D asset: ${rel}`);
+  }
+
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.ok(html.includes('renderer-25d.js'), 'index.html must load renderer-25d.js');
+
+  const entries = Object.entries(AudioMod.SFX_MANIFEST);
+  assert.equal(entries.length, 16, 'Atalaia must expose 16 organic SFX files');
+  for (const [key, rel] of entries) {
+    const abs = path.join(root, rel);
+    assert.ok(fs.existsSync(abs), `Missing Atalaia SFX for ${key}: ${rel}`);
+    assert.ok(fs.statSync(abs).size > 500, `Empty Atalaia SFX for ${key}: ${rel}`);
+  }
+});
+

@@ -68,6 +68,7 @@
       critChance,
       cooldowns: { skill: 0 },
       statuses: {}, // { burn: 2, bleed: 2, regen: 2, taunt: 2, vulnerable: 2, atkUp: 2 }
+      guarding: false,
       alive: true,
       isBoss: !!opts.isBoss,
       phase2Triggered: false,
@@ -102,6 +103,7 @@
       mission,
       arena,
       round: 1,
+      fractureRound: 12,
       status: 'playing', // playing | victory | defeat
       winner: null,
       units,
@@ -149,9 +151,24 @@
       state.round += 1;
       for (const u of state.units) {
         if (!u.alive) continue;
-        // Shields expire partially on new round (keeps tank turns strategic!)
+        u.guarding = false;
+        // Shields expire partially on new round (keeps tank & guard turns strategic!)
         u.shield = Math.floor(u.shield * 0.5);
         if (u.cooldowns.skill > 0) u.cooldowns.skill -= 1;
+
+        // Classic Nexus Fracture hazard at round 12+ (bypasses shield, prevents healing stalemates!)
+        if (state.round >= state.fractureRound) {
+          const pct = Math.min(0.6, 0.04 + (state.round - state.fractureRound) * 0.025);
+          const frac = Math.min(u.hp, Math.ceil(u.maxHp * pct));
+          u.hp -= frac;
+          if (u.hp <= 0) {
+            u.hp = 0;
+            u.alive = false;
+            u.shield = 0;
+            u.statuses = {};
+            continue;
+          }
+        }
 
         // Tick statuses
         if (u.statuses.burn > 0) {
@@ -184,14 +201,16 @@
     }
 
     function applyDamage(target, amount, attacker) {
-      if (!target.alive || amount <= 0) return { hpLost: 0, shieldLost: 0 };
+      if (!target.alive || amount <= 0) return { hpLost: 0, shieldLost: 0, shieldBroken: false };
       let rem = Math.round(amount);
       let shieldLost = 0;
-      if (target.shield > 0) {
+      const hadShield = target.shield > 0;
+      if (hadShield) {
         shieldLost = Math.min(target.shield, rem);
         target.shield -= shieldLost;
         rem -= shieldLost;
       }
+      const shieldBroken = hadShield && target.shield === 0;
       const hpLost = Math.min(target.hp, rem);
       target.hp -= hpLost;
       if (attacker) attacker.totalDamage += hpLost + shieldLost;
@@ -205,9 +224,10 @@
         target.hp = 0;
         target.alive = false;
         target.shield = 0;
+        target.guarding = false;
         target.statuses = {};
       }
-      return { hpLost, shieldLost };
+      return { hpLost, shieldLost, shieldBroken };
     }
 
     function checkVictory() {
@@ -223,6 +243,16 @@
     }
 
     function getSkillDef(unit, slotKey) {
+      if (slotKey === 'guard') {
+        return {
+          id: 'guard',
+          name: 'Postura defensiva',
+          kind: 'guard',
+          power: 0.14,
+          cost: 0,
+          description: 'Ergue escudo de 14% da vida, reduz dano recebido em 35% e recupera +25 de energia.',
+        };
+      }
       if (slotKey === 'trio') {
         return {
           id: 'trio',
@@ -237,11 +267,32 @@
     }
 
     function isAllySkill(skill) {
-      return skill.kind === 'heal' || skill.kind === 'shield' || skill.kind === 'buff' || skill.kind === 'cleanse';
+      const k = skill?.kind || '';
+      return (
+        k === 'guard' ||
+        k.startsWith('heal') ||
+        k.startsWith('shield') ||
+        k.startsWith('support') ||
+        k === 'buff' ||
+        k === 'cleanse'
+      );
+    }
+
+    function isAllTargets(slotKey, sk) {
+      const k = sk?.kind || '';
+      return (
+        slotKey === 'trio' ||
+        k === 'aoe' ||
+        k === 'healAll' ||
+        k === 'shieldAll' ||
+        k === 'supportAll' ||
+        (isAllySkill(sk) && slotKey === 'ultimate')
+      );
     }
 
     function canUseSkill(unit, slotKey) {
       if (!unit || !unit.alive || state.status !== 'playing') return false;
+      if (slotKey === 'guard') return true;
       if (slotKey === 'trio') return state.resonance[unit.team] >= 100;
       const sk = getSkillDef(unit, slotKey);
       if (!sk) return false;
@@ -253,6 +304,7 @@
     function validTargets(unit, slotKey) {
       const sk = getSkillDef(unit, slotKey);
       if (!sk) return [];
+      if (slotKey === 'guard') return [unit];
       if (slotKey === 'trio' || sk.kind === 'aoe') return enemiesOf(unit.team);
       if (isAllySkill(sk)) return alliesOf(unit.team);
       const foes = enemiesOf(unit.team);
@@ -261,13 +313,100 @@
     }
 
     function inferStatusFromHero(unit, slotKey) {
-      if (slotKey === 'basic') return null;
+      if (slotKey === 'basic' || slotKey === 'guard') return null;
       if (unit.classId === 'igneo') return 'burn';
       if (unit.classId === 'natural') return 'bleed';
       if (unit.classId === 'tecnico') return 'vulnerable';
       if (unit.classId === 'arcano') return 'vulnerable';
       if (unit.classId === 'sombrio') return 'bleed';
       return null;
+    }
+
+    function calcOffensiveDamage(actor, target, slotKey, sk, critMult) {
+      if (slotKey === 'trio') {
+        const teamAllies = alliesOf(actor.team);
+        const avgAtk = teamAllies.reduce((s, u) => s + u.attack, 0) / Math.max(1, teamAllies.length);
+        const mult = classMultiplier(actor.classId, target.classId);
+        const defMit = 100 / (100 + target.defense * 0.55);
+        const guardMult = target.guarding ? 0.65 : 1.0;
+        const dmg = Math.max(14, Math.round(avgAtk * 1.75 * mult * defMit * guardMult));
+        return { dmg, mult, comboTriggered: false };
+      }
+      const basePower = sk.power || (slotKey === 'ultimate' ? 1.85 : slotKey === 'skill' ? 1.45 : 1.0);
+      const atkBuff = actor.statuses.atkUp ? 1.2 : 1.0;
+      const mult = classMultiplier(actor.classId, target.classId);
+      const ignoreDef = actor.classId === 'arcano' ? 0.75 : 1.0;
+      const vulnMult = target.statuses.vulnerable ? 1.2 : 1.0;
+      const guardMult = target.guarding ? 0.65 : 1.0;
+      const defMit = 100 / (100 + target.defense * ignoreDef * 0.75);
+
+      let comboMult = 1.0;
+      let comboTriggered = false;
+      const comboStatuses = sk.combo?.statuses || (sk.combo?.status ? [sk.combo.status] : []);
+      for (const st of comboStatuses) {
+        if (target.statuses[st] > 0) {
+          comboMult = sk.combo.multiplier || 1.35;
+          comboTriggered = true;
+          break;
+        }
+      }
+      const raw = actor.attack * basePower * atkBuff * mult * vulnMult * guardMult * comboMult * critMult * defMit;
+      return { dmg: Math.max(12, Math.round(raw)), mult, comboTriggered };
+    }
+
+    function previewAction(actorUid, slotKey, targetUid) {
+      const actor = getUnit(actorUid) || getActiveUnit();
+      if (!actor) return null;
+      const sk = getSkillDef(actor, slotKey);
+      if (!sk) return null;
+      const valids = validTargets(actor, slotKey);
+      const target = valids.find((u) => u.uid === targetUid) || valids[0];
+      if (!target) return null;
+
+      if (slotKey === 'guard') {
+        const shieldCap = Math.round(actor.maxHp * 0.6);
+        const shieldGain = Math.max(0, Math.min(shieldCap, actor.shield + Math.round(actor.maxHp * 0.14)) - actor.shield);
+        return {
+          kind: 'guard',
+          skillName: sk.name,
+          cost: 0,
+          targetName: actor.name,
+          shieldGain,
+          energyGain: 25,
+        };
+      }
+      if (isAllySkill(sk)) {
+        const isHeal = sk.kind.startsWith('heal') || sk.kind === 'cleanse';
+        const all = isAllTargets(slotKey, sk);
+        const amount = isHeal
+          ? Math.round(target.maxHp * Math.max(0.14, sk.power || 0.2) + actor.attack * 0.35)
+          : Math.round(target.maxHp * Math.max(0.14, sk.power || 0.2) + actor.defense * 0.65);
+        return {
+          kind: isHeal ? 'heal' : 'shield',
+          skillName: sk.name,
+          cost: sk.cost || 0,
+          targetName: all ? 'Todos os aliados' : target.name,
+          amount,
+        };
+      }
+      const norm = calcOffensiveDamage(actor, target, slotKey, sk, 1.0);
+      const crit = calcOffensiveDamage(actor, target, slotKey, sk, 1.55);
+      const normShield = Math.min(target.shield, norm.dmg);
+      const normHp = Math.max(0, norm.dmg - normShield);
+      const critShield = Math.min(target.shield, crit.dmg);
+      const critHp = Math.max(0, crit.dmg - critShield);
+      return {
+        kind: slotKey === 'trio' || sk.kind === 'aoe' ? 'aoe' : 'damage',
+        skillName: sk.name,
+        cost: sk.cost || 0,
+        targetName: slotKey === 'trio' || sk.kind === 'aoe' ? 'Todos os rivais' : target.name,
+        normalHp: normHp,
+        normalShield: normShield,
+        critHp,
+        critShield,
+        advantage: norm.mult > 1 ? 'strong' : norm.mult < 1 ? 'weak' : 'neutral',
+        combo: norm.comboTriggered,
+      };
     }
 
     function executeAction(slotKey, targetUid) {
@@ -277,17 +416,24 @@
       const valids = validTargets(actor, slotKey);
       if (!valids.length) return { ok: false, reason: 'no-target' };
 
+      // Clear actor's own previous guard when acting again
+      actor.guarding = false;
+
       const primary = valids.find((u) => u.uid === targetUid) || valids[0];
       const targets =
-        slotKey === 'trio' || sk.kind === 'aoe' || (isAllySkill(sk) && slotKey === 'ultimate')
-          ? isAllySkill(sk)
-            ? alliesOf(actor.team)
-            : enemiesOf(actor.team)
-          : [primary];
+        slotKey === 'guard'
+          ? [actor]
+          : isAllTargets(slotKey, sk)
+            ? isAllySkill(sk)
+              ? alliesOf(actor.team)
+              : enemiesOf(actor.team)
+            : [primary];
 
       // Pay cost / gain energy
       if (slotKey === 'trio') {
         state.resonance[actor.team] = 0;
+      } else if (slotKey === 'guard') {
+        actor.energy = Math.min(actor.maxEnergy, actor.energy + 25);
       } else if (slotKey === 'basic') {
         const bonus = state.mission?.field?.basicEnergyBonus || 0;
         actor.energy = Math.min(actor.maxEnergy, actor.energy + 24 + bonus);
@@ -298,38 +444,45 @@
 
       // Build resonance meter
       if (slotKey !== 'trio') {
-        const gain = slotKey === 'ultimate' ? 28 : slotKey === 'skill' ? 20 : 12;
+        const gain = slotKey === 'ultimate' ? 28 : slotKey === 'skill' ? 20 : slotKey === 'guard' ? 10 : 12;
         state.resonance[actor.team] = Math.min(100, state.resonance[actor.team] + gain);
       }
 
       const impacts = [];
       let bossPhaseTriggered = null;
 
-      if (slotKey === 'trio') {
+      if (slotKey === 'guard') {
+        actor.guarding = true;
+        const shieldCap = Math.round(actor.maxHp * 0.6);
+        const before = actor.shield;
+        actor.shield = Math.min(shieldCap, before + Math.round(actor.maxHp * 0.14));
+        if (actor.role === 'Tanque') actor.statuses.taunt = Math.max(actor.statuses.taunt || 0, 1);
+        impacts.push({ targetUid: actor.uid, shield: Math.max(1, actor.shield - before), guard: true });
+      } else if (slotKey === 'trio') {
         // Trio Combination Attack: sum attack power across living allies!
         const teamAllies = alliesOf(actor.team);
-        const avgAtk = teamAllies.reduce((s, u) => s + u.attack, 0) / Math.max(1, teamAllies.length);
         for (const a of teamAllies) {
-          a.shield += Math.round(a.maxHp * 0.14);
+          a.shield = Math.min(Math.round(a.maxHp * 0.6), a.shield + Math.round(a.maxHp * 0.14));
         }
         for (const t of targets) {
-          const mult = classMultiplier(actor.classId, t.classId);
-          const defMit = 100 / (100 + t.defense * 0.55);
-          const dmg = Math.round(avgAtk * 1.75 * mult * defMit);
-          const res = applyDamage(t, dmg, actor);
+          const calc = calcOffensiveDamage(actor, t, 'trio', sk, 1.0);
+          const res = applyDamage(t, calc.dmg, actor);
           impacts.push({
             targetUid: t.uid,
             damage: res.hpLost + res.shieldLost,
+            shieldLost: res.shieldLost,
+            shieldBroken: res.shieldBroken,
             crit: true,
-            advantage: mult > 1 ? 'strong' : mult < 1 ? 'weak' : 'neutral',
+            advantage: calc.mult > 1 ? 'strong' : calc.mult < 1 ? 'weak' : 'neutral',
             statusApplied: 'vulnerable',
+            killed: !t.alive,
           });
           if (t.alive) t.statuses.vulnerable = 2;
         }
       } else if (isAllySkill(sk)) {
         for (const t of targets) {
-          if (sk.kind === 'heal' || sk.kind === 'cleanse') {
-            const healAmt = Math.round(actor.attack * (sk.power || 1.25) + t.maxHp * 0.12);
+          if (sk.kind.startsWith('heal') || sk.kind === 'cleanse') {
+            const healAmt = Math.round(t.maxHp * Math.max(0.14, sk.power || 0.2) + actor.attack * 0.35);
             t.hp = Math.min(t.maxHp, t.hp + healAmt);
             delete t.statuses.burn;
             delete t.statuses.bleed;
@@ -337,8 +490,8 @@
             t.statuses.regen = Math.max(t.statuses.regen || 0, 2);
             impacts.push({ targetUid: t.uid, heal: healAmt });
           } else {
-            const shieldAmt = Math.round(t.maxHp * 0.22 + actor.defense * 0.8);
-            t.shield += shieldAmt;
+            const shieldAmt = Math.round(t.maxHp * Math.max(0.14, sk.power || 0.2) + actor.defense * 0.65);
+            t.shield = Math.min(Math.round(t.maxHp * 0.6), t.shield + shieldAmt);
             t.statuses.atkUp = 2;
             if (actor.role === 'Tanque') actor.statuses.taunt = 2;
             impacts.push({ targetUid: t.uid, shield: shieldAmt });
@@ -346,42 +499,28 @@
         }
       } else {
         // Offensive skill (basic / skill / ultimate)
-        const basePower = sk.power || (slotKey === 'ultimate' ? 1.85 : slotKey === 'skill' ? 1.45 : 1.0);
-        const atkBuff = actor.statuses.atkUp ? 1.2 : 1.0;
-
-        // Tanks gain protective shield + taunt on skill
         if (actor.role === 'Tanque' && slotKey !== 'basic') {
-          actor.shield += Math.round(actor.maxHp * 0.18);
+          actor.shield = Math.min(Math.round(actor.maxHp * 0.6), actor.shield + Math.round(actor.maxHp * 0.18));
           actor.statuses.taunt = 2;
         }
 
         for (const t of targets) {
-          const mult = classMultiplier(actor.classId, t.classId);
-          const ignoreDef = actor.classId === 'arcano' ? 0.75 : 1.0;
-          const vulnMult = t.statuses.vulnerable ? 1.2 : 1.0;
-          const defMit = 100 / (100 + t.defense * ignoreDef * 0.75);
-
-          // Check combo detonation!
-          let comboMult = 1.0;
-          let comboTriggered = false;
-          const comboStatuses = sk.combo?.statuses || (sk.combo?.status ? [sk.combo.status] : []);
-          for (const st of comboStatuses) {
-            if (t.statuses[st] > 0) {
-              comboMult = sk.combo.multiplier || 1.35;
-              comboTriggered = true;
-              if (sk.combo.consume) delete t.statuses[st];
-              state.resonance[actor.team] = Math.min(100, state.resonance[actor.team] + 14);
-              break;
+          const isCrit = rng() < actor.critChance;
+          const calc = calcOffensiveDamage(actor, t, slotKey, sk, isCrit ? 1.55 : 1.0);
+          if (calc.comboTriggered) {
+            const comboStatuses = sk.combo?.statuses || (sk.combo?.status ? [sk.combo.status] : []);
+            for (const st of comboStatuses) {
+              if (t.statuses[st] > 0) {
+                if (sk.combo.consume) delete t.statuses[st];
+                state.resonance[actor.team] = Math.min(100, state.resonance[actor.team] + 14);
+                break;
+              }
             }
           }
-
-          const isCrit = rng() < actor.critChance;
-          const critMult = isCrit ? 1.55 : 1.0;
-          const raw = actor.attack * basePower * atkBuff * mult * vulnMult * comboMult * critMult * defMit;
-          const res = applyDamage(t, Math.max(12, Math.round(raw)), actor);
+          const res = applyDamage(t, calc.dmg, actor);
 
           let applied = null;
-          if (t.alive && !comboTriggered) {
+          if (t.alive && !calc.comboTriggered) {
             applied = inferStatusFromHero(actor, slotKey);
             if (applied) t.statuses[applied] = 2;
           }
@@ -407,9 +546,10 @@
             targetUid: t.uid,
             damage: res.hpLost + res.shieldLost,
             shieldLost: res.shieldLost,
+            shieldBroken: res.shieldBroken,
             crit: isCrit,
-            combo: comboTriggered,
-            advantage: mult > 1 ? 'strong' : mult < 1 ? 'weak' : 'neutral',
+            combo: calc.comboTriggered,
+            advantage: calc.mult > 1 ? 'strong' : calc.mult < 1 ? 'weak' : 'neutral',
             statusApplied: applied,
             killed: !t.alive,
           });
@@ -422,6 +562,8 @@
         actorName: actor.name,
         actorHeroId: actor.heroId,
         actorTeam: actor.team,
+        actorClassId: actor.classId,
+        actorWeapon: actor.def.weapon,
         slotKey,
         skillName: sk.name,
         skillKind: sk.kind,
@@ -444,7 +586,11 @@
         const foes = enemiesOf(unit.team);
         return { slotKey: 'trio', targetUid: foes[0]?.uid };
       }
-      // 2. Heal endangered ally if support
+      // 2. Guard if low HP tank/support with low energy
+      if (unit.hp / unit.maxHp < 0.34 && unit.energy < 40 && unit.shield === 0) {
+        return { slotKey: 'guard', targetUid: unit.uid };
+      }
+      // 3. Heal endangered ally if support
       for (const key of ['ultimate', 'skill']) {
         if (!canUseSkill(unit, key)) continue;
         const sk = getSkillDef(unit, key);
@@ -453,7 +599,7 @@
           if (hurt && hurt.hp / hurt.maxHp < 0.72) return { slotKey: key, targetUid: hurt.uid };
         }
       }
-      // 3. Offensive ultimate > skill > basic targeting best advantage or lowest HP
+      // 4. Offensive ultimate > skill > basic targeting best advantage or lowest HP
       for (const key of ['ultimate', 'skill', 'basic']) {
         if (!canUseSkill(unit, key)) continue;
         const sk = getSkillDef(unit, key);
@@ -470,7 +616,7 @@
         })[0];
         return { slotKey: key, targetUid: best.uid };
       }
-      return null;
+      return { slotKey: 'guard', targetUid: unit.uid };
     }
 
     return {
@@ -483,6 +629,7 @@
       getSkillDef,
       canUseSkill,
       validTargets,
+      previewAction,
       executeAction,
       chooseAiAction,
     };

@@ -42,10 +42,10 @@
     {name:'O sol sob a pedra',conductorName:'Condutor do alvorecer',biome:4,boss:true,weather:'storm',background:'bastion',perches:[[320,585,240],[680,410,280],[1300,500,320],[1940,410,260],[2400,585,260]]}
   ];
   function create({mode='adventure',boss=false,stage=0,biome=0,rng=()=>.5}){
-    const platforms=[],zones=[],shrines=[],relics=[],decor=[],tunnels=[],breakables=[];let uid=0;
+    const platforms=[],zones=[],shrines=[],relics=[],decor=[],tunnels=[],breakables=[],passages=[],puzzles=[];let uid=0;
     const add=(x,y,w,options={})=>{const p={id:++uid,x,y,w,h:24,oneWay:true,material:biome,effect:'normal',...options};platforms.push(p);return p;};
     const chapter=mode==='adventure'?CHAPTERS[Math.min(stage,CHAPTERS.length-1)]:null;
-    let width,height=1540,spawn={x:110,y:558},checkpoint;
+    let width,height=1680,spawn={x:110,y:558},checkpoint;
     if(mode==='horde'){
       width=2400;height=1340;const variation=stage%7;
       const profiles=[[[2400,770]],[[550,770],[460,980],[380,980],[470,770],[540,770]],[[2400,770]],[[650,770],[430,990],[520,990],[450,770],[350,770]],[[600,760],[420,1050],[480,1050],[430,680],[470,680]],[[700,900],[500,700],[500,700],[700,900]],[[2400,840]]];
@@ -57,6 +57,17 @@
       if(variation===3||variation===4){const low=platforms.find(p=>p.oneWay===false&&p.y>=980&&p.y===p.y2);if(low)tunnels.push({x:low.x+40,w:low.w-80,floorId:low.id,clearance:260,kind:variation===3?'crypt':'drain'});}
       const center=platforms.find(p=>p.oneWay===false&&1200>=p.x&&1200<=p.x+p.w);checkpoint={x:1200,y:surface(center,1200)};spawn={x:1160,y:surface(center,1160)};
       decor.push({x:340,y:surface(platforms[0],340),type:'torch'},{x:2070,y:surface(platforms.filter(p=>p.oneWay===false).at(-1),2070),type:'torch'});
+      // Tactical horde arena ritual: ignite both ancient braziers during combat to unleash a storm blast!
+      const leftPlat=platforms.find(p=>p.oneWay&&p.x<500),rightPlat=platforms.find(p=>p.oneWay&&p.x>1700);
+      if(leftPlat&&rightPlat){
+        puzzles.push({
+          id:'horde-ritual',kind:'conduits',name:'Ritual da Arena',reward:'arenaBlast',timerMax:28,timer:0,solved:false,repeatable:true,cooldown:0,
+          nodes:[
+            {id:'hr-1',x:leftPlat.x+leftPlat.w*.5,y:leftPlat.y,lit:false,label:'Pilar Oeste'},
+            {id:'hr-2',x:rightPlat.x+rightPlat.w*.5,y:rightPlat.y,lit:false,label:'Pilar Leste'}
+          ]
+        });
+      }
     }else if(boss||chapter.boss){
       width=2900;height=1160;add(0,760,width,{ground:true,oneWay:false,h:400,effect:chapter.arenaTerrain||'normal'});
       const perches=chapter.perches||(biome===0?[[250,590,330],[930,430,260],[1690,430,260],[2330,590,330]]:biome===1?[[200,580,260],[620,390,280],[1230,540,340],[1980,390,280],[2440,580,260]]:[[230,560,300],[780,440,220],[1860,440,220],[2370,560,300]]);
@@ -86,16 +97,89 @@
       if(candidates.length){const floor=candidates[0];tunnels.push({x:floor.x+70,w:floor.w-140,floorId:floor.id,clearance:biome===2?250:275,kind:biome===0?'roots':biome===1?'crypt':'mine'});}
       // Scarce optional rewards: one shrine per region, at most one relic in alternating chapters.
       const keep=stage%2===1?relics[Math.floor(relics.length*.65)]:null;relics.splice(0,relics.length,...(keep?[keep]:[]));
+      const surfaceAt=px=>{const p=platforms.find(q=>q.oneWay===false&&!q.ceiling&&!q.underground&&px>=q.x&&px<=q.x+q.w);return p?surface(p,px):558;};
+      // Surface Puzzle 1: Elemental Braziers or Ancient Conduits early in the expedition (never just walking straight!)
+      const p1x=Math.round(Math.min(width-900,Math.max(920,width*.22)));
+      const p1Kind=stage%2===0?'braziers':'conduits';
+      puzzles.push({
+        id:'surface-puzzle-1',
+        kind:p1Kind,
+        name:p1Kind==='braziers'?'Braseiros das Cinzas':'Pilares da Tempestade',
+        reward:'vault',
+        timerMax:24,
+        timer:0,
+        solved:false,
+        nodes:[
+          {id:'sp1-1',x:p1x-180,y:surfaceAt(p1x-180),lit:false,label:p1Kind==='braziers'?'Braseiro I':'Pilar I'},
+          {id:'sp1-2',x:p1x+40,y:surfaceAt(p1x+40),lit:false,label:p1Kind==='braziers'?'Braseiro II':'Pilar II'},
+          {id:'sp1-3',x:p1x+260,y:surfaceAt(p1x+260),lit:false,label:p1Kind==='braziers'?'Braseiro III':'Pilar III'}
+        ],
+        vault:{x:p1x+360,y:surfaceAt(p1x+360),opened:false,label:'Cofre Rúnico'}
+      });
+      // Dedicated Underground Chamber (Crypt / Mine / Cavern) accessible via surface descent shaft & exit ascent!
+      const ugStart=Math.round(Math.max(1500,width*.36)),ugWidth=1380,ugFloorY=1500,ugCeilY=1230;
+      const entryX=ugStart+90,exitSurfX=Math.min(width-580,ugStart+ugWidth-60);
+      add(ugStart,ugFloorY,ugWidth,{ground:true,oneWay:false,h:180,kind:'rock',underground:true,effect:biome===2?'lava':biome===3?'ice':'normal'});
+      add(ugStart,ugCeilY-90,ugWidth,{oneWay:false,ceiling:true,h:90,kind:'ceiling',underground:true});
+      // Underground platforms & puzzle vault
+      add(ugStart+330,ugFloorY-115,240,{kind:'bridge',underground:true});
+      add(ugStart+760,ugFloorY-140,260,{kind:'rock',underground:true});
+      zones.push({x:ugStart,w:ugWidth,y:ugFloorY,y2:ugFloorY,underground:true,tunnel:true,name:['Cripta das Raízes','Catacumba do Eclipse','Galeria de Magma','Gruta Submersa','Cofre do Alvorecer'][biome],background:biome===2?'cave':'tunnelHD'});
+      for(let tx=ugStart+110;tx<ugStart+ugWidth-80;tx+=240)decor.push({x:tx,y:ugFloorY,type:'torch',underground:true});
+      decor.push({x:ugStart+450,y:ugFloorY,type:'pillar',underground:true},{x:ugStart+920,y:ugFloorY,type:'pillar',underground:true});
+      passages.push(
+        {id:'ug-entry',kind:'down',x:entryX,y:surfaceAt(entryX),targetX:ugStart+120,targetY:ugFloorY,label:'Descer ao Subterrâneo'},
+        {id:'ug-exit',kind:'up',x:ugStart+ugWidth-120,y:ugFloorY,targetX:exitSurfX,targetY:surfaceAt(exitSurfX),label:'Subir à Superfície',underground:true}
+      );
+      // Underground Lever + Sealed Stone Gate & Relic Vault
+      const gateX=ugStart+980;
+      const leverPuzzle={
+        id:'ug-lever-puzzle',
+        kind:'lever',
+        name:'Mecanismo da Cripta',
+        reward:'undergroundVault',
+        timerMax:0,
+        timer:0,
+        solved:false,
+        underground:true,
+        nodes:[
+          {id:'ug-l1',x:ugStart+440,y:ugFloorY-115,lit:false,label:'Alavanca Antiga'},
+          {id:'ug-l2',x:ugStart+840,y:ugFloorY-140,lit:false,label:'Placa de Pressão'}
+        ],
+        gate:{x:gateX,y:ugFloorY-185,w:32,h:185,open:0},
+        vault:{x:ugStart+1140,y:ugFloorY,opened:false,label:'Tesouro Subterrâneo'}
+      };
+      puzzles.push(leverPuzzle);
+      // Surface Puzzle 2 (late-chapter resonant gate / shortcut)
+      const p2x=Math.round(Math.min(width-520,Math.max(ugStart+1600,width*.74)));
+      if(p2x<width-360&&p2x>entryX+450){
+        const p2Kind=stage%2===0?'conduits':'braziers';
+        puzzles.push({
+          id:'surface-puzzle-2',
+          kind:p2Kind,
+          name:p2Kind==='braziers'?'Altar de Ignição':'Circuito Arcano',
+          reward:'vault',
+          timerMax:22,
+          timer:0,
+          solved:false,
+          nodes:[
+            {id:'sp2-1',x:p2x-160,y:surfaceAt(p2x-160),lit:false,label:'Selo I'},
+            {id:'sp2-2',x:p2x+60,y:surfaceAt(p2x+60),lit:false,label:'Selo II'},
+            {id:'sp2-3',x:p2x+220,y:surfaceAt(p2x+220),lit:false,label:'Selo III'}
+          ],
+          vault:{x:p2x+310,y:surfaceAt(p2x+310),opened:false,label:'Relicário Selado'}
+        });
+      }
     }
     for(const tunnel of tunnels){
       const floor=platforms.find(p=>p.id===tunnel.floorId),bottom=surface(floor,tunnel.x)-tunnel.clearance,bottom2=surface(floor,tunnel.x+tunnel.w)-tunnel.clearance;
       tunnel.y=bottom;tunnel.y2=bottom2;tunnel.ceilingId=++uid;
       // Remove optional platforms inside the rock; reposition rare rewards on a reachable lower shelf.
-      for(let i=platforms.length-1;i>=0;i--){const p=platforms[i],cx=p.x+p.w/2;if(p.oneWay&&cx>tunnel.x&&cx<tunnel.x+tunnel.w&&p.y<bottom+90)platforms.splice(i,1);}
+      for(let i=platforms.length-1;i>=0;i--){const p=platforms[i],cx=p.x+p.w/2;if(p.oneWay&&!p.underground&&cx>tunnel.x&&cx<tunnel.x+tunnel.w&&p.y<bottom+90)platforms.splice(i,1);}
       for(const relic of relics)if(relic.x>tunnel.x&&relic.x<tunnel.x+tunnel.w&&relic.y<bottom+80){relic.y=bottom+110;add(relic.x-100,relic.y+40,220,{kind:'rock'});}
       platforms.push({id:tunnel.ceilingId,x:tunnel.x,y:bottom-110,y2:bottom2-110,w:tunnel.w,h:110,oneWay:false,ceiling:true,material:biome,effect:'normal',kind:'ceiling'});
       for(let tx=tunnel.x+50;tx<tunnel.x+tunnel.w;tx+=220)decor.push({x:tx,y:surface(floor,tx),type:'torch'});
-      for(const z of zones)if(z.x<tunnel.x+tunnel.w&&z.x+z.w>tunnel.x){z.background='tunnelHD';z.tunnel=true;}
+      for(const z of zones)if(!z.underground&&z.x<tunnel.x+tunnel.w&&z.x+z.w>tunnel.x){z.background='tunnelHD';z.tunnel=true;}
     }
     if(mode==='adventure'&&chapter?.shrineRoute&&shrines.length){
       const bell=shrines[0];bell.opensRoute=chapter.shrineRoute;
@@ -106,17 +190,17 @@
       relics.push(afterBell({x:bell.x+530,y:bell.y-285,taken:false}));
     }
     if(mode==='adventure'&&chapter?.cacheName){
-      const shelf=platforms.find(p=>p.oneWay&&!p.moving&&!p.ceiling);
+      const shelf=platforms.find(p=>p.oneWay&&!p.moving&&!p.ceiling&&!p.underground);
       if(shelf){const x=shelf.x+shelf.w/2;breakables.push({id:chapter.cacheId||'thaw-urn',name:chapter.cacheName,x:x-28,y:surface(shelf,x)-94,w:56,h:94,platformId:shelf.id,hp:chapter.cacheHp||40,maxHp:chapter.cacheHp||40,healRatio:chapter.cacheHeal??.12,rerolls:chapter.cacheRerolls??1,score:chapter.cacheScore??40,broken:false});}
     }
     if(mode==='adventure'&&chapter?.conductorName){
-      const shelf=platforms.find(p=>p.oneWay&&!p.moving&&!p.ceiling);
+      const shelf=platforms.find(p=>p.oneWay&&!p.moving&&!p.ceiling&&!p.underground);
       if(shelf){const x=shelf.x+shelf.w/2;breakables.push({id:'dawn-conductor',kind:'conductor',name:chapter.conductorName,x:x-28,y:surface(shelf,x)-130,w:56,h:130,platformId:shelf.id,hp:70,maxHp:70,healRatio:0,rerolls:0,score:0,broken:false});}
     }
-    const groundAt=x=>{const p=platforms.find(p=>p.oneWay===false&&!p.ceiling&&x>=p.x&&x<=p.x+p.w);return p?surface(p,x):null;};
+    const groundAt=x=>{const p=platforms.find(p=>p.oneWay===false&&!p.ceiling&&!p.underground&&x>=p.x&&x<=p.x+p.w);return p?surface(p,x):null;};
     const hordeWeathers=['mist','eclipse','embers','snow','storm'];
     const hordeBackgrounds=['forestHD','ruins','forge','glacier','bastion'];
-    return {width,height,platforms,zones,shrines,relics,decor,tunnels,breakables,spawn,checkpoint,groundAt,chapter:chapter?.name,weather:chapter?.weather||hordeWeathers[biome%hordeWeathers.length],background:chapter?.background||hordeBackgrounds[biome%hordeBackgrounds.length]};
+    return {width,height,platforms,zones,shrines,relics,decor,tunnels,breakables,passages,puzzles,spawn,checkpoint,groundAt,chapter:chapter?.name,weather:chapter?.weather||hordeWeathers[biome%hordeWeathers.length],background:chapter?.background||hordeBackgrounds[biome%hordeBackgrounds.length]};
   }
   const WAVE_RULES=[
     {id:'balanced',name:'Marcha das sombras',description:'Clavas, garras e campeões avançam por todos os níveis.',hp:1,speed:1},

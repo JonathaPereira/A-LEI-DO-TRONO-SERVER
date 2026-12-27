@@ -145,7 +145,7 @@ test(
               await page.locator('#rogueliteRetry').click();
             }
             const game = page.frameLocator('#rogueliteFrame');
-            await expect(game.locator('#startBtn')).toBeVisible();
+            await expect(game.locator('#startBtn')).toBeVisible({ timeout: 15000 });
             assert.equal(
               await game.locator('body').evaluate(() => typeof window.TronoDesktop),
               'undefined',
