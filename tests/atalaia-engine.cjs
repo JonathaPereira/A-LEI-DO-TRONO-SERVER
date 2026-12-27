@@ -152,3 +152,42 @@ test('Atalaia HD 2.5D engine bundles renderer-25d.js, 2K map, 16 HD cutout sprit
   }
 });
 
+test('AtalaiaAudio implements every audio hook referenced by renderer-25d.js', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const AudioMod = require('../public/atalaia/audio.js');
+  const rendererSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'public', 'atalaia', 'renderer-25d.js'),
+    'utf8',
+  );
+  const audio = new AudioMod();
+  const called = new Set();
+  for (const match of rendererSrc.matchAll(/audio(?:\?\.|\.)([a-zA-Z0-9_]+)(?:\?\.)?\(/g)) {
+    called.add(match[1]);
+  }
+  assert.ok(called.size >= 10, 'Expected renderer-25d.js to invoke audio hooks');
+  for (const method of called) {
+    assert.equal(
+      typeof audio[method],
+      'function',
+      `AtalaiaAudio is missing method "${method}" invoked by renderer-25d.js`,
+    );
+    assert.doesNotThrow(() => audio[method]('ballista'), `audio.${method}() threw unexpectedly`);
+  }
+});
+
+test('All 5 Atalaia acts spawn and advance enemies cleanly on Wave 1', () => {
+  for (const map of D.MAPS) {
+    const engine = E.createEngine({ mapId: map.id, mode: 'chronicle', seed: 42 });
+    const started = engine.startNextWave(true);
+    assert.equal(started.ok, true, `Map ${map.id} should start Wave 1`);
+    assert.ok(engine.state.spawnQueue.length >= 6, `Map ${map.id} should queue Wave 1 enemies`);
+    for (let i = 0; i < 120; i++) engine.step(0.05);
+    assert.ok(
+      engine.state.enemies.length > 0,
+      `Map ${map.id} should spawn visible enemies along its paths`,
+    );
+    const moved = engine.state.enemies.some((e) => e.progress > 20);
+    assert.equal(moved, true, `Enemies on ${map.id} should move along the path`);
+  }
+});

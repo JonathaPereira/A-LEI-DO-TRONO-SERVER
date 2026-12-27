@@ -111,6 +111,14 @@
       this.play('evolve', { gain: 0.68, jitter: 0.01, minGapMs: 120 });
     }
 
+    sell() {
+      this.play('upgrade', { gain: 0.46, rate: 0.74, jitter: 0.03, minGapMs: 80 });
+    }
+
+    explosion() {
+      this.play('mortar', { gain: 0.64, rate: 0.86, jitter: 0.06, minGapMs: 95 });
+    }
+
     synergy() {
       this.play('synergy', { gain: 0.62, jitter: 0.05, minGapMs: 90 });
     }
@@ -121,6 +129,14 @@
 
     kill(boss) {
       this.play(boss ? 'evolve' : 'kill', { gain: boss ? 0.72 : 0.28, minGapMs: boss ? 0 : 75 });
+    }
+
+    wave(isBoss = false) {
+      if (isBoss) {
+        this.bossHorn();
+        return;
+      }
+      this.play('waveClear', { gain: 0.42, rate: 0.88, jitter: 0.02, minGapMs: 220 });
     }
 
     bossHorn() {

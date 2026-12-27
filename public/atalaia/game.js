@@ -214,9 +214,32 @@
     }
   }
 
+  let lastSpellSig = '';
+  let lastInspSig = '';
+  let lastTributeSig = '';
+  let lastRelicSig = '';
+
+  function resetHudCache() {
+    lastSpellSig = '';
+    lastInspSig = '';
+    lastTributeSig = '';
+    lastRelicSig = '';
+  }
+
   function renderSpellBar() {
     const s = engine.state;
     const keys = ['Q', 'W', 'E', 'R'];
+    const sig =
+      s.hand
+        .map((card, idx) => {
+          const cost = engine.getSpellCost(card);
+          const canAfford = s.mana >= cost ? 1 : 0;
+          const active = uiState.activeSpellIndex === idx ? 1 : 0;
+          return `${card.uid}:${cost}:${canAfford}:${active}`;
+        })
+        .join('|') || 'empty';
+    if (sig === lastSpellSig) return;
+    lastSpellSig = sig;
     spellBar.innerHTML = '';
     s.hand.forEach((card, idx) => {
       const cost = engine.getSpellCost(card);
@@ -271,6 +294,7 @@
       : null;
     if (!tower) {
       inspector.classList.add('hidden');
+      lastInspSig = '';
       return;
     }
     inspector.classList.remove('hidden');
@@ -290,14 +314,30 @@
     targetModeBtn.style.display = base.isSupport ? 'none' : '';
     sellBtn.textContent = `Vender (+${Math.round(tower.invested * 0.75)}g)`;
 
+    const upgCost = tower.level < 3 ? engine.getUpgradeCost(tower) : 0;
+    const evoCostA = tower.level === 3 && !tower.evolution ? engine.getEvolutionCost(tower, 'A') : 0;
+    const evoCostB = tower.level === 3 && !tower.evolution ? engine.getEvolutionCost(tower, 'B') : 0;
+    const inspSig = [
+      tower.id,
+      tower.level,
+      tower.evolution || '',
+      upgCost,
+      s.gold >= upgCost ? 1 : 0,
+      evoCostA,
+      s.gold >= evoCostA ? 1 : 0,
+      evoCostB,
+      s.gold >= evoCostB ? 1 : 0,
+    ].join(':');
+    if (inspSig === lastInspSig) return;
+    lastInspSig = inspSig;
+
     inspActions.innerHTML = '';
     if (tower.level < 3) {
-      const cost = engine.getUpgradeCost(tower);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'primary-btn';
-      btn.disabled = s.gold < cost;
-      btn.textContent = `Melhorar p/ Nv. ${tower.level + 1} (${cost}g) [U]`;
+      btn.disabled = s.gold < upgCost;
+      btn.textContent = `Melhorar p/ Nv. ${tower.level + 1} (${upgCost}g) [U]`;
       btn.addEventListener('click', () => {
         if (engine.upgradeTower(tower.id).ok) syncHud();
       });
@@ -307,7 +347,7 @@
       grid.className = 'evo-grid';
       for (const branch of ['A', 'B']) {
         const eDef = base.evolutions[branch];
-        const cost = engine.getEvolutionCost(tower, branch);
+        const cost = branch === 'A' ? evoCostA : evoCostB;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'evo-btn';
@@ -331,9 +371,13 @@
     const list = engine.state.pendingTribute;
     if (!list) {
       tributeOverlay.classList.add('hidden');
+      lastTributeSig = '';
       return;
     }
     tributeOverlay.classList.remove('hidden');
+    const sig = list.map((r) => r.id).join('|');
+    if (sig === lastTributeSig) return;
+    lastTributeSig = sig;
     tributeGrid.innerHTML = '';
     for (const relic of list) {
       const btn = document.createElement('button');
@@ -426,10 +470,14 @@
     }
 
     // Relics strip
-    relicStrip.innerHTML = s.relics
-      .slice(-6)
-      .map((r) => `<span class="relic-pip" title="${r.name}: ${r.desc}" style="border-color:${r.color}">✦</span>`)
-      .join('');
+    const relicSig = s.relics.map((r) => r.id).join('|');
+    if (relicSig !== lastRelicSig) {
+      lastRelicSig = relicSig;
+      relicStrip.innerHTML = s.relics
+        .slice(-6)
+        .map((r) => `<span class="relic-pip" title="${r.name}: ${r.desc}" style="border-color:${r.color}">✦</span>`)
+        .join('');
+    }
 
     // Boss HP bar
     const boss = s.enemies.find((e) => !e.dead && e.def.boss);
@@ -482,6 +530,11 @@
     uiState.selectedBuildType = 'ballista';
     uiState.selectedTowerId = null;
     uiState.activeSpellIndex = null;
+    uiState.hoverPadIndex = null;
+    resetHudCache();
+    renderer.clearVfx?.();
+    renderer.resetCamera?.();
+    renderer.resize?.();
     window.__atalaiaEngine = engine;
     syncHud();
     showToast(`${engine.state.map.act} · ${engine.state.map.name}`);
@@ -687,29 +740,37 @@
 
   // Main 60 FPS loop
   let hudTick = 0;
+  let reportedFrameError = false;
   function frame(now) {
-    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
     lastFrame = now;
 
-    if (!inMenu) {
-      engine.step(dt);
-      const evs = engine.drainEvents();
-      if (evs.length) {
-        renderer.ingestEvents(evs, audio);
-        for (const ev of evs) {
-          if (ev.type === 'boss_phase2') showToast(`☠ ${ev.name}: ${ev.text}`);
+    try {
+      if (!inMenu) {
+        engine.step(dt);
+        const evs = engine.drainEvents();
+        if (evs.length) {
+          renderer.ingestEvents(evs, audio);
+          for (const ev of evs) {
+            if (ev.type === 'boss_phase2') showToast(`☠ ${ev.name}: ${ev.text}`);
+          }
         }
       }
-    }
-    renderer.updateVfx(dt);
-    renderer.render(engine, uiState);
+      renderer.updateVfx(dt);
+      renderer.render(engine, uiState);
 
-    hudTick += dt;
-    if (!inMenu && hudTick >= 0.14) {
-      hudTick = 0;
-      syncHud();
+      hudTick += dt;
+      if (!inMenu && hudTick >= 0.14) {
+        hudTick = 0;
+        syncHud();
+      }
+    } catch (err) {
+      if (!reportedFrameError) {
+        reportedFrameError = true;
+        console.error('[Atalaia] Erro no loop principal:', err);
+      }
     }
-    requestAnimationFrame(frame);
   }
 
   buildTowerBar();

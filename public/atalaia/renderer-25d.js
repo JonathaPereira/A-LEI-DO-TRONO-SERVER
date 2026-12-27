@@ -132,8 +132,17 @@
       for (const url of urls) {
         const img = new Image();
         img.decoding = 'async';
+        let retried = false;
         img.onload = () => {
           this.loadedCount++;
+        };
+        img.onerror = () => {
+          if (!retried) {
+            retried = true;
+            setTimeout(() => {
+              img.src = `${url}?r=${Date.now()}`;
+            }, 300);
+          }
         };
         img.src = url;
         this.images.set(url, img);
@@ -213,6 +222,21 @@
       this.targetZoom = 1.0;
       this.targetPanX = 0;
       this.targetPanY = 0;
+      this.zoom = 1.0;
+      this.panX = 0;
+      this.panY = 0;
+    }
+
+    clearVfx() {
+      this.particles.length = 0;
+      this.rings.length = 0;
+      this.cones.length = 0;
+      this.bolts.length = 0;
+      this.meteors.length = 0;
+      this.pillars.length = 0;
+      this.floatTexts.length = 0;
+      this.screenFlashes.length = 0;
+      this.shake = 0;
     }
 
     resize() {
@@ -341,11 +365,11 @@
           this.spawnParticles(ev.x, ev.y - 24, '#ffe875', 34, 150, 0.78, 4.2);
           this.spawnFloat(ev.x, ev.y - 54, `★ ${ev.name}`, '#fff08a', true);
         } else if (ev.type === 'sell') {
-          audio?.sell();
+          audio?.sell?.();
           this.spawnFloat(ev.x, ev.y - 26, `+${ev.refund}g`, '#ffd766', false);
           this.spawnParticles(ev.x, ev.y - 10, '#ffd766', 14, 80, 0.45, 2.8);
         } else if (ev.type === 'shoot') {
-          audio?.shoot(ev.towerType);
+          audio?.shoot?.(ev.towerType);
         } else if (ev.type === 'flame_cone') {
           this.cones.push({
             x: ev.x,
@@ -374,26 +398,34 @@
             });
           }
         } else if (ev.type === 'explosion') {
-          audio?.explosion();
+          audio?.explosion?.();
           this.shake = Math.max(this.shake, Math.min(7, ev.radius * 0.065));
           this.spawnRing(ev.x, ev.y, ev.radius, ev.color || '#ff7833', 0.42, 4.5);
           this.spawnParticles(ev.x, ev.y - 6, ev.color || '#ff8833', 24, 155, 0.55, 4.2);
           this.spawnParticles(ev.x, ev.y - 10, '#2a2422', 10, 70, 0.65, 6.2, false);
         } else if (ev.type === 'synergy') {
-          audio?.synergy();
+          audio?.synergy?.();
           this.shake = Math.max(this.shake, 6.5);
           this.spawnRing(ev.x, ev.y, ev.radius + 16, ev.color, 0.58, 5.5);
           this.spawnRing(ev.x, ev.y, ev.radius * 0.58, '#ffffff', 0.35, 3);
           this.spawnParticles(ev.x, ev.y - 12, ev.color, 30, 175, 0.62, 4.0);
           this.spawnFloat(ev.x, ev.y - 38, `✦ ${ev.name}!`, ev.color, true);
         } else if (ev.type === 'hit_text') {
-          if (ev.crit) {
-            this.spawnFloat(ev.x, ev.y - 26, `${ev.dmg}!`, '#fff27a', false);
+          const label = ev.text || (ev.dmg ? `${ev.dmg}${ev.crit ? '!' : ''}` : '');
+          if (label) {
+            this.spawnFloat(ev.x, ev.y - 18, label, ev.color || '#fff27a', !!ev.big || !!ev.crit);
           }
+        } else if (ev.type === 'boss_phase2') {
+          audio?.bossHorn?.();
+          this.shake = Math.max(this.shake, 8.5);
+          this.spawnRing(ev.x, ev.y, 115, '#ff4a68', 0.72, 5.5);
+          this.spawnParticles(ev.x, ev.y - 20, '#ff687d', 34, 165, 0.72, 4.4);
+          this.spawnFloat(ev.x, ev.y - 54, '☠ FASE II!', '#ff7a8f', true);
         } else if (ev.type === 'kill') {
           this.spawnParticles(ev.x, ev.y - 14, ev.color || '#ffd966', ev.boss ? 46 : 12, ev.boss ? 190 : 90, ev.boss ? 0.9 : 0.42, ev.boss ? 4.8 : 2.8);
+          audio?.kill?.(!!ev.boss);
           if (ev.boss) {
-            audio?.explosion();
+            audio?.explosion?.();
             this.shake = Math.max(this.shake, 10);
             this.spawnRing(ev.x, ev.y, 125, '#ffe878', 0.78, 6);
             this.spawnFloat(ev.x, ev.y - 54, `CHEFE ABATIDO +${ev.gold}g!`, '#ffe566', true);
@@ -404,7 +436,7 @@
           this.spawnBolt(ev.x1, ev.y1 - 14, ev.x2, ev.y2 - 22, '#d58cff', 3.4, 0.36);
           this.spawnRing(ev.x2, ev.y2, 40, '#c87cff', 0.4, 3);
         } else if (ev.type === 'spell') {
-          audio?.spell(ev.spell);
+          audio?.spell?.(ev.spell);
           if (ev.spell === 'meteor_shower') {
             this.shake = Math.max(this.shake, 9);
             for (let i = 0; i < 4; i++) {
@@ -434,15 +466,18 @@
             this.spawnRing(ev.x, ev.y, ev.radius || 110, ev.color || '#ffe27a', 0.58, 4);
           }
         } else if (ev.type === 'wave_start') {
-          audio?.wave();
+          audio?.wave?.(!!ev.isBoss);
+        } else if (ev.type === 'wave_clear') {
+          audio?.waveClear?.();
+          this.spawnFloat(WORLD_W * 0.5, 92, `✦ Onda ${ev.wave} concluída! +${ev.bonus}g`, '#ffe878', true);
         } else if (ev.type === 'crystal_hit') {
-          audio?.crystalHit();
+          audio?.crystalHit?.();
           this.shake = Math.max(this.shake, 7.5);
           this.screenFlashes.push({ color: '#ff3648', t: 0, duration: 0.35, alpha: 0.28 });
         } else if (ev.type === 'victory') {
-          audio?.victory();
+          audio?.victory?.();
         } else if (ev.type === 'defeat') {
-          audio?.defeat();
+          audio?.defeat?.();
         }
       }
     }
