@@ -1,3 +1,11 @@
+M&N · A Lei do Trono — Windows & Android 3.2.1
+
+Novidades 3.2.1:
+- Transmissão nativa GPU (MN-Screen-Publisher.exe): prioridade máxima na GPU (IDXGIDevice), MMCSS Games nas threads de captura WGC e encode MFT, pool de 3 buffers drenando para o frame mais recente, envio WebRTC em thread dedicada, seleção de múltiplos monitores, ajuste dinâmico de bitrate e desativação de throttling em segundo plano no Electron.
+- Atalhos da Mesa de Sons: qualquer tecla ou combinação agora pode ser registrada livremente (inclusive tecla única, Espaço, F1–F24, setas, pontuação e ABNT2), mantendo Ctrl+Alt+1 a Ctrl+Alt+6 como sugestão padrão.
+- Picture-in-Picture (mini-player flutuante): janela sempre no topo totalmente redimensionável com proporção real da transmissão, presets P/M/G, ajuste rápido de proporção e tela cheia.
+- Atalaia 2.5D HD: correção do spawn de ondas e hooks de áudio, endurecimento do loop principal e clareamento dos mapas Cânion, Pântano e Eclipse.
+
 M&N · A Lei do Trono — Windows & Android 3.2.0
 
 Novidades 3.2.0:

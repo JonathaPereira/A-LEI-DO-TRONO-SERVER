@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '3.2.0';
+export const APP_RELEASE_VERSION = '3.2.1';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -20,28 +20,28 @@ export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
   subtitle:
-    'Rework completo em Atalaia 2.5D HD (5 atos), Cinzas do Abismo com cavernas e enigmas, e Nexus com combate tático clássico e 72 dublagens PT-BR refeitas.',
+    'Transmissão nativa GPU sem quedas de FPS em jogos DX12, atalhos totalmente livres na mesa de sons, Picture-in-Picture redimensionável e correções no Atalaia.',
   items: Object.freeze([
     Object.freeze({
-      id: 'atalaia-hd-25d',
-      tag: 'Rework · Tower Defense',
-      title: 'Atalaia 2.5D HD — 5 mapas 2K, torres e inimigos ilustrados',
+      id: 'native-gpu-60fps-dx12',
+      tag: 'Transmissão · GPU Nativa',
+      title: 'Transmissor nativo GPU otimizado para jogos pesados em DX12',
       description:
-        'Novo motor isométrico 2.5D HD com 5 territórios pintados em 2K (Floresta, Cânion, Pântano, Geleira e Eclipse), 8 torres e 8 monstros/chefes em alta definição, clima animado e 16 efeitos sonoros orgânicos.',
+        'Prioridade máxima na GPU (IDXGIDevice), MMCSS Games nas threads reais de captura WGC e encode MFT, fila de 3 buffers sem atraso, envio WebRTC assíncrono em thread dedicada, seleção correta de múltiplos monitores, ajuste dinâmico de bitrate e proteção contra throttling do Electron em segundo plano.',
     }),
     Object.freeze({
-      id: 'nexus-classic-dub',
-      tag: 'Rework · RPG Tático',
-      title: 'Nexus — combate tático clássico restaurado e 72 vozes PT-BR',
+      id: 'soundboard-free-shortcuts',
+      tag: 'Chamada · Mesa de Sons',
+      title: 'Atalhos livres para qualquer tecla nos efeitos sonoros',
       description:
-        'Retorno da Postura Defensiva, Fratura na rodada 12+, prévia ao vivo de dano/cura/escudo e 6 cards laterais com barras dedicadas, além de sprites limpos, 18 SFX novos e dublagem PT-BR regravada com timbres graves para tanques/monstros e vozes femininas distintas.',
+        'Mantidos os atalhos numéricos sugeridos (Ctrl+Alt+1 a 6), mas agora você pode registrar livremente qualquer tecla ou combinação (letras, números, Espaço, F1–F24, Numpad, setas, pontuação e teclas ABNT2) inclusive dentro de jogos no Windows.',
     }),
     Object.freeze({
-      id: 'cinzas-v6-caverns',
-      tag: 'Conteúdo & Áudio',
-      title: 'Cinzas do Abismo — cavernas subterrâneas, enigmas e chefes Fase II',
+      id: 'resizable-pip-and-atalaia',
+      tag: 'Mini-player & Jogos',
+      title: 'Picture-in-Picture redimensionável e correções no Atalaia 2.5D HD',
       description:
-        'Novas câmaras subterrâneas exploráveis, puzzles interativos na superfície, subsolo e Horda, chefes rebalanceados com Fase II, efeitos elementais renovados e 24 sons estéreo orgânicos substituindo o áudio 8-bit.',
+        'Novo mini-player flutuante sempre no topo com redimensionamento livre, proporção real da transmissão e presets P/M/G/Ajustar/Tela cheia. No Atalaia, corrigido o spawn das ondas/áudio e clareados os atos Cânion, Pântano e Eclipse.',
     }),
   ]),
 });
