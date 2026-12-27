@@ -385,8 +385,9 @@ export function SoundboardView({
           </div>
           {assignedCount === 0 && (
             <p className="sound-shortcuts-hint">
-              Escolha até 6 efeitos abaixo para disparar na chamada sem sair do jogo usando
-              Ctrl+Alt+1 a Ctrl+Alt+6 (ou Numpad).
+              Escolha até 6 efeitos para disparar na chamada sem sair do jogo. Sugestão padrão:
+              Ctrl+Alt+1 a Ctrl+Alt+6 — clique no atalho para registrar livremente qualquer tecla ou
+              combinação.
             </p>
           )}
           {shortcutsState.error && (

@@ -122,10 +122,13 @@ const trace = (...values) => {
   if (!app.isPackaged && app.commandLine.hasSwitch('desktop-diagnostics'))
     console.error('[desktop]', ...values);
 };
-// Keep renderer Web Audio/RNNoise scheduled when Windows occludes or minimizes the app,
+// Keep renderer Web Audio/RNNoise and remote/local video presentation at full 60 FPS
+// when Windows occludes, moves to a secondary monitor, or minimizes the app,
 // and keep D3D11 zero-copy capture active for hardware 1080p60 screen encoding.
 if (process.platform === 'win32') {
   app.commandLine.appendSwitch('disable-renderer-backgrounding');
+  app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+  app.commandLine.appendSwitch('disable-background-timer-throttling');
   const existingFeatures = app.commandLine.getSwitchValue('enable-features');
   const d3d11Feature = 'MediaFoundationD3D11VideoCapture';
   app.commandLine.appendSwitch(
@@ -832,7 +835,32 @@ async function start() {
   // window.open inherits the opener's Chromium partition, even with some
   // BrowserWindow overrides. File viewers are created through the fixed IPC
   // below, so foreign content never enters the app's API network partition.
-  window.webContents.setWindowOpenHandler(({ url }) => {
+  window.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    if (frameName === 'mn-stream-pip' && (url === '' || url === 'about:blank')) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          title: 'Mini-player · M&N',
+          icon: path.join(__dirname, 'assets/icon.png'),
+          width: 640,
+          height: 360,
+          minWidth: 280,
+          minHeight: 158,
+          resizable: true,
+          maximizable: true,
+          minimizable: false,
+          alwaysOnTop: true,
+          autoHideMenuBar: true,
+          backgroundColor: '#090b12',
+          webPreferences: {
+            nodeIntegration: false,
+            contextIsolation: true,
+            sandbox: true,
+            backgroundThrottling: false,
+          },
+        },
+      };
+    }
     if (/^https:\/\//.test(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });

@@ -96,8 +96,13 @@ let activeNativeStats: NativeScreenStats | null = null;
 
 export function parseDesktopCaptureTarget(source: string | null | undefined): NativeScreenTarget {
   if (typeof source === 'string') {
-    const winMatch = /^window:(\d+):\d+$/.exec(source.trim());
+    const trimmed = source.trim();
+    const winMatch = /^window:(\d+):\d+$/.exec(trimmed);
     if (winMatch) return { kind: 'window', id: winMatch[1] };
+    const screenMatch = /^screen:(\d+):\d+$/.exec(trimmed);
+    if (screenMatch && screenMatch[1] !== '0') {
+      return { kind: 'monitor', id: screenMatch[1] };
+    }
   }
   return { kind: 'monitor', id: 'primary' };
 }

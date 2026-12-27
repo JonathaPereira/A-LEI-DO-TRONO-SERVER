@@ -133,6 +133,119 @@ export function isModifierOnlyKey(code: string): boolean {
   return MODIFIER_ONLY_CODES.has(code);
 }
 
+const SPECIAL_KEY_LABELS: Readonly<Record<string, string>> = {
+  Space: 'Espaço',
+  Tab: 'Tab',
+  Enter: 'Enter',
+  Backspace: 'Backspace',
+  Insert: 'Insert',
+  Delete: 'Del',
+  Home: 'Home',
+  End: 'End',
+  PageUp: 'PgUp',
+  PageDown: 'PgDn',
+  Up: '↑',
+  Down: '↓',
+  Left: '←',
+  Right: '→',
+  CapsLock: 'Caps',
+  ScrollLock: 'ScrLk',
+  Pause: 'Pause',
+  PrintScreen: 'PrtSc',
+  MediaPlayPause: 'Play/Pause',
+  MediaNextTrack: 'Próx. faixa',
+  MediaPreviousTrack: 'Faixa ant.',
+  MediaStop: 'Parar mídia',
+  numadd: 'Num +',
+  numsub: 'Num -',
+  nummult: 'Num *',
+  numdiv: 'Num /',
+  numdec: 'Num .',
+  Minus: '-',
+  Equal: '=',
+  BracketLeft: '[',
+  BracketRight: ']',
+  Backslash: '\\',
+  Semicolon: ';',
+  Quote: "'",
+  Backquote: '`',
+  Comma: ',',
+  Period: '.',
+  Slash: '/',
+  IntlBackslash: '\\ (ABNT)',
+  IntlRo: '/ (ABNT)',
+};
+
+const SPECIAL_KEY_ALIASES = new Map<string, string>([
+  ...Object.keys(SPECIAL_KEY_LABELS).map((name) => [name.toLowerCase(), name] as const),
+  ['return', 'Enter'],
+  ['arrowup', 'Up'],
+  ['arrowdown', 'Down'],
+  ['arrowleft', 'Left'],
+  ['arrowright', 'Right'],
+  ['numpadadd', 'numadd'],
+  ['numpadsubtract', 'numsub'],
+  ['numpadmultiply', 'nummult'],
+  ['numpaddivide', 'numdiv'],
+  ['numpaddecimal', 'numdec'],
+  ['numpadenter', 'Enter'],
+  ['-', 'Minus'],
+  ['=', 'Equal'],
+  ['[', 'BracketLeft'],
+  [']', 'BracketRight'],
+  ['\\', 'Backslash'],
+  [';', 'Semicolon'],
+  ["'", 'Quote'],
+  ['`', 'Backquote'],
+  [',', 'Comma'],
+  ['.', 'Period'],
+  ['/', 'Slash'],
+]);
+
+const CODE_TO_CANONICAL_KEY: Readonly<Record<string, string>> = {
+  Space: 'Space',
+  Tab: 'Tab',
+  Enter: 'Enter',
+  NumpadEnter: 'Enter',
+  Backspace: 'Backspace',
+  Insert: 'Insert',
+  Delete: 'Delete',
+  Home: 'Home',
+  End: 'End',
+  PageUp: 'PageUp',
+  PageDown: 'PageDown',
+  ArrowUp: 'Up',
+  ArrowDown: 'Down',
+  ArrowLeft: 'Left',
+  ArrowRight: 'Right',
+  CapsLock: 'CapsLock',
+  ScrollLock: 'ScrollLock',
+  Pause: 'Pause',
+  PrintScreen: 'PrintScreen',
+  MediaPlayPause: 'MediaPlayPause',
+  MediaTrackNext: 'MediaNextTrack',
+  MediaTrackPrevious: 'MediaPreviousTrack',
+  MediaStop: 'MediaStop',
+  NumpadAdd: 'numadd',
+  NumpadSubtract: 'numsub',
+  NumpadMultiply: 'nummult',
+  NumpadDivide: 'numdiv',
+  NumpadDecimal: 'numdec',
+  Minus: 'Minus',
+  Equal: 'Equal',
+  BracketLeft: 'BracketLeft',
+  BracketRight: 'BracketRight',
+  Backslash: 'Backslash',
+  Semicolon: 'Semicolon',
+  Quote: 'Quote',
+  Backquote: 'Backquote',
+  Comma: 'Comma',
+  Period: 'Period',
+  Slash: 'Slash',
+  IntlBackslash: 'IntlBackslash',
+  IntlRo: 'IntlRo',
+};
+
 export function formatAcceleratorLabel(accelerator: string): string {
   if (!accelerator) return '';
   return accelerator
@@ -141,6 +254,7 @@ export function formatAcceleratorLabel(accelerator: string): string {
       if (part === 'Control') return 'Ctrl';
       if (part === 'Super') return 'Win';
       if (/^num([0-9])$/i.test(part)) return 'Num ' + part.slice(3);
+      if (SPECIAL_KEY_LABELS[part]) return SPECIAL_KEY_LABELS[part];
       return part;
     })
     .join('+');
@@ -149,7 +263,7 @@ export function formatAcceleratorLabel(accelerator: string): string {
 export function normalizeShortcutAccelerator(value: string): string {
   if (typeof value !== 'string') throw Error('Atalho inválido.');
   const trimmed = value.trim();
-  if (!trimmed || trimmed.length > 48) throw Error('Atalho inválido.');
+  if (!trimmed || trimmed.length > 64) throw Error('Atalho inválido.');
   const rawParts = trimmed.split('+');
   if (rawParts.some((part) => !part.trim())) throw Error('Atalho inválido.');
 
@@ -165,26 +279,21 @@ export function normalizeShortcutAccelerator(value: string): string {
   }
 
   let normalizedKey = '';
-  if (/^space$/i.test(rawKey)) {
-    throw Error('A barra de espaço não pode ser usada como atalho do Soundboard.');
+  const special = SPECIAL_KEY_ALIASES.get(rawKey.toLowerCase());
+  if (special) {
+    normalizedKey = special;
   } else if (/^num[0-9]$/i.test(rawKey)) {
     normalizedKey = rawKey.toLowerCase();
   } else if (/^[a-z]$/i.test(rawKey)) {
     normalizedKey = rawKey.toUpperCase();
   } else if (/^[0-9]$/.test(rawKey)) {
     normalizedKey = rawKey;
-  } else if (/^f([1-9]|1[0-2])$/i.test(rawKey)) {
+  } else if (/^f([1-9]|1[0-9]|2[0-4])$/i.test(rawKey)) {
     normalizedKey = rawKey.toUpperCase();
   } else {
-    throw Error('Tecla não suportada. Use Ctrl/Alt/Shift + tecla ou Numpad (0–9).');
+    throw Error('Tecla não suportada para atalho do Soundboard.');
   }
 
-  const isNumpad = /^num[0-9]$/.test(normalizedKey);
-  if (!isNumpad && seenModifiers.size === 0) {
-    throw Error(
-      'Use ao menos uma tecla modificadora (Ctrl, Alt, Shift ou Win) ou uma tecla do Numpad.',
-    );
-  }
   if (
     normalizedKey === 'F4' &&
     seenModifiers.has('Alt') &&
@@ -201,51 +310,37 @@ export function normalizeShortcutAccelerator(value: string): string {
 
 export function keyboardEventToAccelerator(event: KeyLikeEvent): AcceleratorParseResult {
   const code = typeof event.code === 'string' ? event.code : '';
-  const hasModifier = Boolean(event.ctrlKey || event.altKey || event.shiftKey || event.metaKey);
+  const key = typeof event.key === 'string' ? event.key : '';
 
   if (isModifierOnlyKey(code)) {
     return { ok: false, pending: true, error: '' };
   }
-  if (code === 'Space' || event.key === ' ') {
-    return {
-      ok: false,
-      error: 'A barra de espaço não pode ser usada para não atrapalhar jogos ou digitação.',
-    };
-  }
 
   let keyPart = '';
   if (/^Key[A-Z]$/.test(code)) {
-    if (!hasModifier) {
-      return {
-        ok: false,
-        error:
-          'Letras sem modificador não são permitidas para não atrapalhar WASD ou digitação. Use Ctrl, Alt ou Shift junto com a tecla.',
-      };
-    }
     keyPart = code.slice(3);
   } else if (/^Digit[0-9]$/.test(code)) {
-    if (!hasModifier) {
-      return {
-        ok: false,
-        error:
-          'Números da fileira superior exigem Ctrl, Alt ou Shift. Para tecla única, use o Numpad (0–9).',
-      };
-    }
     keyPart = code.slice(5);
   } else if (/^Numpad[0-9]$/.test(code)) {
     keyPart = 'num' + code.slice(6);
-  } else if (/^F([1-9]|1[0-2])$/.test(code)) {
-    if (!hasModifier) {
-      return {
-        ok: false,
-        error: 'Teclas F1–F12 exigem Ctrl, Alt ou Shift para evitar conflito com jogos.',
-      };
-    }
+  } else if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) {
     keyPart = code;
+  } else if (CODE_TO_CANONICAL_KEY[code]) {
+    keyPart = CODE_TO_CANONICAL_KEY[code];
+  } else if (key === ' ') {
+    keyPart = 'Space';
+  } else if (/^[a-zA-Z]$/.test(key)) {
+    keyPart = key.toUpperCase();
+  } else if (/^[0-9]$/.test(key)) {
+    keyPart = key;
+  } else if (/^F([1-9]|1[0-9]|2[0-4])$/.test(key)) {
+    keyPart = key;
+  } else if (SPECIAL_KEY_ALIASES.has(key.toLowerCase())) {
+    keyPart = SPECIAL_KEY_ALIASES.get(key.toLowerCase()) || '';
   } else {
     return {
       ok: false,
-      error: 'Tecla não suportada. Use Ctrl/Alt/Shift + letra, número ou F1–F12, ou Numpad (0–9).',
+      error: 'Tecla não reconhecida para atalho. Pressione outra tecla.',
     };
   }
 

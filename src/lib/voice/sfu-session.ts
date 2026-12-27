@@ -68,6 +68,7 @@ interface SfuOptions {
     stale: boolean;
   }): void;
   onFallback(reason: 'publisher' | 'subscription'): Promise<void>;
+  onNativeFallback?: (reason: string) => void;
   onChange(): void;
   warn?: (error: unknown) => void;
 }
@@ -334,6 +335,7 @@ export function createSfuSession(options: SfuOptions) {
         options.warn?.(
           new Error(`Transmissor nativo indisponível (${res.reason}); usando fallback WebRTC.`),
         );
+        options.onNativeFallback?.(res.reason);
       }
     }
     const initialScreenCodec =
@@ -904,6 +906,11 @@ export function createSfuSession(options: SfuOptions) {
     void nativeScreen?.stop();
     restoreReducedScreenTrack();
   }
+  async function setNativeScreenBitrate(bitrateBps: number): Promise<void> {
+    if (!nativeScreen?.getSessionId()) return;
+    if (!Number.isFinite(bitrateBps) || bitrateBps <= 0) return;
+    await nativeScreen.setBitrate(Math.round(bitrateBps)).catch(warn);
+  }
   return {
     publications: publications as ReadonlyMap<VoiceMediaKind, SfuLocalPublication>,
     subscriptions: subscriptions as ReadonlyMap<string, SfuSubscription>,
@@ -920,6 +927,7 @@ export function createSfuSession(options: SfuOptions) {
     syncSubscriptions,
     clearRetry,
     setLayer,
+    setNativeScreenBitrate,
     reset,
   };
 }

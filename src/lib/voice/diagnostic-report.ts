@@ -120,15 +120,29 @@ export function diagnosticReport({
     screenShare?.nativePublisher && typeof screenShare.nativePublisher === 'object'
       ? (screenShare.nativePublisher as Record<string, unknown>)
       : null;
-  if (
-    nativePub &&
-    nativePub.state === 'connected' &&
-    typeof nativePub.bitrateBps === 'number' &&
-    Number.isFinite(nativePub.bitrateBps) &&
-    nativePub.bitrateBps > 0
-  ) {
-    const webUpload = typeof numbers.uploadBps === 'number' ? numbers.uploadBps : 0;
-    numbers.uploadBps = Math.round((webUpload + nativePub.bitrateBps) * 100) / 100;
+  if (nativePub && nativePub.state === 'connected') {
+    if (
+      typeof nativePub.bitrateBps === 'number' &&
+      Number.isFinite(nativePub.bitrateBps) &&
+      nativePub.bitrateBps > 0
+    ) {
+      const webUpload = typeof numbers.uploadBps === 'number' ? numbers.uploadBps : 0;
+      numbers.uploadBps = Math.round((webUpload + nativePub.bitrateBps) * 100) / 100;
+    }
+    if (typeof nativePub.fps === 'number' && Number.isFinite(nativePub.fps) && nativePub.fps > 0) {
+      numbers.outFps = Math.round(nativePub.fps * 100) / 100;
+    }
+    if (
+      typeof nativePub.width === 'number' &&
+      Number.isFinite(nativePub.width) &&
+      nativePub.width > 0 &&
+      typeof nativePub.height === 'number' &&
+      Number.isFinite(nativePub.height) &&
+      nativePub.height > 0
+    ) {
+      numbers.outW = Math.round(nativePub.width);
+      numbers.outH = Math.round(nativePub.height);
+    }
   }
   const safe = (value: unknown) =>
     String(value || '')

@@ -4,6 +4,7 @@ import { createViewerFpsMeter, type ViewerFpsSnapshot } from '../../lib/voice/vi
 import {
   exitPictureInPictureIfActive,
   isVideoInPictureInPicture,
+  syncPictureInPictureStream,
 } from '../../lib/voice/stream-pip';
 
 /** A preview borrows the original stream. Detaching never stops its owner's tracks. */
@@ -40,7 +41,9 @@ export function BorrowedVideo({
       if (inPip) void exitPictureInPictureIfActive(doc, video);
       video.pause();
     }
-    if (video.srcObject !== (active ? stream : null)) video.srcObject = active ? stream : null;
+    const nextStream = active ? stream : null;
+    if (video.srcObject !== nextStream) video.srcObject = nextStream;
+    syncPictureInPictureStream(video, nextStream);
     if (active && stream && (inPip || !(pauseWhenUnfocused && doc && !doc.hasFocus())))
       void video.play().catch(() => {});
   }, [stream, active, pauseWhenUnfocused]);

@@ -272,6 +272,9 @@ test('2-PC end-to-end IPC + SFU + late viewer PLI + bitrate change + diagnosticR
   assert.equal(parsed.screenShare.nativePublisher.hardware, true);
   assert.equal(parsed.screenShare.nativePublisher.fps, 59.95);
   assert.equal(parsed.screenShare.nativePublisher.droppedFrames, 0);
+  assert.equal(parsed.metrics.outFps, 59.95);
+  assert.equal(parsed.metrics.outW, 1920);
+  assert.equal(parsed.metrics.outH, 1080);
 
   // Clean shutdown: no orphan process, SFU publication closed
   await controller.stop();
@@ -281,7 +284,7 @@ test('2-PC end-to-end IPC + SFU + late viewer PLI + bitrate change + diagnosticR
   assert.equal(getActiveNativeScreenStats(), null);
 });
 
-test('C++ bottleneck invariants: NV12 pool >= 8, Flush, Main 4.2 SDP<->MFT alignment, SPS/PPS cache', () => {
+test('C++ bottleneck invariants: NV12 pool >= 8, Flush, GPU priority, WGC 3-buffer drain, async sendThread, Main 4.2 alignment', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const root = path.resolve(__dirname, '..');
@@ -289,24 +292,39 @@ test('C++ bottleneck invariants: NV12 pool >= 8, Flush, Main 4.2 SDP<->MFT align
     path.join(root, 'electron/native-screen/mf_h264_encoder.h'),
     'utf8',
   );
+  const wgcSrc = fs.readFileSync(
+    path.join(root, 'electron/native-screen/wgc_capture.h'),
+    'utf8',
+  );
   const webrtcSrc = fs.readFileSync(
     path.join(root, 'electron/native-screen/webrtc_publisher.h'),
     'utf8',
   );
-
   const mainSrc = fs.readFileSync(
     path.join(root, 'electron/native-screen/main.cpp'),
     'utf8',
   );
+  const electronMainSrc = fs.readFileSync(path.join(root, 'electron/main.cjs'), 'utf8');
 
   const poolMatch = /kNv12PoolSize\s*=\s*(\d+)/.exec(encoderSrc);
   assert.ok(poolMatch && Number(poolMatch[1]) >= 8, 'NV12 pool must have >= 8 slots for NVENC in-flight safety');
+  const wgcBufMatch = /kWgcFramePoolBuffers\s*=\s*(\d+)/.exec(wgcSrc);
+  assert.ok(wgcBufMatch && Number(wgcBufMatch[1]) >= 3, 'WGC frame pool must have >= 3 buffers to prevent DX12 backpressure');
+  assert.match(wgcSrc, /while\s*\(auto\s+next\s*=\s*sender\.TryGetNextFrame\(\)\)/, 'WGC callback must drain queue to latest frame');
+  assert.match(wgcSrc, /AvSetMmThreadCharacteristicsW\s*\(L"Games"/, 'WGC callback thread must register MMCSS Games priority');
+  assert.match(encoderSrc, /AvSetMmThreadCharacteristicsW\s*\(L"Games"/, 'MFT event loop thread must register MMCSS Games priority');
   assert.match(encoderSrc, /context_->Flush\(\)/, 'Must flush D3D11 BGRA->NV12 before handing surface to NVENC');
   assert.match(encoderSrc, /CODECAPI_AVEncCommonQualityVsSpeed/, 'MFT must set QualityVsSpeed low-latency preset');
   assert.match(encoderSrc, /CODECAPI_AVEncCommonMaxBitRate/, 'MFT must cap MaxBitRate to avoid AMF/NVENC overshoot');
-  assert.match(encoderSrc, /CODECAPI_AVEncCommonBufferSize/, 'MFT must set tight VBV BufferSize');
+  assert.match(encoderSrc, /CODECAPI_AVEncCommonBufferSize/, 'MFT must set VBV BufferSize');
+  assert.match(encoderSrc, /bitrateBps\s*\/\s*8/, 'VBV BufferSize should give 1.0s headroom so DX12 motion bursts do not skip frames');
   assert.match(encoderSrc, /pumpStaticKeepalive/, 'Encoder must re-emit last NV12 frame during static menus');
+  assert.match(mainSrc, /SetGPUThreadPriority\s*\(\s*7\s*\)/, 'D3D11 device must elevate GPU scheduling priority to max (7) under DX12 games');
+  assert.match(mainSrc, /sendThread/, 'WebRTC packetization must run on dedicated async sendThread off MFT event loop');
+  assert.match(mainSrc, /resolveMonitorById/, 'Native publisher must resolve non-primary monitor targets by index');
   assert.match(mainSrc, /encoder\.pumpStaticKeepalive\(\)/, 'statsThread must pump static keepalive');
+  assert.match(electronMainSrc, /disable-backgrounding-occluded-windows/, 'Electron on Windows must disable occluded window throttling');
+  assert.match(electronMainSrc, /disable-background-timer-throttling/, 'Electron on Windows must disable background timer throttling');
   assert.match(encoderSrc, /eAVEncH264VProfile_Main/, 'MFT must configure H.264 Main Profile');
   assert.match(encoderSrc, /eAVEncH264VLevel4_2/, 'MFT must configure H.264 Level 4.2 for 1080p60');
   assert.match(

@@ -169,6 +169,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     },
     subscriptions: () => sfuSubscriptions.values(),
     setLayer: (key, rid) => sfuSession.setLayer(key, rid),
+    setNativeScreenBitrate: (bps) => sfuSession.setNativeScreenBitrate(bps),
     mobile: isMobileViewer,
   });
 
@@ -671,6 +672,8 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
       if (receiving || lastSfuError.toLowerCase().includes(kind)) lastSfuError = '';
     },
     onRetry: reportSfuRetry,
+    onNativeFallback: (reason) =>
+      setStatus(`Transmissor GPU nativo indisponível (${reason}). Usando fallback WebRTC.`, 'warn'),
     onFallback: (reason) =>
       fallbackToP2p(
         reason === 'publisher'

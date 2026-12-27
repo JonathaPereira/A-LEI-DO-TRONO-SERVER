@@ -1,5 +1,6 @@
 #pragma once
 
+#include <avrt.h>
 #include <d3d11.h>
 #include <dxgi.h>
 #include <windows.graphics.capture.h>
@@ -19,6 +20,8 @@
 namespace mn_screen {
 
 using Microsoft::WRL::ComPtr;
+
+constexpr int32_t kWgcFramePoolBuffers = 3;
 
 struct CaptureTarget {
   bool isWindow = false;
@@ -109,7 +112,7 @@ class WgcCapturer {
     framePool_ = winrt::Windows::Graphics::Capture::Direct3D11CaptureFramePool::CreateFreeThreaded(
         winrtDevice_,
         winrt::Windows::Graphics::DirectX::DirectXPixelFormat::B8G8R8A8UIntNormalized,
-        2,
+        kWgcFramePoolBuffers,
         lastSize_);
 
     frameArrivedToken_ = framePool_.FrameArrived(
@@ -174,33 +177,62 @@ class WgcCapturer {
   }
 
  private:
+  struct ThreadMmcssGuard {
+    HANDLE handle = nullptr;
+    ThreadMmcssGuard() {
+      DWORD taskIndex = 0;
+      handle = AvSetMmThreadCharacteristicsW(L"Games", &taskIndex);
+    }
+    ~ThreadMmcssGuard() {
+      if (handle) AvRevertMmThreadCharacteristics(handle);
+    }
+  };
+
   void handleFrameArrived(
       winrt::Windows::Graphics::Capture::Direct3D11CaptureFramePool const& sender) {
     if (!active_.load()) return;
+    thread_local ThreadMmcssGuard mmcssGuard;
 
-    auto frame = sender.TryGetNextFrame();
-    if (!frame) return;
+    // Drain any queued older WGC frames so heavy DX12 games never stall the 3-buffer pool.
+    winrt::Windows::Graphics::Capture::Direct3D11CaptureFrame latestFrame{nullptr};
+    while (auto next = sender.TryGetNextFrame()) {
+      if (latestFrame) {
+        try {
+          latestFrame.Close();
+        } catch (...) {}
+      }
+      latestFrame = std::move(next);
+    }
+    if (!latestFrame) return;
 
-    auto contentSize = frame.ContentSize();
+    auto contentSize = latestFrame.ContentSize();
     bool sizeChanged = contentSize.Width != lastSize_.Width || contentSize.Height != lastSize_.Height;
     if (sizeChanged && contentSize.Width > 0 && contentSize.Height > 0) {
       lastSize_ = contentSize;
       sender.Recreate(
           winrtDevice_,
           winrt::Windows::Graphics::DirectX::DirectXPixelFormat::B8G8R8A8UIntNormalized,
-          2,
+          kWgcFramePoolBuffers,
           lastSize_);
     }
 
-    auto surface = frame.Surface();
-    if (!surface) return;
+    auto surface = latestFrame.Surface();
+    if (!surface) {
+      try {
+        latestFrame.Close();
+      } catch (...) {}
+      return;
+    }
 
     auto access = surface.as<Windows::Graphics::DirectX::Direct3D11::IDirect3DDxgiInterfaceAccess>();
     ComPtr<ID3D11Texture2D> texture;
     if (SUCCEEDED(access->GetInterface(IID_PPV_ARGS(&texture))) && texture && onFrame_) {
-      int64_t tsHns = frame.SystemRelativeTime().count();
+      int64_t tsHns = latestFrame.SystemRelativeTime().count();
       onFrame_(texture.Get(), tsHns);
     }
+    try {
+      latestFrame.Close();
+    } catch (...) {}
   }
 
   winrt::Windows::Graphics::DirectX::Direct3D11::IDirect3DDevice winrtDevice_{nullptr};

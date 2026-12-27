@@ -24,14 +24,84 @@ const MODIFIER_MAP = new Map([
 ]);
 const LETTER_KEY = /^[A-Z]$/;
 const DIGIT_KEY = /^[0-9]$/;
-const FUNCTION_KEY = /^F([1-9]|1[0-2])$/;
+const FUNCTION_KEY = /^F([1-9]|1[0-9]|2[0-4])$/;
 const NUMPAD_KEY = /^num[0-9]$/;
 const FILE_ID_PATTERN = /^[^\s\0-\x1f]{1,128}$/;
+
+// Canonical special keys -> { vk (Win32 Virtual-Key), electron (globalShortcut token) }
+const SPECIAL_KEYS = {
+  Space: { vk: 0x20, electron: 'Space' },
+  Tab: { vk: 0x09, electron: 'Tab' },
+  Enter: { vk: 0x0d, electron: 'Return' },
+  Backspace: { vk: 0x08, electron: 'Backspace' },
+  Insert: { vk: 0x2d, electron: 'Insert' },
+  Delete: { vk: 0x2e, electron: 'Delete' },
+  Home: { vk: 0x24, electron: 'Home' },
+  End: { vk: 0x23, electron: 'End' },
+  PageUp: { vk: 0x21, electron: 'PageUp' },
+  PageDown: { vk: 0x22, electron: 'PageDown' },
+  Up: { vk: 0x26, electron: 'Up' },
+  Down: { vk: 0x28, electron: 'Down' },
+  Left: { vk: 0x25, electron: 'Left' },
+  Right: { vk: 0x27, electron: 'Right' },
+  CapsLock: { vk: 0x14, electron: 'Capslock' },
+  ScrollLock: { vk: 0x91, electron: 'Scrolllock' },
+  Pause: { vk: 0x13, electron: 'Pause' },
+  PrintScreen: { vk: 0x2c, electron: 'PrintScreen' },
+  MediaPlayPause: { vk: 0xb3, electron: 'MediaPlayPause' },
+  MediaNextTrack: { vk: 0xb0, electron: 'MediaNextTrack' },
+  MediaPreviousTrack: { vk: 0xb1, electron: 'MediaPreviousTrack' },
+  MediaStop: { vk: 0xb2, electron: 'MediaStop' },
+  numadd: { vk: 0x6b, electron: 'numadd' },
+  numsub: { vk: 0x6d, electron: 'numsub' },
+  nummult: { vk: 0x6a, electron: 'nummult' },
+  numdiv: { vk: 0x6f, electron: 'numdiv' },
+  numdec: { vk: 0x6e, electron: 'numdec' },
+  Minus: { vk: 0xbd, electron: '-' },
+  Equal: { vk: 0xbb, electron: '=' },
+  BracketLeft: { vk: 0xdb, electron: '[' },
+  BracketRight: { vk: 0xdd, electron: ']' },
+  Backslash: { vk: 0xdc, electron: '\\' },
+  Semicolon: { vk: 0xba, electron: ';' },
+  Quote: { vk: 0xde, electron: "'" },
+  Backquote: { vk: 0xc0, electron: '`' },
+  Comma: { vk: 0xbc, electron: ',' },
+  Period: { vk: 0xbe, electron: '.' },
+  Slash: { vk: 0xbf, electron: '/' },
+  IntlBackslash: { vk: 0xe2, electron: '\\' },
+  IntlRo: { vk: 0xc1, electron: '/' },
+};
+
+const SPECIAL_KEY_ALIASES = new Map([
+  ...Object.keys(SPECIAL_KEYS).map((name) => [name.toLowerCase(), name]),
+  ['return', 'Enter'],
+  ['arrowup', 'Up'],
+  ['arrowdown', 'Down'],
+  ['arrowleft', 'Left'],
+  ['arrowright', 'Right'],
+  ['numpadadd', 'numadd'],
+  ['numpadsubtract', 'numsub'],
+  ['numpadmultiply', 'nummult'],
+  ['numpaddivide', 'numdiv'],
+  ['numpaddecimal', 'numdec'],
+  ['numpadenter', 'Enter'],
+  ['-', 'Minus'],
+  ['=', 'Equal'],
+  ['[', 'BracketLeft'],
+  [']', 'BracketRight'],
+  ['\\', 'Backslash'],
+  [';', 'Semicolon'],
+  ["'", 'Quote'],
+  ['`', 'Backquote'],
+  [',', 'Comma'],
+  ['.', 'Period'],
+  ['/', 'Slash'],
+]);
 
 function validateShortcutAccelerator(value) {
   if (typeof value !== 'string') throw Error('Atalho inválido.');
   const trimmed = value.trim();
-  if (!trimmed || trimmed.length > 48) throw Error('Atalho inválido.');
+  if (!trimmed || trimmed.length > 64) throw Error('Atalho inválido.');
   const rawParts = trimmed.split('+');
   if (rawParts.some((part) => !part.trim())) throw Error('Atalho inválido.');
 
@@ -47,26 +117,21 @@ function validateShortcutAccelerator(value) {
   }
 
   let normalizedKey = '';
-  if (/^space$/i.test(rawKey)) {
-    throw Error('A barra de espaço não pode ser usada como atalho do Soundboard.');
+  const special = SPECIAL_KEY_ALIASES.get(rawKey.toLowerCase());
+  if (special) {
+    normalizedKey = special;
   } else if (/^num[0-9]$/i.test(rawKey)) {
     normalizedKey = rawKey.toLowerCase();
   } else if (/^[a-z]$/i.test(rawKey)) {
     normalizedKey = rawKey.toUpperCase();
   } else if (DIGIT_KEY.test(rawKey)) {
     normalizedKey = rawKey;
-  } else if (/^f([1-9]|1[0-2])$/i.test(rawKey)) {
+  } else if (/^f([1-9]|1[0-9]|2[0-4])$/i.test(rawKey)) {
     normalizedKey = rawKey.toUpperCase();
   } else {
-    throw Error('Atalho inválido. Use Ctrl/Alt/Shift + tecla ou Numpad (0-9).');
+    throw Error('Tecla não suportada para atalho do Soundboard.');
   }
 
-  const isNumpad = NUMPAD_KEY.test(normalizedKey);
-  if (!isNumpad && seenModifiers.size === 0) {
-    throw Error(
-      'Use ao menos uma tecla modificadora (Ctrl, Alt, Shift ou Win) ou uma tecla do Numpad.',
-    );
-  }
   if (
     normalizedKey === 'F4' &&
     seenModifiers.has('Alt') &&
@@ -76,17 +141,16 @@ function validateShortcutAccelerator(value) {
   ) {
     throw Error('Alt+F4 é reservado pelo sistema. Escolha outra combinação.');
   }
-  if (
-    !isNumpad &&
-    !LETTER_KEY.test(normalizedKey) &&
-    !DIGIT_KEY.test(normalizedKey) &&
-    !FUNCTION_KEY.test(normalizedKey)
-  ) {
-    throw Error('Atalho inválido.');
-  }
 
   const orderedModifiers = CANONICAL_MODIFIERS.filter((mod) => seenModifiers.has(mod));
   return [...orderedModifiers, normalizedKey].join('+');
+}
+
+function toElectronAccelerator(accelerator) {
+  const parts = accelerator.split('+');
+  const key = parts[parts.length - 1];
+  const mapped = SPECIAL_KEYS[key]?.electron || key;
+  return [...parts.slice(0, -1), mapped].join('+');
 }
 
 function acceleratorToNativeSpec(accelerator) {
@@ -117,6 +181,8 @@ function acceleratorToNativeSpec(accelerator) {
     vk = 0x6f + Number(key.slice(1));
   } else if (NUMPAD_KEY.test(key)) {
     vk = 0x60 + Number(key.slice(3));
+  } else if (SPECIAL_KEYS[key]) {
+    vk = SPECIAL_KEYS[key].vk;
   }
 
   if (vk === null) return null;
@@ -416,12 +482,13 @@ function createSoundboardShortcuts({
 
     for (const binding of validBindings) {
       const { slot, accelerator, fileId } = binding;
+      const electronAcc = toElectronAccelerator(accelerator);
       try {
         const ok = Boolean(
-          globalShortcut.register(accelerator, () => handleTrigger(slot, fileId, accelerator)),
+          globalShortcut.register(electronAcc, () => handleTrigger(slot, fileId, accelerator)),
         );
         if (ok) {
-          globalRegistered.add(accelerator);
+          globalRegistered.add(electronAcc);
           registeredMap.set(accelerator, { slot, fileId });
           registeredBySlotMap.set(slot, binding);
           registeredBySlot[slot] = true;

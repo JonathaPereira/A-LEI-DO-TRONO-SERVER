@@ -193,7 +193,7 @@ export function MediaTile({
     : 'Abrir mini-player flutuante (Picture-in-Picture)';
   const togglePip = () => {
     if (!videoEl || typeof document === 'undefined') return;
-    void togglePictureInPicture(document, videoEl);
+    void togglePictureInPicture(document, videoEl, { title: 'Transmissão de ' + p.name });
   };
   return createPortal(
     <>

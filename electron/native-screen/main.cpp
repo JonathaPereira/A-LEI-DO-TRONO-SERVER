@@ -1,15 +1,18 @@
 #include <windows.h>
 #include <avrt.h>
 #include <d3d11.h>
+#include <dxgi.h>
 #include <mfapi.h>
 #include <winrt/base.h>
 #include <wrl/client.h>
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <fstream>
 #include <iostream>
 #include <memory>
@@ -48,7 +51,40 @@ bool createD3D11Device(ComPtr<ID3D11Device>& device, ComPtr<ID3D11DeviceContext>
       &device,
       &achieved,
       &context);
-  return SUCCEEDED(hr) && device && context;
+  if (FAILED(hr) || !device || !context) return false;
+
+  // Elevate GPU scheduling priority so BGRA->NV12 blits preempt heavy DX12 games (OBS technique).
+  ComPtr<IDXGIDevice> dxgiDevice;
+  if (SUCCEEDED(device.As(&dxgiDevice)) && dxgiDevice) {
+    dxgiDevice->SetGPUThreadPriority(7);
+  }
+  return true;
+}
+
+BOOL CALLBACK enumMonitorsProc(HMONITOR mon, HDC, LPRECT, LPARAM lParam) {
+  auto* list = reinterpret_cast<std::vector<HMONITOR>*>(lParam);
+  if (list) list->push_back(mon);
+  return TRUE;
+}
+
+HMONITOR resolveMonitorById(const std::string& id) {
+  if (id.empty() || id == "primary") {
+    return MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+  }
+  char* end = nullptr;
+  long idx = std::strtol(id.c_str(), &end, 10);
+  if (end && *end == '\0' && idx >= 0) {
+    std::vector<HMONITOR> monitors;
+    EnumDisplayMonitors(
+        nullptr,
+        nullptr,
+        enumMonitorsProc,
+        reinterpret_cast<LPARAM>(&monitors));
+    if (static_cast<size_t>(idx) < monitors.size()) {
+      return monitors[static_cast<size_t>(idx)];
+    }
+  }
+  return MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
 }
 
 void emitReady(bool d3d11Ok, bool wgcOk, const std::vector<std::string>& encoders) {
@@ -133,6 +169,12 @@ struct StatsAccumulator {
   double encodeMsSum = 0.0;
 };
 
+struct PendingPacket {
+  std::vector<uint8_t> data;
+  int64_t timestampHns = 0;
+  bool isKeyFrame = false;
+};
+
 struct ActiveSession {
   ComPtr<ID3D11Device> device;
   ComPtr<ID3D11DeviceContext> context;
@@ -143,9 +185,37 @@ struct ActiveSession {
   std::ofstream outFile;
   std::atomic<bool> running{false};
   std::atomic<bool> captureClosed{false};
+  std::mutex sendMutex;
+  std::condition_variable sendCv;
+  std::deque<PendingPacket> sendQueue;
+  std::thread sendThread;
   std::thread statsThread;
 
   ~ActiveSession() { stop("requested"); }
+
+  void enqueuePacket(const EncodedPacket& pkt) {
+    if (!pkt.data || pkt.size == 0) return;
+    PendingPacket item;
+    item.data.assign(pkt.data, pkt.data + pkt.size);
+    item.timestampHns = pkt.timestampHns;
+    item.isKeyFrame = pkt.isKeyFrame;
+    {
+      std::lock_guard<std::mutex> lock(sendMutex);
+      // Keep outbound latency bounded while preserving keyframes over stale delta frames.
+      if (sendQueue.size() >= 4) {
+        auto dropIt = sendQueue.begin();
+        for (auto it = sendQueue.begin(); it != sendQueue.end(); ++it) {
+          if (!it->isKeyFrame) {
+            dropIt = it;
+            break;
+          }
+        }
+        sendQueue.erase(dropIt);
+      }
+      sendQueue.push_back(std::move(item));
+    }
+    sendCv.notify_one();
+  }
 
   bool start(
       const CaptureTarget& target,
@@ -173,7 +243,7 @@ struct ActiveSession {
             config,
             [this, enableWebRtc](const EncodedPacket& pkt) {
               if (enableWebRtc) {
-                webrtc.sendH264Frame(pkt.data, pkt.size, pkt.timestampHns);
+                enqueuePacket(pkt);
               }
               if (outFile.is_open() && pkt.data && pkt.size > 0) {
                 outFile.write(
@@ -204,6 +274,26 @@ struct ActiveSession {
       }
     }
 
+    running.store(true);
+    if (enableWebRtc) {
+      sendThread = std::thread([this]() {
+        DWORD taskIndex = 0;
+        HANDLE mmcss = AvSetMmThreadCharacteristicsW(L"Games", &taskIndex);
+        while (running.load()) {
+          PendingPacket pkt;
+          {
+            std::unique_lock<std::mutex> lock(sendMutex);
+            sendCv.wait(lock, [this]() { return !running.load() || !sendQueue.empty(); });
+            if (!running.load()) break;
+            pkt = std::move(sendQueue.front());
+            sendQueue.pop_front();
+          }
+          webrtc.sendH264Frame(pkt.data.data(), pkt.data.size(), pkt.timestampHns);
+        }
+        if (mmcss) AvRevertMmThreadCharacteristics(mmcss);
+      });
+    }
+
     if (!capturer.start(
             device.Get(),
             target,
@@ -211,8 +301,12 @@ struct ActiveSession {
             [this]() {
               captureClosed.store(true);
               running.store(false);
+              sendCv.notify_all();
             },
             error)) {
+      running.store(false);
+      sendCv.notify_all();
+      if (sendThread.joinable()) sendThread.join();
       webrtc.close();
       encoder.shutdown();
       emitError("CAPTURE_INIT_FAILED", error, true);
@@ -232,7 +326,6 @@ struct ActiveSession {
       emitJsonLine(buf);
     }
 
-    running.store(true);
     statsThread = std::thread([this]() {
       auto lastTick = std::chrono::steady_clock::now();
       uint64_t lastDropped = 0;
@@ -286,10 +379,16 @@ struct ActiveSession {
 
   void stop(const std::string& reason) {
     bool wasRunning = running.exchange(false);
+    sendCv.notify_all();
     if (statsThread.joinable()) statsThread.join();
     capturer.stop();
-    webrtc.close();
     encoder.shutdown();
+    if (sendThread.joinable()) sendThread.join();
+    {
+      std::lock_guard<std::mutex> lock(sendMutex);
+      sendQueue.clear();
+    }
+    webrtc.close();
     if (outFile.is_open()) outFile.close();
     if (wasRunning) {
       emitStopped(captureClosed.load() ? "capture_closed" : reason);
@@ -329,6 +428,8 @@ int runIpcLoop() {
           target.isWindow = true;
           target.hwnd = reinterpret_cast<HWND>(static_cast<uintptr_t>(raw));
         }
+      } else {
+        target.monitor = resolveMonitorById(id);
       }
       EncoderConfig cfg;
       extractJsonUint32(line, "width", cfg.width);

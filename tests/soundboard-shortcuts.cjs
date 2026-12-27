@@ -67,7 +67,7 @@ function createEventTargetMock() {
   };
 }
 
-test('electron validateShortcutAccelerator allows modifier combos and standalone numpad, rejects bare keys', () => {
+test('electron validateShortcutAccelerator allows any key (with or without modifiers) and rejects malformed/Alt+F4', () => {
   assert.equal(validateShortcutAccelerator('Control+Alt+1'), 'Control+Alt+1');
   assert.equal(validateShortcutAccelerator('Alt+Control+6'), 'Control+Alt+6');
   assert.equal(validateShortcutAccelerator('Control+Shift+F5'), 'Control+Shift+F5');
@@ -75,32 +75,39 @@ test('electron validateShortcutAccelerator allows modifier combos and standalone
   assert.equal(validateShortcutAccelerator('Super+9'), 'Super+9');
   assert.equal(validateShortcutAccelerator('num0'), 'num0');
   assert.equal(validateShortcutAccelerator('num1'), 'num1');
+  assert.equal(validateShortcutAccelerator('numadd'), 'numadd');
   assert.equal(validateShortcutAccelerator('Control+num9'), 'Control+num9');
+  assert.equal(validateShortcutAccelerator('A'), 'A');
+  assert.equal(validateShortcutAccelerator('w'), 'W');
+  assert.equal(validateShortcutAccelerator('1'), '1');
+  assert.equal(validateShortcutAccelerator('0'), '0');
+  assert.equal(validateShortcutAccelerator('Space'), 'Space');
+  assert.equal(validateShortcutAccelerator('Control+Space'), 'Control+Space');
+  assert.equal(validateShortcutAccelerator('F5'), 'F5');
+  assert.equal(validateShortcutAccelerator('F13'), 'F13');
+  assert.equal(validateShortcutAccelerator('Insert'), 'Insert');
+  assert.equal(validateShortcutAccelerator('ArrowUp'), 'Up');
+  assert.equal(validateShortcutAccelerator('Minus'), 'Minus');
+  assert.equal(validateShortcutAccelerator('['), 'BracketLeft');
+  assert.equal(validateShortcutAccelerator('IntlBackslash'), 'IntlBackslash');
+  assert.equal(validateShortcutAccelerator('IntlRo'), 'IntlRo');
 
   for (const invalid of [
     '',
-    'A',
-    'W',
-    'S',
-    'D',
-    '1',
-    '0',
-    'Space',
-    'Control+Space',
-    'F5',
     'Alt+F4',
     'Control+',
     '+1',
     'Unknown+1',
+    'NotARealKey',
   ]) {
     assert.throws(
       () => validateShortcutAccelerator(invalid),
-      /atalho|modificador|reservado|espaço/i,
+      /atalho|tecla|reservado/i,
     );
   }
 });
 
-test('electron normalizeSoundboardShortcutConfig sanitizes malformed payloads and invalid bindings', () => {
+test('electron normalizeSoundboardShortcutConfig sanitizes malformed payloads and keeps free valid keys', () => {
   assert.deepEqual(normalizeSoundboardShortcutConfig(null), {
     enabled: true,
     inCall: false,
@@ -116,6 +123,7 @@ test('electron normalizeSoundboardShortcutConfig sanitizes malformed payloads an
       { slot: 2, accelerator: 'Alt+Control+2', fileId: 'sound-2' },
       { slot: 3, accelerator: 'num3', fileId: 'sound-3' },
       { slot: 4, accelerator: 'Control+Alt+4', fileId: '' },
+      { slot: 5, accelerator: 'Alt+F4', fileId: 'sound-5' },
       { slot: 7, accelerator: 'Control+Alt+6', fileId: 'sound-7' },
     ],
   });
@@ -124,6 +132,7 @@ test('electron normalizeSoundboardShortcutConfig sanitizes malformed payloads an
     enabled: true,
     inCall: true,
     bindings: [
+      { slot: 1, accelerator: 'Space', fileId: 'sound-1' },
       { slot: 2, accelerator: 'Control+Alt+2', fileId: 'sound-2' },
       { slot: 3, accelerator: 'num3', fileId: 'sound-3' },
     ],
@@ -219,7 +228,7 @@ test('electron soundboard shortcuts only register when enabled && inCall and unr
   assert.equal(manager.getSnapshot().active, false);
 });
 
-test('electron soundboard shortcuts detects OS conflicts, reserved shortcuts, duplicates and blocks bare keys', () => {
+test('electron soundboard shortcuts detects OS conflicts, reserved shortcuts, duplicates and allows bare keys', () => {
   const gs = createFakeGlobalShortcut({ blocked: new Set(['Control+Alt+2']) });
   const manager = createSoundboardShortcuts({
     globalShortcut: gs,
@@ -233,32 +242,32 @@ test('electron soundboard shortcuts detects OS conflicts, reserved shortcuts, du
       { slot: 1, accelerator: 'Control+Shift+O', fileId: 'sound-1' },
       { slot: 2, accelerator: 'Control+Alt+2', fileId: 'sound-2' },
       { slot: 3, accelerator: 'A', fileId: 'sound-3' },
-      { slot: 4, accelerator: '1', fileId: 'sound-4' },
+      { slot: 4, accelerator: 'Alt+F4', fileId: 'sound-4' },
       { slot: 5, accelerator: 'Space', fileId: 'sound-5' },
-      { slot: 6, accelerator: 'Control+Alt+6', fileId: 'sound-6' },
+      { slot: 6, accelerator: 'BracketLeft', fileId: 'sound-6' },
     ],
   });
 
   assert.equal(status.active, true);
   assert.equal(status.registered[1], false);
   assert.equal(status.registered[2], false);
-  assert.equal(status.registered[3], false);
+  assert.equal(status.registered[3], true);
   assert.equal(status.registered[4], false);
-  assert.equal(status.registered[5], false);
+  assert.equal(status.registered[5], true);
   assert.equal(status.registered[6], true);
 
   assert.ok(status.conflicts[1], 'reserved shortcut must report conflict');
   assert.ok(status.conflicts[2], 'OS-occupied shortcut must report conflict');
-  assert.ok(status.conflicts[3], 'bare letter must report conflict');
-  assert.ok(status.conflicts[4], 'bare digit must report conflict');
-  assert.ok(status.conflicts[5], 'bare Space must report conflict');
-  assert.equal(status.conflicts[6], undefined);
-  assert.deepEqual([...gs.registered.keys()], ['Control+Alt+6']);
+  assert.equal(status.conflicts[3], undefined, 'bare letter must be allowed');
+  assert.ok(status.conflicts[4], 'Alt+F4 must report conflict');
+  assert.equal(status.conflicts[5], undefined, 'Space must be allowed');
+  assert.equal(status.conflicts[6], undefined, 'BracketLeft must be allowed');
+  assert.deepEqual([...gs.registered.keys()], ['A', 'Space', '[']);
 
   manager.dispose();
 });
 
-test('renderer keyboardEventToAccelerator converts valid combos/numpad and rejects bare keys in Portuguese', () => {
+test('renderer keyboardEventToAccelerator allows any key (bare or combo) and rejects Alt+F4', () => {
   assert.deepEqual(
     keyboardEventToAccelerator({
       code: 'Digit1',
@@ -295,21 +304,81 @@ test('renderer keyboardEventToAccelerator converts valid combos/numpad and rejec
     { ok: true, accelerator: 'Control+Shift+F5', label: 'Ctrl+Shift+F5' },
   );
 
+  assert.deepEqual(
+    keyboardEventToAccelerator({
+      code: 'KeyA',
+      key: 'a',
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      metaKey: false,
+    }),
+    { ok: true, accelerator: 'A', label: 'A' },
+  );
+
+  assert.deepEqual(
+    keyboardEventToAccelerator({
+      code: 'Digit1',
+      key: '1',
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      metaKey: false,
+    }),
+    { ok: true, accelerator: '1', label: '1' },
+  );
+
+  assert.deepEqual(
+    keyboardEventToAccelerator({
+      code: 'Space',
+      key: ' ',
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      metaKey: false,
+    }),
+    { ok: true, accelerator: 'Space', label: 'Espaço' },
+  );
+
+  assert.deepEqual(
+    keyboardEventToAccelerator({
+      code: 'F5',
+      key: 'F5',
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      metaKey: false,
+    }),
+    { ok: true, accelerator: 'F5', label: 'F5' },
+  );
+
+  assert.deepEqual(
+    keyboardEventToAccelerator({
+      code: 'BracketLeft',
+      key: '´',
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      metaKey: false,
+    }),
+    { ok: true, accelerator: 'BracketLeft', label: '[' },
+  );
+
   assert.equal(formatAcceleratorLabel('Control+Alt+6'), 'Ctrl+Alt+6');
   assert.equal(formatAcceleratorLabel('num4'), 'Num 4');
+  assert.equal(formatAcceleratorLabel('Space'), 'Espaço');
+  assert.equal(formatAcceleratorLabel('Control+Up'), 'Ctrl+↑');
 
-  for (const evt of [
-    { code: 'KeyA', key: 'a', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false },
-    { code: 'Digit1', key: '1', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false },
-    { code: 'Space', key: ' ', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false },
-    { code: 'Space', key: ' ', ctrlKey: true, altKey: false, shiftKey: false, metaKey: false },
-    { code: 'F5', key: 'F5', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false },
-    { code: 'F4', key: 'F4', ctrlKey: false, altKey: true, shiftKey: false, metaKey: false },
-  ]) {
-    const result = keyboardEventToAccelerator(evt);
-    assert.equal(result.ok, false);
-    assert.ok(result.error.length > 0);
-  }
+  const blocked = keyboardEventToAccelerator({
+    code: 'F4',
+    key: 'F4',
+    ctrlKey: false,
+    altKey: true,
+    shiftKey: false,
+    metaKey: false,
+  });
+  assert.equal(blocked.ok, false);
+  assert.ok(blocked.error.length > 0);
 });
 
 test('renderer shortcuts controller provides 6 defaults, per-account persistence and safe malformed JSON recovery', () => {
@@ -416,12 +485,12 @@ test('renderer shortcuts controller detects conflicts between slots and supports
   assert.equal(pending.pending, true);
   assert.equal(ctrl.getSnapshot().capturingSlot, 2);
 
-  // Bare key rejected with error, stays capturing
+  // Alt+F4 rejected with error, stays capturing
   const invalid = ctrl.captureKeyEvent({
-    code: 'KeyW',
-    key: 'w',
+    code: 'F4',
+    key: 'F4',
     ctrlKey: false,
-    altKey: false,
+    altKey: true,
     shiftKey: false,
     metaKey: false,
   });
@@ -429,7 +498,21 @@ test('renderer shortcuts controller detects conflicts between slots and supports
   assert.ok(ctrl.getSnapshot().error.length > 0);
   assert.equal(ctrl.getSnapshot().capturingSlot, 2);
 
+  // Bare key capture succeeds freely
+  const bareCapture = ctrl.captureKeyEvent({
+    code: 'KeyW',
+    key: 'w',
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+    metaKey: false,
+  });
+  assert.equal(bareCapture.ok, true);
+  assert.equal(ctrl.getSnapshot().slots[1].accelerator, 'W');
+  assert.equal(ctrl.getSnapshot().capturingSlot, null);
+
   // Duplicate accelerator with slot 1 -> succeeds and flags conflict on both slots
+  ctrl.startCapture(2);
   const duplicate = ctrl.captureKeyEvent({
     code: 'Digit1',
     key: '1',
@@ -702,12 +785,21 @@ test('electron acceleratorToNativeSpec maps modifiers and Win32 virtual keys acc
   for (let i = 0; i <= 9; i++) {
     assert.deepEqual(acceleratorToNativeSpec('num' + i), { modMask: 0, vk: 0x60 + i });
   }
-  for (let i = 1; i <= 12; i++) {
+  for (let i = 1; i <= 24; i++) {
     assert.deepEqual(acceleratorToNativeSpec('Control+F' + i), { modMask: 1, vk: 0x6f + i });
   }
   assert.deepEqual(acceleratorToNativeSpec('Shift+F2'), { modMask: 4, vk: 0x71 });
+  assert.deepEqual(acceleratorToNativeSpec('A'), { modMask: 0, vk: 0x41 });
+  assert.deepEqual(acceleratorToNativeSpec('1'), { modMask: 0, vk: 0x31 });
+  assert.deepEqual(acceleratorToNativeSpec('Space'), { modMask: 0, vk: 0x20 });
+  assert.deepEqual(acceleratorToNativeSpec('F5'), { modMask: 0, vk: 0x74 });
+  assert.deepEqual(acceleratorToNativeSpec('numadd'), { modMask: 0, vk: 0x6b });
+  assert.deepEqual(acceleratorToNativeSpec('Insert'), { modMask: 0, vk: 0x2d });
+  assert.deepEqual(acceleratorToNativeSpec('BracketLeft'), { modMask: 0, vk: 0xdb });
+  assert.deepEqual(acceleratorToNativeSpec('IntlBackslash'), { modMask: 0, vk: 0xe2 });
+  assert.deepEqual(acceleratorToNativeSpec('IntlRo'), { modMask: 0, vk: 0xc1 });
 
-  for (const invalid of ['', 'A', '1', 'Space', 'Alt+F4', 'F5']) {
+  for (const invalid of ['', 'Alt+F4', 'NotAKey']) {
     assert.equal(acceleratorToNativeSpec(invalid), null);
   }
 });

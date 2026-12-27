@@ -164,3 +164,19 @@ test('nativeScreenPublisher cleans up and returns ok:false on HW error', async (
   assert.equal(sfuCalls.length, 0);
   assert.ok(bridge.calls.some(([c]) => c === 'stop'));
 });
+
+test('parseDesktopCaptureTarget preserves secondary monitor indices and window handles', async () => {
+  const { parseDesktopCaptureTarget } = await modulePromise;
+  assert.deepEqual(parseDesktopCaptureTarget('screen:0:0'), {
+    kind: 'monitor',
+    id: 'primary',
+  });
+  assert.deepEqual(parseDesktopCaptureTarget('screen:1:0'), {
+    kind: 'monitor',
+    id: '1',
+  });
+  assert.deepEqual(parseDesktopCaptureTarget('window:4242:0'), {
+    kind: 'window',
+    id: '4242',
+  });
+});

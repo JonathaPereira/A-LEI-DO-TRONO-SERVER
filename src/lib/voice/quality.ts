@@ -24,6 +24,7 @@ interface QualityOptions {
   senders(): Iterable<{ sender: RTCRtpSender | null | undefined; kind: VoiceMediaKind }>;
   subscriptions(): Iterable<{ key: string; kind: VoiceMediaKind }>;
   setLayer(key: string, rid: SfuRid): Promise<void>;
+  setNativeScreenBitrate?(bitrateBps: number): Promise<void>;
   mobile?(): boolean;
   nativeScreenAvailable?: boolean;
   warn?(error: unknown): void;
@@ -335,6 +336,11 @@ export function createCallQuality(options: QualityOptions) {
     await Promise.allSettled(
       [...options.senders()].map(({ sender, kind }) => applySender(sender, kind)),
     );
+    if (current() && options.setNativeScreenBitrate) {
+      await options.setNativeScreenBitrate(getSnapshot().profile.screenBitrate).catch((error) => {
+        if (current()) warn(error);
+      });
+    }
     if (current()) await applyLayers();
   }
   return {

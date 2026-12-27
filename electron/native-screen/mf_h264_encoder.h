@@ -1,5 +1,6 @@
 #pragma once
 
+#include <avrt.h>
 #include <strmif.h>
 #include <codecapi.h>
 #include <d3d11.h>
@@ -431,6 +432,8 @@ class HardwareH264Encoder {
   }
 
   void runEventLoop() {
+    DWORD taskIndex = 0;
+    HANDLE mmcss = AvSetMmThreadCharacteristicsW(L"Games", &taskIndex);
     while (running_.load()) {
       ComPtr<IMFMediaEvent> event;
       HRESULT hr = eventGen_->GetEvent(0, &event);
@@ -456,6 +459,7 @@ class HardwareH264Encoder {
         break;
       }
     }
+    if (mmcss) AvRevertMmThreadCharacteristics(mmcss);
   }
 
   void drainOutput() {
@@ -547,12 +551,12 @@ class HardwareH264Encoder {
     v.ulVal = bitrateBps;
     codecApi_->SetValue(&CODECAPI_AVEncCommonMeanBitRate, &v);
 
-    // Cap peak burst at 1.1x target bitrate and keep VBV buffer tight (~0.5s in bytes)
-    // so AMD AMF / NVENC never overshoot SFU uplink on keyframes.
-    v.ulVal = bitrateBps + bitrateBps / 10;
+    // Cap peak burst at 1.25x target bitrate and keep a 1.0s VBV buffer (in bytes)
+    // so NVENC / AMD AMF never drop frames on dark high-grain scenes or IDR keyframes.
+    v.ulVal = bitrateBps + bitrateBps / 4;
     codecApi_->SetValue(&CODECAPI_AVEncCommonMaxBitRate, &v);
 
-    v.ulVal = bitrateBps / 16;
+    v.ulVal = bitrateBps / 8;
     codecApi_->SetValue(&CODECAPI_AVEncCommonBufferSize, &v);
   }
 
