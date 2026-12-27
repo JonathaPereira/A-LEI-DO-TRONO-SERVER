@@ -1,3 +1,10 @@
+M&N · A Lei do Trono — Windows & Android 3.2.0
+
+Novidades 3.2.0:
+- Atalaia 2.5D HD: novo motor isométrico com 5 mapas pintados em 2K (Floresta, Cânion, Pântano, Geleira e Eclipse), 8 torres e 8 inimigos/chefes em alta definição, clima animado e 16 efeitos sonoros orgânicos.
+- Nexus: retorno das mecânicas táticas clássicas (Postura Defensiva, Fratura na rodada 12+, prévia ao vivo de dano/cura/escudo e 6 cards laterais com barras dedicadas), sprites limpos, 18 SFX novos e 72 dublagens PT-BR regravadas com timbres graves para tanques/monstros e vozes femininas distintas.
+- Cinzas do Abismo: cavernas subterrâneas exploráveis, enigmas interativos na superfície, subsolo e Horda, chefes rebalanceados com Fase II, VFX elementais renovados e 24 sons estéreo orgânicos.
+
 M&N · A Lei do Trono — Windows & Android 3.0.8
 
 Novidades 3.0.8:

@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '3.1.0';
+export const APP_RELEASE_VERSION = '3.2.0';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -20,35 +20,28 @@ export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
   subtitle:
-    'Grande atualização nos 8 jogos do catálogo: Atalaia v2.0, Nexus v2.0 dublado em PT-BR, novos temas no Similo e melhorias visuais e sonoras em toda a biblioteca.',
+    'Rework completo em Atalaia 2.5D HD (5 atos), Cinzas do Abismo com cavernas e enigmas, e Nexus com combate tático clássico e 72 dublagens PT-BR refeitas.',
   items: Object.freeze([
     Object.freeze({
-      id: 'nexus-v2',
-      tag: 'Rework · RPG',
-      title: 'Nexus v2.0 com animações 2.5D e dublagem neural PT-BR',
-      description:
-        'Combate animado com 8 poses para todos os 24 heróis, 72 falas neurais corrigidas por gênero, Campanha de 3 capítulos em Visual Novel, Ressonância do Trio e Oficina de Gemas direto no app.',
-    }),
-    Object.freeze({
-      id: 'atalaia-v2',
+      id: 'atalaia-hd-25d',
       tag: 'Rework · Tower Defense',
-      title: 'Atalaia v2.0 — novo motor, cartas mágicas e 16 evoluções',
+      title: 'Atalaia 2.5D HD — 5 mapas 2K, torres e inimigos ilustrados',
       description:
-        'Motor Web Canvas 2D embutido com 8 torres pintadas, 16 evoluções ramificadas (Tier 4), 4 combos elementais, mão ativa de cartas com Mana, draft de Relíquias, 5 territórios e Árvore de Talentos.',
+        'Novo motor isométrico 2.5D HD com 5 territórios pintados em 2K (Floresta, Cânion, Pântano, Geleira e Eclipse), 8 torres e 8 monstros/chefes em alta definição, clima animado e 16 efeitos sonoros orgânicos.',
     }),
     Object.freeze({
-      id: 'similo-and-cinzas',
-      tag: 'Conteúdo & Combate',
-      title: 'Similo (+72 cartas e nova capa) e Cinzas do Abismo turbinado',
+      id: 'nexus-classic-dub',
+      tag: 'Rework · RPG Tático',
+      title: 'Nexus — combate tático clássico restaurado e 72 vozes PT-BR',
       description:
-        'Similo ganha capa ilustrada, guia de papéis/baralhos e 3 novos temas (Brasil & Folclore, Fantasia & RPG, Ciência & Espaço). Cinzas do Abismo traz Esquiva Perfeita, 4 reações elementais, Chama Desperta, Chefes Fase II e Horda em 5 biomas.',
+        'Retorno da Postura Defensiva, Fratura na rodada 12+, prévia ao vivo de dano/cura/escudo e 6 cards laterais com barras dedicadas, além de sprites limpos, 18 SFX novos e dublagem PT-BR regravada com timbres graves para tanques/monstros e vozes femininas distintas.',
     }),
     Object.freeze({
-      id: 'tabletop-overhaul',
-      tag: 'Mesa & Áudio',
-      title: 'A Lei do Trono, Ticket to Ride, Splendor e Azul repaginados',
+      id: 'cinzas-v6-caverns',
+      tag: 'Conteúdo & Áudio',
+      title: 'Cinzas do Abismo — cavernas subterrâneas, enigmas e chefes Fase II',
       description:
-        'Novo HUD responsivo na Lei do Trono; objetivos laterais com guia no mapa, 309 vagões alinhados e SFX no Ticket to Ride; Tesouro 3D e placar ledger no Splendor; centro estável para 34+ peças e sons cerâmicos modernos no Azul.',
+        'Novas câmaras subterrâneas exploráveis, puzzles interativos na superfície, subsolo e Horda, chefes rebalanceados com Fase II, efeitos elementais renovados e 24 sons estéreo orgânicos substituindo o áudio 8-bit.',
     }),
   ]),
 });
