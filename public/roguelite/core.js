@@ -12,10 +12,10 @@
   function random(seed) { let a = hash(seed); return () => { a += 0x6D2B79F5; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   const COLORS = { fire: '#f69d65', frost: '#8fddeb', lightning: '#c4a8fb', poison: '#a5d284', weapon: '#e9bc83', body: '#90d4b7', arcane: '#d1b7de' };
   const WEAPONS = {
-    blade: { name: 'Lâmina do Andarilho', cooldown: .32, damage: 1, range: 120 },
-    bow: { name: 'Arco do Crepúsculo', cooldown: .40, damage: 1.1, range: 750 },
-    hammer: { name: 'Martelo Ancestral', cooldown: .65, damage: 2.15, range: 138 },
-    staff: { name: 'Cajado das Marés', cooldown: .28, damage: .95, range: 700 }
+    blade: { name: 'Lâmina do Andarilho', cooldown: .32, damage: 1.08, range: 148, baseShield: 36 },
+    bow: { name: 'Arco do Crepúsculo', cooldown: .40, damage: 1.1, range: 750, baseShield: 0 },
+    hammer: { name: 'Martelo Ancestral', cooldown: .64, damage: 2.2, range: 162, baseShield: 48 },
+    staff: { name: 'Cajado das Marés', cooldown: .28, damage: .95, range: 700, baseShield: 0 }
   };
   const CARDS = [
     { id:'fire',name:'Brasa viva',type:'Fogo',family:'fire',icon:'flame',desc:'Ataques queimam por 3s: 6 de dano por segundo por nível.',max:3,apply:p=>p.fire++ },
@@ -27,16 +27,16 @@
     { id:'poison',name:'Espinho tóxico',type:'Veneno',family:'poison',icon:'leaf',desc:'Aplica veneno por 5s: 4 de dano por segundo por nível.',max:3,apply:p=>p.poison++ },
     { id:'plague',name:'Jardim venenoso',type:'Veneno · sinergia',family:'poison',icon:'thorns',desc:'Veneno causa o dobro do dano. Reduz seu dano direto em 10%.',max:1,requires:p=>p.poison>0,apply:p=>{p.plague=true;p.power-=.1;} },
     { id:'bow',name:'Arco do crepúsculo',type:'Arma · substitui a atual',family:'weapon',icon:'bow',desc:'Dispara flechas à distância. Mantém todos os seus buffs.',max:1,requires:p=>p.weapon!=='bow',apply:p=>p.weapon='bow' },
-    { id:'hammer',name:'Martelo ancestral',type:'Arma · substitui a atual',family:'weapon',icon:'hammer',desc:'Golpes lentos em área causam 2,15× dano. Mantém buffs.',max:1,requires:p=>p.weapon!=='hammer',apply:p=>p.weapon='hammer' },
-    { id:'staff',name:'Cajado das marés',type:'Arma · substitui a atual',family:'weapon',icon:'staff',desc:'Orbes à distância seguem inimigos. Mantém todos os buffs.',max:1,requires:p=>p.weapon!=='staff',apply:p=>p.weapon='staff' },
-    { id:'blade',name:'Lâmina do andarilho',type:'Arma · substitui a atual',family:'weapon',icon:'sword',desc:'Retoma a lâmina rápida com arco de corte. Mantém buffs.',max:1,requires:p=>p.weapon!=='blade',apply:p=>p.weapon='blade' },
+    { id:'hammer',name:'Martelo ancestral',type:'Arma · guerreiro pesado',family:'weapon',icon:'hammer',desc:'Golpes em área com 2,2× dano e Égide pesada (48 de escudo que recarrega fora de dano).',max:1,requires:p=>p.weapon!=='hammer',apply:p=>p.weapon='hammer' },
+    { id:'staff',name:'Cajado das marés',type:'Arma · substitui a atual',family:'weapon',icon:'staff',desc:'Orbes à distância seguem inimigos. Mantém todos os seus buffs.',max:1,requires:p=>p.weapon!=='staff',apply:p=>p.weapon='staff' },
+    { id:'blade',name:'Lâmina do andarilho',type:'Arma · guerreiro',family:'weapon',icon:'sword',desc:'Lâmina rápida com Égide regenerativa (36 de escudo que absorve dano e recarrega ao recuar).',max:1,requires:p=>p.weapon!=='blade',apply:p=>p.weapon='blade' },
     { id:'power',name:'Fio de obsidiana',type:'Arma · aprimoramento',family:'weapon',icon:'sword',desc:'+22% ao dano base dos ataques e da explosão arcana.',max:5,apply:p=>p.power+=.22 },
     { id:'haste',name:'Mãos do vento',type:'Arma · aprimoramento',family:'weapon',icon:'wind',desc:'+18% de velocidade de ataque. Acumula até 4 níveis.',max:4,apply:p=>p.haste+=.18 },
     { id:'critical',name:'Olhar do caçador',type:'Arma · aprimoramento',family:'weapon',icon:'eye',desc:'+15% de chance de crítico. Críticos causam 2× dano.',max:4,apply:p=>p.crit+=.15 },
     { id:'reach',name:'Corte distante',type:'Arma · aprimoramento',family:'weapon',icon:'arc',desc:'+25% ao alcance corpo a corpo e à duração de projéteis.',max:3,apply:p=>p.reach+=.25 },
     { id:'pierce',name:'Atravessador',type:'Arma · aprimoramento',family:'weapon',icon:'arrow',desc:'Projéteis atravessam mais 1 alvo. Lâmina e martelo: +12% dano.',max:3,apply:p=>{p.pierce++;p.meleePower+=.12;} },
     { id:'vitality',name:'Coração da floresta',type:'Vigor',family:'body',icon:'heart',desc:'+20 de vida máxima e recupera 20 de vida.',max:3,apply:p=>{p.maxHp+=20;p.hp=Math.min(p.maxHp,p.hp+20);} },
-    { id:'armor',name:'Pele de pedra',type:'Vigor',family:'body',icon:'shield',desc:'Reduz o dano recebido em 10%, até o limite de 30%.',max:3,apply:p=>p.armor+=.10 },
+    { id:'armor',name:'Pele de pedra',type:'Vigor',family:'body',icon:'shield',desc:'Reduz o dano recebido em 10% por nível (limite total de 55% com outras armaduras).',max:3,apply:p=>p.armor=Math.min(.55,p.armor+.10) },
     { id:'vampire',name:'Pacto vital',type:'Vigor',family:'body',icon:'drop',desc:'Cada inimigo derrotado recupera 1 de vida por nível.',max:3,apply:p=>p.vampire+=1 },
     { id:'regen',name:'Sopro verde',type:'Vigor',family:'body',icon:'sprout',desc:'Recupera 0,4 de vida por segundo por nível.',max:2,apply:p=>p.regen+=.4 },
     { id:'dash',name:'Passo espectral',type:'Movimento',family:'arcane',icon:'wing',desc:'Esquiva recarrega 20% mais rápido. +10% ao movimento.',max:3,apply:p=>{p.dashRate+=.2;p.speed+=.1;} },
@@ -53,6 +53,13 @@
     {id:'echo',name:'Lâminas ecoantes',type:'Arma · golpe adicional',family:'weapon',icon:'arc',art:'echo',desc:'Cada golpe repete 28% do dano após 0,18s. Dois níveis: 56%. O eco não gera outro eco.',max:2,apply:p=>p.echo=(p.echo||0)+1},
     {id:'shockwave',name:'Ruptura sísmica',type:'Arma · onda de impacto',family:'weapon',icon:'burst',art:'meteor',desc:'Lâmina e martelo lançam uma onda no chão: 18 de dano por nível. A onda atravessa inimigos.',max:3,requires:p=>['blade','hammer'].includes(p.weapon),apply:p=>p.shockwave=(p.shockwave||0)+1},
     {id:'fury',name:'Último juramento',type:'Arma · combo',family:'weapon',icon:'sword',art:'edge',desc:'Terceiro golpe do combo causa +25% de dano por nível. Também melhora o ataque aéreo.',max:3,requires:p=>['blade','hammer'].includes(p.weapon),apply:p=>p.fury=(p.fury||0)+1},
+    {id:'bladewave',name:'Lâmina lunar',type:'Guerreiro · magia de espada',family:'weapon',icon:'arc',art:'echo',desc:'Cada golpe de lâmina ou martelo dispara um arco mágico crescente que atravessa inimigos à distância (42% do dano por nível, herda seu elemento).',max:3,requires:p=>['blade','hammer'].includes(p.weapon),apply:p=>p.bladeWave=(p.bladeWave||0)+1},
+    {id:'swordflurry',name:'Espada das cinzas',type:'Guerreiro · magia de espada',family:'fire',icon:'burst',art:'phoenix',desc:'O 3º golpe do combo e ataques aéreos invocam pilares rúnicos mágicos à frente, explodindo em área com seu elemento ativo.',max:3,requires:p=>['blade','hammer'].includes(p.weapon),apply:p=>p.swordMagic=(p.swordMagic||0)+1},
+    {id:'ironbastion',name:'Égide reforçada',type:'Guerreiro · escudo',family:'body',icon:'shield',art:'shield',desc:'+28 de Escudo máximo, reduz em 0,7s a espera de recarga e acelera a regeneração da Égide em +30% por nível.',max:3,apply:p=>{p.shieldBonus=(p.shieldBonus||0)+28;p.shieldRechargeBonus=(p.shieldRechargeBonus||0)+.7;p.shieldRegenRate=(p.shieldRegenRate||0)+.3;}},
+    {id:'siphonedge',name:'Corte de bastião',type:'Guerreiro · escudo',family:'body',icon:'shield',art:'core',desc:'Acertar inimigos corpo a corpo restaura 4 de Escudo por nível (+10 por abate). Sustenta a Égide no meio da luta.',max:3,requires:p=>['blade','hammer'].includes(p.weapon),apply:p=>p.shieldSiphon=(p.shieldSiphon||0)+1},
+    {id:'bastionburst',name:'Ruptura do bastião',type:'Guerreiro · contra-ataque',family:'arcane',icon:'burst',art:'rings',desc:'Quando sua Égide quebra, libera onda de choque defensiva (55 de dano por nível) que empurra e atordoa inimigos ao redor.',max:2,requires:p=>(p.maxShield||0)>0||['blade','hammer'].includes(p.weapon),apply:p=>p.bastionBurst=(p.bastionBurst||0)+1},
+    {id:'obsidianplate',name:'Couraça de espinhos',type:'Guerreiro · tank',family:'body',icon:'shield',art:'shield',desc:'+15 de vida máxima, +8% de resistência (até 55%) e reflete 30 de dano + impacto contra quem atacar você por nível.',max:3,apply:p=>{p.maxHp+=15;p.hp=Math.min(p.maxHp,p.hp+15);p.armor=Math.min(.55,p.armor+.08);p.thorns=(p.thorns||0)+1;}},
+    {id:'juggernaut',name:'Vanguarda inabalável',type:'Guerreiro · tank',family:'weapon',icon:'hammer',art:'meteor',desc:'Com Escudo ativo, golpes corpo a corpo causam +24% de dano, +35% quebra de postura e você resiste a empurrão.',max:2,requires:p=>(p.maxShield||0)>0||['blade','hammer'].includes(p.weapon),apply:p=>p.juggernaut=(p.juggernaut||0)+1},
     {id:'focus',name:'Constelação voraz',type:'Habilidade · recarga',family:'arcane',icon:'stars',art:'core',desc:'Cada abate reduz a recarga da habilidade em 0,4s por nível.',max:3,apply:p=>p.focus=(p.focus||0)+1},
     {id:'aegis',name:'Escudo do peregrino',type:'Vida · proteção',family:'body',icon:'shield',art:'shield',desc:'Por 2s após esquivar, reduz mais 15% do dano recebido por nível.',max:2,apply:p=>p.aegis=(p.aegis||0)+1},
     {id:'bloodrage',name:'Lua de sangue',type:'Vida · risco e recompensa',family:'body',icon:'drop',art:'bloodmoon',desc:'Abaixo de 40% da vida, ataques causam +35% de dano. Abates recuperam mais 1 de vida.',max:1,apply:p=>{p.bloodrage=true;p.vampire++;}},
@@ -103,7 +110,17 @@
       ];
   class Engine {
     constructor(){this.status='menu';this.events=[];this.enemies=[];this.projectiles=[];this.effects=[];this.hazards=[];this.fields=[];this.particles=[];this.orbs=[];this.telegraphs=[];this.passages=[];this.puzzles=[];this.time=0;this.stage=0;this.biome=0;this.width=2800;this.height=1680;this.camera=0;this.cameraY=0;this.player=this.newPlayer();this.platforms=[];this.owned={};this.spawnQueue=[];this.portals=[];this.shrines=[];this.relics=[];this.breakables=[];this.zones=[];this.decor=[];this.combo=0;this.maxCombo=0;this.comboTimer=0;this.frenzy=0;this.perfectDodges=0;this.reactions=0;this.puzzlesSolved=0;}
-    newPlayer(difficulty='normal'){const hp=difficulty==='easy'?160:100;return {x:110,y:FLOOR-108,w:34,h:108,vx:0,vy:0,dir:1,hp,maxHp:hp,weapon:'blade',power:1,meleePower:1,haste:1,crit:.05,reach:1,pierce:0,fire:0,frost:0,lightning:0,poison:0,activeElement:'arcane',armor:0,vampire:0,regen:0,speed:1,dashRate:1,magicPower:1,magicRate:1,magicRange:245,jumps:0,ground:true,coyote:.1,jumpBuffer:0,attackCd:0,attackAnim:0,attackDuration:0,skillCd:0,castAnim:0,dashCd:0,dashTime:0,invuln:0,hurtAnim:0,landAnim:0,combo:0,comboWindow:0,swing:null,pendingSkill:null,dropTime:0,dropId:null,platformId:null,respawn:{x:110,y:FLOOR},runPhase:0,jumpPower:1,jumpAge:0,postDash:0,burn:0,shock:0,shockVisual:0,shockLock:0,bleed:0,echo:0,fury:0,shockwave:0,focus:0,aegis:0,terrainWard:0,specialTime:0,specialDuration:0,specialWindup:0,footstepTimer:0,snare:0,frostVisual:0,poisonVisual:0,reflexBuff:0,perfectDodgeCd:0,slam:false,slamTime:0,overdrive:0};}
+    newPlayer(difficulty='normal'){const hp=difficulty==='easy'?160:100,baseShield=WEAPONS.blade.baseShield||0;return {x:110,y:FLOOR-108,w:34,h:108,vx:0,vy:0,dir:1,hp,maxHp:hp,shield:baseShield,maxShield:baseShield,shieldBonus:0,shieldDelay:0,shieldRechargeBonus:0,shieldRegenRate:0,shieldFlash:0,shieldBreakFlash:0,bladeWave:0,swordMagic:0,shieldSiphon:0,bastionBurst:0,thorns:0,juggernaut:0,weapon:'blade',power:1,meleePower:1,haste:1,crit:.05,reach:1,pierce:0,fire:0,frost:0,lightning:0,poison:0,activeElement:'arcane',armor:0,vampire:0,regen:0,speed:1,dashRate:1,magicPower:1,magicRate:1,magicRange:245,jumps:0,ground:true,coyote:.1,jumpBuffer:0,attackCd:0,attackAnim:0,attackDuration:0,skillCd:0,castAnim:0,dashCd:0,dashTime:0,invuln:0,hurtAnim:0,landAnim:0,combo:0,comboWindow:0,swing:null,pendingSkill:null,dropTime:0,dropId:null,platformId:null,respawn:{x:110,y:FLOOR},runPhase:0,jumpPower:1,jumpAge:0,postDash:0,burn:0,shock:0,shockVisual:0,shockLock:0,bleed:0,echo:0,fury:0,shockwave:0,focus:0,aegis:0,terrainWard:0,specialTime:0,specialDuration:0,specialWindup:0,footstepTimer:0,snare:0,frostVisual:0,poisonVisual:0,reflexBuff:0,perfectDodgeCd:0,slam:false,slamTime:0,overdrive:0};}
+    syncShield(refill=false){
+      const p=this.player,prevMax=p.maxShield||0;
+      const base=WEAPONS[p.weapon]?.baseShield||0;
+      const nextMax=Math.max(0,Math.round(base+(p.shieldBonus||0)));
+      p.maxShield=nextMax;
+      if(refill){p.shield=nextMax;p.shieldDelay=0;}
+      else if(nextMax>prevMax){p.shield=Math.min(nextMax,(p.shield||0)+(nextMax-prevMax));}
+      else{p.shield=clamp(p.shield||0,0,nextMax);}
+      return nextMax;
+    }
     emit(type,data={}){this.events.push({type,...data});}
     comboRank(){let cur=COMBO_RANKS[0];for(const r of COMBO_RANKS)if(this.combo>=r.min)cur=r;return cur;}
     addCombo(amount=1,frenzyGain=6){
@@ -115,6 +132,7 @@
         this.frenzy=Math.min(100,this.frenzy+frenzyGain);
         if(this.frenzy>=100){
           this.frenzy=100;p.overdrive=8;p.skillCd=Math.max(0,p.skillCd-2.2);p.hp=Math.min(p.maxHp,p.hp+p.maxHp*.08);
+          if(p.maxShield>0){p.shield=p.maxShield;p.shieldDelay=0;}
           this.effects.push({type:'nova',element:'fire',x:p.x+p.w/2,y:p.y+p.h*.5,size:150,t:.55,max:.55,color:'#ffd166'});
           this.effects.push({type:'text',x:p.x+p.w/2,y:p.y-26,text:'CHAMA DESPERTA!',critical:true,color:'#ffd97d',t:1.15,max:1.15});
           this.emit('overdrive');this.emit('shake',{amount:6});
@@ -128,7 +146,7 @@
       this.rng=random(this.seed+':map:'+this.stage);const chapter=Levels.CHAPTERS[Math.min(this.stage,Levels.CHAPTERS.length-1)];this.biome=this.mode==='horde'?Math.floor(this.stage/5)%REGIONS.length:chapter.biome;this.bossStage=this.mode==='horde'?(this.stage+1)%5===0:!!chapter.boss;
       const map=Levels.create({mode:this.mode,boss:this.bossStage,stage:this.stage,biome:this.biome,rng:this.rng});Object.assign(this,{width:map.width,height:map.height,platforms:map.platforms,zones:map.zones,shrines:map.shrines,relics:map.relics,breakables:map.breakables,decor:map.decor,passages:map.passages||[],puzzles:map.puzzles||[],checkpoint:{...map.checkpoint,active:false},chapter:map.chapter,weather:map.weather,background:map.background,tunnels:map.tunnels});
       this.enemies=[];this.projectiles=[];this.effects=[];this.hazards=[];this.fields=[];this.particles=[];this.orbs=[];this.telegraphs=[];this.portals=[];this.spawnQueue=[];this.cleared=false;this.hitStop=0;this.waveElapsed=0;this.spawnTimer=1.2;this.hazardTimer=4.2;this.waveRule=Levels.WAVE_RULES[this.stage%Levels.WAVE_RULES.length];this.hordeTuning=hordeTuning(this.stage+1);this.waveTotal=0;this.waveSpawned=0;this.gateGuards=this.mode==='adventure'?chapter.gateGuards||[]:[];this.echoQueue=[];this.skillPulses=[];
-      const p=this.player;Object.assign(p,{x:map.spawn.x,y:map.spawn.y-p.h,vx:0,vy:0,jumps:0,ground:true,invuln:1.2,dashTime:0,swing:null,pendingSkill:null,specialTime:0,attackAnim:0,castAnim:0,dropTime:0,platformId:null,slam:false,slamTime:0,respawn:{...map.spawn}});this.camera=clamp(p.x-W*.38,0,this.width-W);this.cameraY=clamp(p.y-H*.52,0,this.height-H);
+      const p=this.player;Object.assign(p,{x:map.spawn.x,y:map.spawn.y-p.h,vx:0,vy:0,jumps:0,ground:true,invuln:1.2,dashTime:0,swing:null,pendingSkill:null,specialTime:0,attackAnim:0,castAnim:0,dropTime:0,platformId:null,slam:false,slamTime:0,respawn:{...map.spawn}});this.syncShield(true);this.camera=clamp(p.x-W*.38,0,this.width-W);this.cameraY=clamp(p.y-H*.52,0,this.height-H);
       if(this.bossStage)this.addEnemy('boss',this.width-620,this.groundY(this.width-620)-120);
       if(this.mode==='horde'){
         const count=this.bossStage?2+Math.min(5,Math.floor(this.stage/5)):this.hordeTuning.count;this.waveTotal=count+(this.bossStage?1:0);
@@ -201,14 +219,16 @@
       if(this.status!=='upgrade'||this.rerolls<1)return false;const previous=this.cards.map(c=>c.id);this.rerolls--;this.rerollCount++;this.drawCards(previous);if(this.upgradeSource!=='shrine')this.rememberCampaignCheckpoint();this.emit('rerolled');return true;
     }
     cardPreview(card){
-      const p=this.player,next={...p};card.apply(next);const stats=[['maxHp','vida máxima',0],['power','dano base',100],['haste','velocidade de ataque',100],['crit','crítico',100],['armor','resistência',100],['fire','fogo',0],['frost','gelo',0],['lightning','raio',0],['poison','veneno',0],['echo','eco',0],['shockwave','onda sísmica',0],['speed','movimento',100],['magicPower','poder da habilidade',100]];
-      if(WEAPON_IDS.includes(card.id)){const weapon=this.weaponStats(card.id);return weapon.name+' · dano básico '+Math.round(weapon.damage*100)+'% · alcance '+weapon.range;}
-      const changes=stats.filter(([key])=>next[key]!==p[key]).slice(0,2).map(([key,label,m])=>label+': '+Math.round(p[key]*(m||1))+(m?'%':'')+' → '+Math.round(next[key]*(m||1))+(m?'%':''));
+      const p=this.player,next={...p};card.apply(next);
+      next.maxShield=Math.max(0,Math.round((WEAPONS[next.weapon]?.baseShield||0)+(next.shieldBonus||0)));
+      const stats=[['maxHp','vida máxima',0],['maxShield','égide',0],['power','dano base',100],['haste','velocidade de ataque',100],['crit','crítico',100],['armor','resistência',100],['bladeWave','lâmina lunar',0],['swordMagic','pilares rúnicos',0],['shieldSiphon','sifão de égide',0],['thorns','espinhos',0],['juggernaut','vanguarda',0],['fire','fogo',0],['frost','gelo',0],['lightning','raio',0],['poison','veneno',0],['echo','eco',0],['shockwave','onda sísmica',0],['speed','movimento',100],['magicPower','poder da habilidade',100]];
+      if(WEAPON_IDS.includes(card.id)){const weapon=this.weaponStats(card.id);return weapon.name+' · dano básico '+Math.round(weapon.damage*100)+'% · alcance '+weapon.range+(weapon.baseShield?' · Égide '+weapon.baseShield:'');}
+      const changes=stats.filter(([key])=>next[key]!==p[key]).slice(0,2).map(([key,label,m])=>label+': '+Math.round((p[key]||0)*(m||1))+(m?'%':'')+' → '+Math.round((next[key]||0)*(m||1))+(m?'%':''));
       return changes.join(' · ')||'Efeito permanente na sua build';
     }
     chooseCard(index){
       if(this.status!=='upgrade'||!this.cards[index])return false;const card=this.cards[index],level=(this.owned[card.id]||0)+1;if(Number.isFinite(card.max)&&level>card.max)return false;
-      card.apply(this.player);this.chosenHistory.push(card.id);if(!this.selectedCards.some(c=>c.id===card.id))this.selectedCards.push(card);this.owned[card.id]=level;this.upgradeCount++;this.player.hp=clamp(this.player.hp,0,this.player.maxHp);
+      card.apply(this.player);this.syncShield(WEAPON_IDS.includes(card.id));this.chosenHistory.push(card.id);if(!this.selectedCards.some(c=>c.id===card.id))this.selectedCards.push(card);this.owned[card.id]=level;this.upgradeCount++;this.player.hp=clamp(this.player.hp,0,this.player.maxHp);
       if(ELEMENT_IDS.includes(card.id)&&this.player.activeElement==='arcane')this.player.activeElement=card.id;
       this.status='running';if(this.upgradeSource==='exit'){this.stage++;this.rerolls+=this.bossStage?1:0;this.loadStage();}else{this.player.invuln=1;this.player.vx=0;this.player.swing=null;this.player.attackAnim=0;}
       if(this.upgradeSource==='start'||this.cleared)this.rememberCampaignCheckpoint();this.emit('chosen',{card,level});return true;
@@ -454,19 +474,48 @@
     }
     resolveAttack(swing){
       const p=this.player,w=this.weaponStats(swing.weapon),variant=this.weaponVariant(swing.weapon),rank=this.comboRank(),comboFactor=swing.weapon==='blade'?[1,1.15,1.5][swing.combo]:1;
+      const isMelee=swing.weapon==='blade'||swing.weapon==='hammer';
+      const juggActive=isMelee&&(p.shield||0)>0&&(p.juggernaut||0)>0;
       let damage=22*p.power*w.damage*comboFactor*(1+rank.damageBonus)*(p.overdrive>0?1.18:1)*(p.bloodrage&&p.hp/p.maxHp<.4?1.35:1)*(swing.combo===2||swing.airborne?1+p.fury*.25:1);
-      if(swing.weapon==='blade'||swing.weapon==='hammer')damage*=p.meleePower;
+      if(isMelee)damage*=p.meleePower*(juggActive?1+p.juggernaut*.24:1);
       const reflexCrit=p.reflexBuff>0,critical=reflexCrit||this.combatRng()<(p.crit+(p.overdrive>0?.2:0));
       if(critical)damage*=reflexCrit?2.4:2;
       if(reflexCrit)p.reflexBuff=0;
       const color=reflexCrit?'#ffd97d':this.elementColor(),x=p.x+p.w/2,y=p.y+p.h*.46;
-      const poiseDamage=swing.weapon==='hammer'?42:swing.combo===2?24:11;
-      if(swing.weapon==='blade'||swing.weapon==='hammer'){
+      const poiseDamage=(swing.weapon==='hammer'?42:swing.combo===2?24:11)*(juggActive?1+p.juggernaut*.35:1);
+      if(isMelee){
         if(p.shockwave&&p.ground)this.projectiles.push({x:x+p.dir*25,y:this.groundY(x,p.y)-22,vx:p.dir*440,vy:0,w:38,h:28,t:1.4,enemy:false,damage:18*p.shockwave*p.power,critical:false,pierce:50,hit:[],kind:'wave',damageKind:'physical',color:'#d4b78d',trail:[]});
-        const range=w.range*p.reach+(swing.weapon==='blade'&&swing.combo===2?24:0),hitbox={x:p.dir===1?x:x-range,y:p.y-35,w:range,h:p.h+85};
-        this.effects.push({type:'slash',x,y,dir:p.dir,size:range,t:.32,max:.32,heavy:swing.weapon==='hammer'||reflexCrit,combo:swing.combo,color});
+        if(p.bladeWave>0){
+          const el=p.activeElement!=='arcane'&&p[p.activeElement]>0?p.activeElement:'arcane';
+          const waveColor=el!=='arcane'?COLORS[el]:'#9de8ff';
+          this.projectiles.push({x:x+p.dir*36,y:y-4,vx:p.dir*660,vy:0,w:38,h:62,t:.74*p.reach,enemy:false,damage:damage*(.42*p.bladeWave),critical,pierce:2+p.bladeWave+p.pierce,hit:[],kind:'slashWave',damageKind:el==='arcane'?'arcane':el,element:el,color:waveColor,poiseDamage:14*p.bladeWave,trail:[]});
+          this.particlesAt(x+p.dir*32,y,waveColor,10,145,'spark');
+          this.emit('swordmagic',{kind:'wave',element:el});
+        }
+        const range=w.range*p.reach+(swing.weapon==='blade'&&swing.combo===2?26:0),hitbox={x:p.dir===1?x:x-range,y:p.y-35,w:range,h:p.h+85};
+        this.effects.push({type:'slash',x,y,dir:p.dir,size:range,t:.32,max:.32,heavy:swing.weapon==='hammer'||reflexCrit||juggActive,combo:swing.combo,color});
         this.particlesAt(x+p.dir*range*.65,y,color,swing.weapon==='hammer'||reflexCrit?26:12,185);
-        for(const e of this.enemies)if(!e.dead&&overlap(hitbox,e)){this.damageEnemy(e,damage,critical,true,'physical',true,{unblockable:!!variant?.pierceGuard||reflexCrit,poiseDamage});e.vx=p.dir*(e.type==='boss'?65:255);this.hitStop=Math.max(this.hitStop,swing.weapon==='hammer'||critical?.055:.024);}
+        let meleeHits=0;
+        for(const e of this.enemies)if(!e.dead&&overlap(hitbox,e)){meleeHits++;this.damageEnemy(e,damage,critical,true,'physical',true,{unblockable:!!variant?.pierceGuard||reflexCrit,poiseDamage});e.vx=p.dir*(e.type==='boss'?65:265);this.hitStop=Math.max(this.hitStop,swing.weapon==='hammer'||critical?.055:.024);}
+        if(meleeHits>0&&p.shieldSiphon>0&&p.maxShield>0){
+          const gain=Math.min(p.maxShield-p.shield,meleeHits*4*p.shieldSiphon);
+          if(gain>0){p.shield=Math.min(p.maxShield,p.shield+gain);p.shieldFlash=Math.max(p.shieldFlash,.18);this.particlesAt(x,y,'#84e6ff',6,110,'spark');}
+        }
+        if(p.swordMagic>0&&(swing.combo===2||swing.airborne)){
+          const el=p.activeElement!=='arcane'&&p[p.activeElement]>0?p.activeElement:'fire';
+          const pColor=COLORS[el]||'#ff9c54';
+          const pillars=1+p.swordMagic;
+          for(let i=0;i<pillars;i++){
+            const px=clamp(x+p.dir*(96+i*98),40,this.width-40),py=this.groundY(px,p.y);
+            this.effects.push({type:'runepillar',element:el,x:px,y:py,size:74,t:.52,max:.52,color:pColor});
+            this.particlesAt(px,py-42,pColor,14,195,el==='fire'?'ember':el==='frost'?'ice':'spark');
+            const pBox={x:px-44,y:py-165,w:88,h:170};
+            for(const e of this.enemies)if(!e.dead&&overlap(pBox,e)){this.damageEnemy(e,damage*(.44+p.swordMagic*.18),false,true,el,false,{unblockable:true,poiseDamage:22,skillElement:el});}
+            for(const object of this.breakables)if(!object.broken&&overlap(pBox,object))this.damageBreakable(object,damage*.6);
+            this.hitPuzzleNodes(pBox,el);
+          }
+          this.emit('swordmagic',{kind:'pillars',element:el});this.emit('shake',{amount:4.5});
+        }
         for(const object of this.breakables)if(!object.broken&&overlap(hitbox,object))this.damageBreakable(object,damage);
         this.hitPuzzleNodes(hitbox,p.activeElement);
         if(swing.weapon==='hammer'){const gy=this.groundY(x,p.y);this.effects.push({type:'groundring',x:x+p.dir*35,y:gy,size:175,t:.48,max:.48,color});this.emit('shake',{amount:6});}
@@ -599,6 +648,10 @@
       if(e.dead)return;e.dead=true;this.kills++;const mult=this.comboRank().mult*(this.mode==='horde'&&(this.waveRule.scoreBonus||1)||1);
       this.score+=Math.round((e.type==='boss'?700:e.elite?140:45)*mult);
       const p=this.player;p.hp=Math.min(p.maxHp,p.hp+p.vampire+(e.elite?4:0));p.skillCd=Math.max(0,p.skillCd-p.focus*.4);
+      if(p.shieldSiphon>0&&p.maxShield>0){
+        const gain=Math.min(p.maxShield-p.shield,10*p.shieldSiphon);
+        if(gain>0){p.shield=Math.min(p.maxShield,p.shield+gain);p.shieldFlash=Math.max(p.shieldFlash,.22);}
+      }
       this.addCombo(e.type==='boss'?8:e.elite?3:1,e.type==='boss'?40:e.elite?14:6);
       const cx=e.x+e.w/2,cy=e.y+e.h/2;
       this.particlesAt(cx,cy,e.burn?COLORS.fire:REGIONS[this.biome].accent,e.type==='boss'?78:24,e.type==='boss'?340:190);
@@ -629,11 +682,63 @@
       if(p.dashTime>0){if(p.perfectDodgeCd<=0&&damage>0&&kind!=='fire')this.triggerPerfectDodge();return false;}
       if(p.invuln>0)return false;
       const factor=this.difficulty==='easy'?.7:this.difficulty==='hard'?1.45:1;const windupGuard=p.swing&&p.swing.t<p.swing.windup?(this.weaponVariant()?.windupGuard||0):0;
-      const dealt=damage*factor*(1-windupGuard)*(1-p.armor)*(p.postDash>0?1-p.aegis*.15:1);
-      p.hp=Math.max(0,p.hp-dealt);p.invuln=.78;p.hurtAnim=.28;p.slam=false;
-      if(attacker&&attacker.affix==='vampiric'&&!attacker.dead){attacker.hp=Math.min(attacker.maxHp,attacker.hp+dealt*1.4);this.particlesAt(attacker.x+attacker.w/2,attacker.y+attacker.h*.4,'#f05a6e',10,120);}
+      const armorCap=Math.min(.55,p.armor||0);
+      const dealt=damage*factor*(1-windupGuard)*(1-armorCap)*(p.postDash>0?1-p.aegis*.15:1);
+      const px=p.x+p.w/2,py=p.y+p.h*.48;
+      // Every hit resets the shield recharge timer: taking rapid hits prevents recharge until the player disengages.
+      if(p.maxShield>0)p.shieldDelay=Math.max(1.2,4.0-(p.shieldRechargeBonus||0));
+      let absorbed=0,hpDamage=dealt,shieldBroken=false;
+      const hadShield=(p.shield||0)>0;
+      if(hadShield){
+        absorbed=Math.min(p.shield,dealt);
+        p.shield=Math.max(0,p.shield-absorbed);
+        hpDamage=Math.max(0,dealt-absorbed);
+        p.shieldFlash=.32;
+        shieldBroken=p.shield<=0;
+        this.effects.push({type:'shieldhit',x:px,y:py,size:shieldBroken?110:76,t:.34,max:.34,color:shieldBroken?'#ffd280':'#8cebff'});
+        this.particlesAt(px,py,shieldBroken?'#ffd280':'#8cebff',shieldBroken?24:14,shieldBroken?220:155,'spark');
+        this.effects.push({type:'text',x:px,y:p.y-14,text:shieldBroken?'ÉGIDE QUEBRADA!':'−'+Math.ceil(absorbed)+' ÉGIDE',critical:shieldBroken,color:shieldBroken?'#ffd280':'#8cebff',t:shieldBroken?.95:.65,max:shieldBroken?.95:.65});
+        if(shieldBroken){
+          p.shieldBreakFlash=.48;
+          this.emit('shieldbreak',{absorbed});
+          if(p.bastionBurst>0){
+            const burstRadius=210,burstDmg=55*p.bastionBurst*p.power;
+            this.effects.push({type:'nova',element:'lightning',x:px,y:py,size:burstRadius,t:.52,max:.52,color:'#8cebff'});
+            this.effects.push({type:'text',x:px,y:p.y-38,text:'RUPTURA DO BASTIÃO!',critical:true,color:'#a8f3ff',t:1.05,max:1.05});
+            for(const other of this.enemies){
+              if(other.dead)continue;
+              if(Math.hypot(other.x+other.w/2-px,other.y+other.h*.5-py)<burstRadius){
+                this.damageEnemy(other,burstDmg,false,false,'arcane',false,{unblockable:true,poiseDamage:60});
+                other.stagger=Math.max(other.stagger||0,other.type==='boss'?.55:1.25);
+                other.vx=Math.sign(other.x+other.w/2-px||p.dir)*(other.type==='boss'?120:320);
+                if(other.type!=='boss'){other.vy=-180;other.ground=false;}
+              }
+            }
+            this.emit('shake',{amount:7});
+          }
+        }
+      }
+      if(attacker&&!attacker.dead&&p.thorns>0){
+        const reflectDmg=30*p.thorns*p.power;
+        this.damageEnemy(attacker,reflectDmg,false,false,'physical',false,{unblockable:true,poiseDamage:18*p.thorns});
+        attacker.vx=Math.sign(attacker.x+attacker.w/2-px||p.dir)*(attacker.type==='boss'?80:220);
+        this.particlesAt(attacker.x+attacker.w/2,attacker.y+attacker.h*.45,'#c9d8de',10,160,'spark');
+      }
+      if(hpDamage<=0){
+        p.invuln=.58;
+        if(attacker&&attacker.affix==='vampiric'&&!attacker.dead){attacker.hp=Math.min(attacker.maxHp,attacker.hp+absorbed*.65);this.particlesAt(attacker.x+attacker.w/2,attacker.y+attacker.h*.4,'#f05a6e',8,110);}
+        this.combo=Math.floor(this.combo*.9);
+        const kbFactor=p.juggernaut>0?.25:.65;
+        if(sourceX!==undefined)p.vx=Math.sign(p.x-sourceX)*210*kbFactor;
+        if(kind==='web')p.snare=1.1;
+        this.emit('shieldblock',{absorbed,broken:shieldBroken,kind});
+        this.emit('shake',{amount:shieldBroken?5:2.5});
+        return true;
+      }
+      p.hp=Math.max(0,p.hp-hpDamage);p.invuln=.78;p.hurtAnim=.28;p.slam=false;
+      if(attacker&&attacker.affix==='vampiric'&&!attacker.dead){attacker.hp=Math.min(attacker.maxHp,attacker.hp+hpDamage*1.4);this.particlesAt(attacker.x+attacker.w/2,attacker.y+attacker.h*.4,'#f05a6e',10,120);}
       this.combo=Math.floor(this.combo*.5);this.frenzy=Math.max(0,this.frenzy-22);
-      this.damageVisual(p,kind,damage);if(sourceX!==undefined)p.vx=Math.sign(p.x-sourceX)*210;this.particlesAt(p.x+p.w/2,p.y+p.h*.5,'#e4b092',15,150);this.emit('hurt',{kind,damage});if(kind==='web')p.snare=1.8;this.emit('shake',{amount:5});if(p.hp<=0)this.end(false);return true;
+      this.damageVisual(p,kind,hpDamage);if(sourceX!==undefined)p.vx=Math.sign(p.x-sourceX)*210*(hadShield&&p.juggernaut>0?.45:1);this.particlesAt(px,py,'#e4b092',15,150);this.emit('hurt',{kind,damage:hpDamage,absorbed});if(kind==='web')p.snare=1.8;this.emit('shake',{amount:5});if(p.hp<=0)this.end(false);return true;
     }
     shootEnemy(e,angle,speed=250,damage=12,kind='orb'){this.projectiles.push({x:e.x+e.w/2,y:e.y+e.h*.4,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,w:14,h:14,t:5,enemy:true,damage:damage*e.scale,color:kind==='frost'?'#84e4ff':this.biome===2?'#f39e6c':'#cf9ea5',kind,damageKind:kind==='web'?'web':kind==='fireball'?'fire':kind==='frost'?'frost':this.biome===1?'lightning':'arcane',trail:[]});}
     addTelegraph(x,y,w,h,duration,color='#ff6e59',kind='rect'){
@@ -874,7 +979,22 @@
     }
     update(dt,input={}){
       if(this.status!=='running')return;dt=clamp(dt,0,1/30);this.time+=dt;this.waveElapsed+=dt;const p=this.player;if(this.hitStop>0){this.hitStop=Math.max(0,this.hitStop-dt);return;}
-      for(const key of ['attackCd','attackAnim','skillCd','castAnim','dashCd','dashTime','invuln','hurtAnim','landAnim','comboWindow','dropTime','postDash','burn','shock','shockVisual','shockLock','bleed','specialTime','snare','frostVisual','poisonVisual','footstepTimer','reflexBuff','perfectDodgeCd','overdrive'])p[key]=Math.max(0,p[key]-dt);
+      for(const key of ['attackCd','attackAnim','skillCd','castAnim','dashCd','dashTime','invuln','hurtAnim','landAnim','comboWindow','dropTime','postDash','burn','shock','shockVisual','shockLock','bleed','specialTime','snare','frostVisual','poisonVisual','footstepTimer','reflexBuff','perfectDodgeCd','overdrive','shieldFlash','shieldBreakFlash'])p[key]=Math.max(0,(p[key]||0)-dt);
+      // Warrior Aegis (regenerative shield): waits after any hit, then smoothly recharges once disengaged.
+      if(p.maxShield>0&&p.shield<p.maxShield){
+        if(p.shieldDelay>0){
+          p.shieldDelay=Math.max(0,p.shieldDelay-dt);
+        }else{
+          const prevShield=p.shield;
+          const regenRate=(14+p.maxShield*.16)*(1+(p.shieldRegenRate||0));
+          p.shield=Math.min(p.maxShield,p.shield+regenRate*dt);
+          if(Math.floor(this.time*18)%4===0)this.particlesAt(p.x+p.w/2,p.y+p.h*.5,'#86e5ff',1,55,'spark');
+          if(prevShield<p.maxShield&&p.shield>=p.maxShield){
+            this.effects.push({type:'shieldhit',x:p.x+p.w/2,y:p.y+p.h*.48,size:82,t:.38,max:.38,color:'#9cf2ff'});
+            this.emit('shieldfull');
+          }
+        }
+      }
       if(p.overdrive>0){
         p.skillCd=Math.max(0,p.skillCd-dt*.4);
         this.frenzy=Math.max(0,(p.overdrive/8)*100);
@@ -946,7 +1066,7 @@
         if(shot.homing&&!shot.enemy){let target=null,best=500;for(const e of this.enemies){if(e.dead||shot.hit.includes(e.id)||Boolean(e.underground)!==(shot.y>1180))continue;const d=Math.hypot(e.x-shot.x,e.y-shot.y);if(d<best){best=d;target=e;}}if(target){const a=Math.atan2(target.y+target.h/2-shot.y,target.x+target.w/2-shot.x);shot.vx=approach(shot.vx,Math.cos(a)*500,dt*1450);shot.vy=approach(shot.vy,Math.sin(a)*500,dt*1450);}}
         if(!shot.enemy&&shot.element&&shot.element!=='arcane'){shot.fxClock=(shot.fxClock||0)-dt;if(shot.fxClock<=0){shot.fxClock=.07;this.particlesAt(shot.x,shot.y,shot.color,shot.kind==='superOrb'?3:1,40,shot.element==='frost'?'ice':shot.element==='fire'?'ember':shot.element==='poison'?'smoke':'spark');}}
         if(shot.kind==='wave')shot.y=this.groundY(shot.x,shot.y)-22;shot.trail=shot.trail||[];shot.trail.unshift({x:shot.x,y:shot.y});if(shot.trail.length>7)shot.trail.pop();const oldShotX=shot.x,oldShotY=shot.y;shot.x+=shot.vx*dt;shot.y+=shot.vy*dt;
-        if(shot.kind!=='wave')for(const solid of this.platforms){if(solid.oneWay!==false||Boolean(solid.underground)!==(oldShotY>1180)||shot.x<solid.x||shot.x>solid.x+solid.w)continue;const top=this.surface(solid,shot.x);const collision=solid.ceiling?shot.y>=top&&shot.y<=top+solid.h:shot.y>top+2&&oldShotY<=this.surface(solid,oldShotX)+4;if(collision){if(shot.explosion)this.explodeShot(shot);this.particlesAt(shot.x,shot.y,shot.color,10,120,shot.element==='frost'?'ice':'spark');shot.t=0;break;}}
+        if(shot.kind!=='wave'&&shot.kind!=='slashWave')for(const solid of this.platforms){if(solid.oneWay!==false||Boolean(solid.underground)!==(oldShotY>1180)||shot.x<solid.x||shot.x>solid.x+solid.w)continue;const top=this.surface(solid,shot.x);const collision=solid.ceiling?shot.y>=top&&shot.y<=top+solid.h:shot.y>top+2&&oldShotY<=this.surface(solid,oldShotX)+4;if(collision){if(shot.explosion)this.explodeShot(shot);this.particlesAt(shot.x,shot.y,shot.color,10,120,shot.element==='frost'?'ice':'spark');shot.t=0;break;}}
         if(shot.t<=0)continue;
 
         if(shot.enemy){if(overlap({x:shot.x-shot.w/2,y:shot.y-shot.h/2,w:shot.w,h:shot.h},p)){this.hurtPlayer(shot.damage,shot.x,shot.damageKind||'arcane');shot.t=0;this.particlesAt(shot.x,shot.y,shot.color,12,120);if(this.status!=='running')return;}}
@@ -1026,6 +1146,7 @@
         if(campaign?(data.completedWaves!==0||data.completedChapters!==data.stage+(finished?1:0)||!Number.isInteger(data.relicCount)||!validNumber(data.relicCount,relicLimit)||data.bosses>bossLimit):data.completedWaves!==data.stage+(finished?1:0))return false;
         const probe=new Engine();probe.start({mode:campaign?'adventure':'horde',difficulty:data.difficulty,name:data.name,seed:data.seed,legacyWeapon:data.legacyWeapon,legacyRune:data.legacyRune,legacyVariant:data.legacyVariant});
         for(const id of data.history){const card=[...CARDS,...RESERVES].find(c=>c.id===id);if(!card||(probe.owned[id]||0)>=card.max)return false;card.apply(probe.player);probe.owned[id]=(probe.owned[id]||0)+1;probe.chosenHistory.push(id);if(!probe.selectedCards.some(c=>c.id===id))probe.selectedCards.push(card);}
+        probe.syncShield(true);
         if(data.hp>probe.player.maxHp+.001)return false;
         for(const key of ['rerolls','rerollCount','draftCount'])if(!Number.isInteger(data[key])||!validNumber(data[key],10000))return false;
         Object.assign(probe,{stage:data.stage,completedWaves:data.completedWaves,time:data.time,kills:data.kills,bosses:data.bosses,score:data.score,rerolls:data.rerolls,rerollCount:data.rerollCount,draftCount:data.draftCount,upgradeCount:data.history.length});probe.player.hp=data.hp;

@@ -330,3 +330,114 @@ test('Manifesto de SFX organicos v6 possui todos os 24 arquivos MP3 no disco e n
   assert.equal(sum, manifest.bytes, 'bytes totais do asset-manifest.json devem bater com a soma dos arquivos');
 });
 
+test('Egide regenerativa do Guerreiro absorve dano, pune dano consecutivo e recarrega ao recuar', () => {
+  const engine = new Engine();
+  engine.start({ mode: 'adventure', seed: 'warrior-aegis-test' });
+  engine.enemies = [];
+  const p = engine.player;
+
+  // Blade starts with 36 Aegis shield; hammer gives 48; bow/staff give 0
+  assert.equal(p.weapon, 'blade');
+  assert.equal(p.maxShield, 36);
+  assert.equal(p.shield, 36);
+
+  p.weapon = 'hammer';
+  engine.syncShield(true);
+  assert.equal(p.maxShield, 48);
+  assert.equal(p.shield, 48);
+
+  p.weapon = 'bow';
+  engine.syncShield(true);
+  assert.equal(p.maxShield, 0);
+  assert.equal(p.shield, 0);
+
+  // Back to blade for combat pacing test
+  p.weapon = 'blade';
+  engine.syncShield(true);
+  p.invuln = 0;
+  engine.events = [];
+
+  // First hit absorbed completely by Aegis without losing HP
+  const hpBefore = p.hp;
+  assert.equal(engine.hurtPlayer(20, p.x + 60, 'physical'), true);
+  assert.equal(p.hp, hpBefore, 'dano dentro da Egide nao deve reduzir vida');
+  assert.equal(p.shield, 16);
+  assert.ok(p.shieldDelay >= 3.9, 'receber golpe deve iniciar tempo de espera da recarga');
+  assert.ok(engine.events.some((e) => e.type === 'shieldblock'));
+
+  // Rapid consecutive hit resets delay, breaks shield and spills excess into HP
+  p.invuln = 0;
+  engine.events = [];
+  assert.equal(engine.hurtPlayer(26, p.x + 60, 'physical'), true);
+  assert.equal(p.shield, 0, 'Egide deve quebrar apos dano consecutivo');
+  assert.equal(p.hp, hpBefore - 10, 'dano excedente apos quebra deve atingir a vida');
+  assert.ok(engine.events.some((e) => e.type === 'shieldbreak'));
+  assert.ok(p.shieldDelay >= 3.9, 'novo golpe deve reiniciar tempo de espera da recarga');
+
+  // Waiting 2s is not enough to recharge yet (must disengage ~4s)
+  for (let i = 0; i < 60; i++) engine.update(1 / 30, {});
+  assert.equal(p.shield, 0, 'enquanto a espera nao termina, Egide nao recarrega');
+
+  // Disengaging for 5s more fully recharges Aegis and emits shieldfull
+  engine.events = [];
+  for (let i = 0; i < 160; i++) engine.update(1 / 30, {});
+  assert.equal(p.shield, p.maxShield, 'recuar fora de dano deve recarregar a Egide completamente');
+  assert.ok(engine.events.some((e) => e.type === 'shieldfull'));
+});
+
+test('Cartas novas do Guerreiro: magias de espada (Lamina Lunar / Espada das Cinzas), escudo e tank', () => {
+  const { CARDS } = Abyss;
+  const newIds = ['bladewave', 'swordflurry', 'ironbastion', 'siphonedge', 'bastionburst', 'obsidianplate', 'juggernaut'];
+  for (const id of newIds) {
+    assert.ok(CARDS.some((c) => c.id === id), `carta ${id} deve existir no catalogo`);
+  }
+
+  const engine = new Engine();
+  engine.start({ mode: 'adventure', seed: 'warrior-cards-test' });
+  engine.enemies = [];
+  const p = engine.player;
+
+  // Apply all Warrior cards via catalog
+  for (const id of newIds) {
+    const card = CARDS.find((c) => c.id === id);
+    card.apply(p);
+    engine.owned[id] = 1;
+    engine.chosenHistory.push(id);
+  }
+  engine.syncShield(true);
+  assert.equal(p.maxShield, 36 + 28, 'Egide reforcada deve somar +28 ao escudo base da lamina');
+  assert.ok(p.maxHp >= 115, 'Couraca de espinhos deve conceder +15 vida maxima');
+  assert.ok(p.armor >= 0.08, 'Couraca de espinhos deve conceder +8% resistencia');
+
+  // 1) Lamina Lunar fires crescent slashWave projectile; Espada das Cinzas spawns runepillar on combo 3; Corte de Bastiao siphons shield
+  const enemy = engine.addEnemy('brute', p.x + 85, p.y);
+  enemy.maxHp = 5000;
+  enemy.hp = 5000;
+  p.dir = 1;
+  p.shield = 20;
+  engine.projectiles = [];
+  engine.effects = [];
+  engine.resolveAttack({ weapon: 'blade', combo: 2, airborne: false });
+  assert.ok(engine.projectiles.some((s) => s.kind === 'slashWave'), 'Lamina Lunar deve disparar projetil slashWave');
+  assert.ok(engine.effects.some((ef) => ef.type === 'runepillar'), 'Espada das Cinzas deve invocar pilares runicos no 3o golpe');
+  assert.ok(p.shield > 20, 'Corte de Bastiao deve restaurar escudo ao acertar corpo a corpo');
+
+  // 2) Ruptura do Bastiao + Couraca de Espinhos trigger on shield break & hit
+  p.shield = 5;
+  p.invuln = 0;
+  const enemyHpBefore = enemy.hp;
+  engine.events = [];
+  engine.hurtPlayer(25, enemy.x, 'physical', enemy);
+  assert.equal(p.shield, 0);
+  assert.ok(enemy.hp < enemyHpBefore - 60, 'Ruptura do Bastiao + Espinhos devem causar dano ao atacante ao quebrar escudo');
+  assert.ok(enemy.stagger > 0, 'Ruptura do Bastiao deve atordoar inimigos proximos');
+
+  // 3) Checkpoint compatibility with new Warrior cards in history
+  engine.upgradeCount = engine.chosenHistory.length;
+  const cp = engine.checkpointData();
+  const restored = new Engine();
+  assert.equal(restored.restoreCheckpoint(cp), true, 'checkpoint com novas cartas do Guerreiro deve restaurar corretamente');
+  assert.equal(restored.player.maxShield, 64);
+});
+
+

@@ -299,7 +299,7 @@
   $('rerollBtn').onclick=reroll;
   function selectUpgrade(i){if(engine.chooseCard(i)){showScreen(null);keys={};pressed={};processEvents();updateHUD();canvas.focus();}}
   function allBuildCards(){const seen=new Set();return [...CARDS,...(engine.selectedCards||[])].filter(c=>{if(seen.has(c.id))return false;seen.add(c.id);return true;});}
-  function renderCodex(){const p=engine.player,inRun=engine.status!=='menu',count=inRun?Object.values(engine.owned).reduce((a,b)=>a+b,0):0;$('ownedCount').textContent=count;$('codexTitle').textContent=codexFilter==='owned'?'Seu poder, carta por carta.':CARDS.length+' maneiras de mudar seu destino.';$('buildSummary').textContent=inRun?`${WEAPONS[p.weapon].name} · ${Math.round(p.maxHp)} vida máxima · ${Math.round((p.power-1)*100)}% dano base adicional · ${Math.round(p.armor*100)}% resistência · ${Math.round(p.crit*100)}% crítico · ${count} melhorias`:'Primeiro armas, depois elementos, depois aprimoramentos. Reroll renova o trio. Repetir modificadores soma seus efeitos.';const cards=allBuildCards().filter(c=>codexFilter==='all'||(inRun&&engine.owned[c.id]));$('codexGrid').innerHTML=cards.length?cards.map(c=>cardHTML(c,0,inRun?engine.owned[c.id]:0,false)).join(''):'<div class="emptybuild">Sua build ainda está por nascer. Escolha sua arma ao iniciar a run.</div>';document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('selected',b.dataset.filter===codexFilter));}
+  function renderCodex(){const p=engine.player,inRun=engine.status!=='menu',count=inRun?Object.values(engine.owned).reduce((a,b)=>a+b,0):0;$('ownedCount').textContent=count;$('codexTitle').textContent=codexFilter==='owned'?'Seu poder, carta por carta.':CARDS.length+' maneiras de mudar seu destino.';$('buildSummary').textContent=inRun?`${WEAPONS[p.weapon].name} · ${Math.round(p.maxHp)} vida máxima${p.maxShield>0?` · ${Math.round(p.maxShield)} Égide`:''} · ${Math.round((p.power-1)*100)}% dano base adicional · ${Math.round(Math.min(.55,p.armor)*100)}% resistência · ${Math.round(p.crit*100)}% crítico · ${count} melhorias`:'Primeiro armas, depois elementos, depois aprimoramentos. Reroll renova o trio. Repetir modificadores soma seus efeitos.';const cards=allBuildCards().filter(c=>codexFilter==='all'||(inRun&&engine.owned[c.id]));$('codexGrid').innerHTML=cards.length?cards.map(c=>cardHTML(c,0,inRun?engine.owned[c.id]:0,false)).join(''):'<div class="emptybuild">Sua build ainda está por nascer. Escolha sua arma ao iniciar a run.</div>';document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('selected',b.dataset.filter===codexFilter));}
   document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{codexFilter=b.dataset.filter;renderCodex();});
   const actionNames={jump:'Pulo / pulo duplo',dash:'Esquiva',attack:'Ataque / combo',interact:'Santuário / portal',skill:'Especial da arma',pause:'Pausa',codex:'Build / grimório',element:'Trocar elemento',reroll:'Reroll nas cartas'};
   const keyboardLabel=action=>action==='codex'?'Tab':keyboard.label(action);
@@ -417,6 +417,9 @@
     case 'underground':toast(event.kind==='down'?'Você desceu ao Subterrâneo! Explore e resolva o mecanismo.':'Você retornou à superfície.',3);break;
     case 'fall':toast('Você retornou ao último terreno seguro.',2);break;
     case 'hurt':if(stored.vibration!==false)controller.vibrate(.55,120);break;
+    case 'shieldblock':if(stored.vibration!==false)controller.vibrate(.22,45);break;
+    case 'shieldbreak':if(stored.vibration!==false)controller.vibrate(.48,110);toast('Égide quebrada — recue para recarregar!',2);break;
+    case 'shieldfull':if(stored.vibration!==false)controller.vibrate(.12,30);break;
     case 'bosskill':if(stored.vibration!==false)controller.vibrate(.8,260);toast('GUARDIÃO DERROTADO · +1 reroll',3);break;
     case 'shake':if(!reduced)shake=Math.max(shake,event.amount);break;
     case 'end':endRun();break;
@@ -428,6 +431,20 @@
   function updateHUD(){
     if(engine.status==='menu')return;const p=engine.player;
     $('hpBar').style.width=Math.max(0,p.hp/p.maxHp*100)+'%';$('hpLabel').textContent=Math.ceil(p.hp)+' / '+Math.round(p.maxHp);$('heroName').textContent=engine.name;$('weaponLabel').textContent=engine.weaponStats().name.toUpperCase();$('regionLabel').textContent=REGIONS[engine.biome].name.toUpperCase();$('roomLabel').textContent=engine.mode==='horde'?`Onda ${engine.stage+1}`:`Etapa ${engine.stage+1} / ${CHAPTERS.length}`;
+    const hasShield=(p.maxShield||0)>0;
+    const shieldWrap=$('shieldWrap');
+    if(shieldWrap){
+      shieldWrap.hidden=!hasShield;
+      if(hasShield){
+        const curShield=Math.max(0,p.shield||0),maxShield=Math.max(1,p.maxShield);
+        const recharging=curShield<maxShield&&(p.shieldDelay||0)<=0;
+        const broken=curShield<=0&&(p.shieldDelay||0)>0;
+        shieldWrap.classList.toggle('recharging',recharging);
+        shieldWrap.classList.toggle('broken',broken);
+        $('shieldBar').style.width=clamp(curShield/maxShield*100,0,100)+'%';
+        $('shieldLabel').textContent=broken?`ÉGIDE · ${p.shieldDelay.toFixed(1)}s`:recharging?`RECARREGANDO · ${Math.ceil(curShield)}/${maxShield}`:`ÉGIDE · ${Math.ceil(curShield)} / ${maxShield}`;
+      }
+    }
     const frenzyPct=clamp(Math.round(engine.frenzy||0),0,100),overdrive=p.overdrive>0;
     $('frenzyWrap').classList.toggle('overdrive',overdrive);
     $('frenzyBar').style.width=frenzyPct+'%';

@@ -251,6 +251,17 @@
         this.playSample('stepStone',{volume:.42,rate:.72,jitter:.08});
       }else if(type==='dash'){
         if(this.ready('dash',.14))this.playSample('dashWhoosh',{volume:.52,jitter:.08});
+      }else if(type==='shieldblock'){
+        if(this.ready('shieldblock',.12))this.playSample('impactMetal',{volume:.64,rate:1.18,jitter:.06});
+      }else if(type==='shieldbreak'){
+        if(this.ready('shieldbreak',.18))this.playSample('staggerBreak',{volume:.76,rate:1.25,jitter:.04});
+      }else if(type==='shieldfull'){
+        if(this.ready('shieldfull',.3))this.playSample('puzzleChime',{volume:.42,rate:1.28,jitter:.03});
+      }else if(type==='swordmagic'){
+        if(this.ready('swordmagic',.08)){
+          this.playSample('bladeSwing',{volume:.46,rate:1.22,jitter:.06});
+          this.element(event.element||'arcane',event.kind==='pillars');
+        }
       }else if(type==='perfectdodge'){
         if(this.ready('perfectdodge',.15))this.playSample('perfectDodge',{volume:.8,jitter:.03});
       }else if(type==='reaction'){
