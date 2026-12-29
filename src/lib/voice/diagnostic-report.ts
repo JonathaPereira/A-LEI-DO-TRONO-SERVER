@@ -55,6 +55,8 @@ export interface ScreenShareDiagnosticInput {
   localTrackId?: unknown;
   subscriptions?: readonly ScreenShareSubscriptionInput[];
   nativePublisher?: unknown;
+  nativeFallbackReason?: unknown;
+  nativeProbe?: unknown;
 }
 
 /** Only explicitly selected technical fields may leave the application. */
@@ -320,6 +322,13 @@ export function diagnosticReport({
         direction: item.direction,
         rid: ridOrNull(item.rid),
         durationMs: numOrNull(item.durationMs) ?? 0,
+        ...(numOrNull((item as { freezeDurationMs?: unknown }).freezeDurationMs) !== null
+          ? {
+              freezeDurationMs: numOrNull(
+                (item as { freezeDurationMs?: unknown }).freezeDurationMs,
+              ),
+            }
+          : {}),
         recovered: !!item.recovered,
         cause: typeof item.cause === 'string' && item.cause ? safe(item.cause) : null,
       }));
@@ -397,6 +406,13 @@ export function diagnosticReport({
       freezes: screenFreezes,
       ...(screenShare.nativePublisher && typeof screenShare.nativePublisher === 'object'
         ? { nativePublisher: screenShare.nativePublisher }
+        : {}),
+      ...(typeof screenShare.nativeFallbackReason === 'string' &&
+      screenShare.nativeFallbackReason.trim()
+        ? { nativeFallbackReason: safe(screenShare.nativeFallbackReason) }
+        : {}),
+      ...(screenShare.nativeProbe && typeof screenShare.nativeProbe === 'object'
+        ? { nativeProbe: screenShare.nativeProbe }
         : {}),
     };
   })();

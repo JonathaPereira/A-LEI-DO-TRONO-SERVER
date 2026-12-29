@@ -5,6 +5,7 @@
 #include <codecapi.h>
 #include <d3d11.h>
 #include <d3d11_4.h>
+#include <dxgi.h>
 #include <mfapi.h>
 #include <mferror.h>
 #include <mfidl.h>
@@ -15,12 +16,14 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdio>
 #include <cstdint>
 #include <deque>
 #include <functional>
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "json_io.h"
@@ -282,19 +285,210 @@ class HardwareH264Encoder {
     dstDesc.Format = DXGI_FORMAT_NV12;
     dstDesc.SampleDesc.Count = 1;
     dstDesc.Usage = D3D11_USAGE_DEFAULT;
-    dstDesc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    // VideoProcessor output + MFT DXGI surface input only needs RENDER_TARGET;
+    // requesting SHADER_RESOURCE on NV12 can fail on stricter drivers.
+    dstDesc.BindFlags = D3D11_BIND_RENDER_TARGET;
 
     D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC outViewDesc = {};
     outViewDesc.ViewDimension = D3D11_VPOV_DIMENSION_TEXTURE2D;
 
     for (size_t i = 0; i < kNv12PoolSize; ++i) {
-      if (FAILED(device_->CreateTexture2D(&dstDesc, nullptr, &nv12Pool_[i])) ||
-          FAILED(videoDevice_->CreateVideoProcessorOutputView(
-              nv12Pool_[i].Get(), vpEnum_.Get(), &outViewDesc, &nv12Views_[i]))) {
-        errorOut = "Falha ao pré-alocar pool de texturas NV12 na GPU.";
+      HRESULT texHr = device_->CreateTexture2D(&dstDesc, nullptr, &nv12Pool_[i]);
+      if (FAILED(texHr)) {
+        errorOut = "Falha ao alocar textura NV12 na GPU (hr=" + hrHex(texHr) + ").";
+        return false;
+      }
+      HRESULT viewHr = videoDevice_->CreateVideoProcessorOutputView(
+          nv12Pool_[i].Get(), vpEnum_.Get(), &outViewDesc, &nv12Views_[i]);
+      if (FAILED(viewHr)) {
+        errorOut = "Falha ao criar OutputView NV12 na GPU (hr=" + hrHex(viewHr) + ").";
         return false;
       }
     }
+    return true;
+  }
+
+  static std::string hrHex(HRESULT hr) {
+    char buf[24];
+    std::snprintf(buf, sizeof(buf), "0x%08X", static_cast<unsigned int>(hr));
+    return std::string(buf);
+  }
+
+  static std::string toLowerAscii(std::string s) {
+    for (char& c : s) {
+      if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
+    return s;
+  }
+
+  uint32_t activeAdapterVendorId() const {
+    ComPtr<IDXGIDevice> dxgiDev;
+    if (!device_ || FAILED(device_.As(&dxgiDev)) || !dxgiDev) return 0;
+    ComPtr<IDXGIAdapter> adapter;
+    if (FAILED(dxgiDev->GetAdapter(&adapter)) || !adapter) return 0;
+    DXGI_ADAPTER_DESC desc = {};
+    if (FAILED(adapter->GetDesc(&desc))) return 0;
+    return desc.VendorId;
+  }
+
+  static bool vendorMatchesName(uint32_t vendorId, const std::string& friendlyName) {
+    std::string lower = toLowerAscii(friendlyName);
+    if (vendorId == 0x10DE) return lower.find("nvidia") != std::string::npos || lower.find("nvenc") != std::string::npos;
+    if (vendorId == 0x1002) return lower.find("amd") != std::string::npos || lower.find("amf") != std::string::npos;
+    if (vendorId == 0x8086) return lower.find("intel") != std::string::npos || lower.find("qsv") != std::string::npos;
+    return false;
+  }
+
+  ComPtr<IMFMediaType> buildH264OutputType(bool withProfile, bool withLevel) const {
+    ComPtr<IMFMediaType> outType;
+    if (FAILED(MFCreateMediaType(&outType)) || !outType) return nullptr;
+    outType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
+    outType->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_H264);
+    outType->SetUINT32(MF_MT_AVG_BITRATE, config_.bitrateBps);
+    outType->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
+    if (withProfile) outType->SetUINT32(MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_Main);
+    if (withLevel) outType->SetUINT32(MF_MT_MPEG2_LEVEL, eAVEncH264VLevel4_2);
+    MFSetAttributeSize(outType.Get(), MF_MT_FRAME_SIZE, config_.width, config_.height);
+    MFSetAttributeRatio(outType.Get(), MF_MT_FRAME_RATE, config_.fps, 1);
+    MFSetAttributeRatio(outType.Get(), MF_MT_PIXEL_ASPECT_RATIO, 1, 1);
+    return outType;
+  }
+
+  bool configureInputType(IMFTransform* mft, HRESULT& lastHr) const {
+    ComPtr<IMFMediaType> inType;
+    lastHr = MFCreateMediaType(&inType);
+    if (FAILED(lastHr) || !inType) return false;
+    inType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
+    inType->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_NV12);
+    inType->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
+    MFSetAttributeSize(inType.Get(), MF_MT_FRAME_SIZE, config_.width, config_.height);
+    MFSetAttributeRatio(inType.Get(), MF_MT_FRAME_RATE, config_.fps, 1);
+    MFSetAttributeRatio(inType.Get(), MF_MT_PIXEL_ASPECT_RATIO, 1, 1);
+
+    lastHr = mft->SetInputType(0, inType.Get(), 0);
+    if (SUCCEEDED(lastHr)) return true;
+
+    for (DWORD idx = 0; idx < 16; ++idx) {
+      ComPtr<IMFMediaType> avail;
+      HRESULT enumHr = mft->GetInputAvailableType(0, idx, &avail);
+      if (FAILED(enumHr) || !avail) break;
+      GUID subtype = GUID_NULL;
+      if (SUCCEEDED(avail->GetGUID(MF_MT_SUBTYPE, &subtype)) && subtype == MFVideoFormat_NV12) {
+        avail->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
+        MFSetAttributeSize(avail.Get(), MF_MT_FRAME_SIZE, config_.width, config_.height);
+        MFSetAttributeRatio(avail.Get(), MF_MT_FRAME_RATE, config_.fps, 1);
+        MFSetAttributeRatio(avail.Get(), MF_MT_PIXEL_ASPECT_RATIO, 1, 1);
+        lastHr = mft->SetInputType(0, avail.Get(), 0);
+        if (SUCCEEDED(lastHr)) return true;
+      }
+    }
+    return false;
+  }
+
+  void configureCodecApi(ICodecAPI* api) {
+    if (!api) return;
+    VARIANT v;
+    VariantInit(&v);
+    v.vt = VT_BOOL;
+    v.boolVal = VARIANT_TRUE;
+    api->SetValue(&CODECAPI_AVLowLatencyMode, &v);
+
+    VariantInit(&v);
+    v.vt = VT_UI4;
+    v.ulVal = 0;  // 0 = max speed / lowest latency preset (critical on AMD AMF & NVENC).
+    api->SetValue(&CODECAPI_AVEncCommonQualityVsSpeed, &v);
+
+    v.ulVal = eAVEncCommonRateControlMode_CBR;
+    api->SetValue(&CODECAPI_AVEncCommonRateControlMode, &v);
+
+    applyRateControlLimits(config_.bitrateBps);
+
+    // 4s GOP reduces periodic IDR burst spikes; PLI still triggers instant keyframes.
+    v.ulVal = config_.fps * 4;
+    api->SetValue(&CODECAPI_AVEncMPVGOPSize, &v);
+
+    v.ulVal = 0;
+    api->SetValue(&CODECAPI_AVEncMPVDefaultBPictureCount, &v);
+  }
+
+  bool tryActivateCandidate(
+      IMFActivate* activate,
+      const std::string& candidateName,
+      std::string& candidateError) {
+    ComPtr<IMFTransform> mft;
+    HRESULT hr = activate->ActivateObject(IID_PPV_ARGS(&mft));
+    if (FAILED(hr) || !mft) {
+      candidateError = candidateName + ": ActivateObject falhou (hr=" + hrHex(hr) + ")";
+      return false;
+    }
+
+    // Unlock async MFT before touching D3D manager or media types.
+    ComPtr<IMFAttributes> attrs;
+    if (SUCCEEDED(mft->GetAttributes(&attrs)) && attrs) {
+      UINT32 isAsync = 0;
+      if (SUCCEEDED(attrs->GetUINT32(MF_TRANSFORM_ASYNC, &isAsync)) && isAsync) {
+        attrs->SetUINT32(MF_TRANSFORM_ASYNC_UNLOCK, TRUE);
+      }
+    }
+
+    hr = mft->ProcessMessage(
+        MFT_MESSAGE_SET_D3D_MANAGER, reinterpret_cast<ULONG_PTR>(dxgiManager_.Get()));
+    if (FAILED(hr)) {
+      activate->ShutdownObject();
+      candidateError = candidateName + ": SET_D3D_MANAGER rejeitado (hr=" + hrHex(hr) + ")";
+      return false;
+    }
+
+    // Configure output type BEFORE ICodecAPI with progressive fallbacks for driver quirks.
+    HRESULT outHr = E_FAIL;
+    const std::pair<bool, bool> attempts[] = {
+        {true, true},
+        {true, false},
+        {false, false},
+    };
+    bool outSet = false;
+    for (const auto& [withProfile, withLevel] : attempts) {
+      ComPtr<IMFMediaType> outType = buildH264OutputType(withProfile, withLevel);
+      if (!outType) continue;
+      outHr = mft->SetOutputType(0, outType.Get(), 0);
+      if (SUCCEEDED(outHr)) {
+        outSet = true;
+        break;
+      }
+    }
+    if (!outSet) {
+      activate->ShutdownObject();
+      candidateError = candidateName + ": SetOutputType H.264 falhou (hr=" + hrHex(outHr) + ")";
+      return false;
+    }
+
+    HRESULT inHr = E_FAIL;
+    if (!configureInputType(mft.Get(), inHr)) {
+      activate->ShutdownObject();
+      candidateError = candidateName + ": SetInputType NV12 falhou (hr=" + hrHex(inHr) + ")";
+      return false;
+    }
+
+    ComPtr<IMFMediaEventGenerator> eventGen;
+    hr = mft.As(&eventGen);
+    if (FAILED(hr) || !eventGen) {
+      activate->ShutdownObject();
+      candidateError = candidateName + ": sem IMFMediaEventGenerator (hr=" + hrHex(hr) + ")";
+      return false;
+    }
+
+    ComPtr<ICodecAPI> api;
+    if (SUCCEEDED(mft.As(&api)) && api) {
+      codecApi_ = api;
+      configureCodecApi(codecApi_.Get());
+    }
+
+    mft_ = mft;
+    eventGen_ = eventGen;
+    encoderName_ = candidateName;
+
+    mft_->ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0);
+    mft_->ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0);
     return true;
   }
 
@@ -310,124 +504,77 @@ class HardwareH264Encoder {
         &activates,
         &count);
     if (FAILED(hr) || count == 0 || !activates) {
-      errorOut = "Nenhum codificador H.264 por hardware (NVENC/AMF/QSV) encontrado.";
+      errorOut =
+          "Nenhum codificador H.264 por hardware (NVENC/AMF/QSV) encontrado (hr=" + hrHex(hr) + ").";
       return false;
     }
 
+    UINT resetToken = 0;
+    hr = MFCreateDXGIDeviceManager(&resetToken, &dxgiManager_);
+    if (SUCCEEDED(hr) && dxgiManager_) {
+      hr = dxgiManager_->ResetDevice(device_.Get(), resetToken);
+    }
+    if (FAILED(hr) || !dxgiManager_) {
+      for (UINT32 i = 0; i < count; ++i) activates[i]->Release();
+      CoTaskMemFree(activates);
+      errorOut = "Falha ao vincular IMFDXGIDeviceManager ao dispositivo D3D11 (hr=" + hrHex(hr) + ").";
+      return false;
+    }
+
+    struct Candidate {
+      IMFActivate* activate;
+      std::string name;
+      bool matchesAdapter;
+    };
+    const uint32_t vendorId = activeAdapterVendorId();
+    std::vector<Candidate> candidates;
+    candidates.reserve(count);
     for (UINT32 i = 0; i < count; ++i) {
-      if (!mft_) {
-        WCHAR* friendly = nullptr;
-        UINT32 len = 0;
-        if (SUCCEEDED(activates[i]->GetAllocatedString(MFT_FRIENDLY_NAME_Attribute, &friendly, &len)) &&
-            friendly) {
-          encoderName_ = wideToUtf8(std::wstring(friendly, len));
-          CoTaskMemFree(friendly);
-        }
-        if (FAILED(activates[i]->ActivateObject(IID_PPV_ARGS(&mft_)))) {
-          mft_.Reset();
-        }
+      std::string friendly = "HW-H264-" + std::to_string(i);
+      WCHAR* rawName = nullptr;
+      UINT32 len = 0;
+      if (SUCCEEDED(activates[i]->GetAllocatedString(MFT_FRIENDLY_NAME_Attribute, &rawName, &len)) &&
+          rawName) {
+        friendly = wideToUtf8(std::wstring(rawName, len));
+        CoTaskMemFree(rawName);
       }
+      candidates.push_back({activates[i], friendly, vendorMatchesName(vendorId, friendly)});
+    }
+
+    // Try MFTs matching the captured monitor's GPU adapter first (critical on dual-GPU PCs).
+    std::vector<size_t> order;
+    order.reserve(candidates.size());
+    for (size_t i = 0; i < candidates.size(); ++i) {
+      if (candidates[i].matchesAdapter) order.push_back(i);
+    }
+    for (size_t i = 0; i < candidates.size(); ++i) {
+      if (!candidates[i].matchesAdapter) order.push_back(i);
+    }
+
+    bool ok = false;
+    std::string failures;
+    for (size_t idx : order) {
+      std::string reason;
+      if (tryActivateCandidate(candidates[idx].activate, candidates[idx].name, reason)) {
+        ok = true;
+        break;
+      }
+      if (!failures.empty()) failures += "; ";
+      failures += reason;
+      codecApi_.Reset();
+      eventGen_.Reset();
+      mft_.Reset();
+    }
+
+    for (UINT32 i = 0; i < count; ++i) {
       activates[i]->Release();
     }
     CoTaskMemFree(activates);
 
-    if (!mft_) {
-      errorOut = "Falha ao ativar o codificador H.264 por hardware.";
+    if (!ok) {
+      errorOut = "Falha ao inicializar H.264 por hardware (" + failures + ").";
       return false;
     }
-
-    // Unlock async MFT before touching D3D manager or media types.
-    ComPtr<IMFAttributes> attrs;
-    if (SUCCEEDED(mft_->GetAttributes(&attrs)) && attrs) {
-      UINT32 isAsync = 0;
-      if (SUCCEEDED(attrs->GetUINT32(MF_TRANSFORM_ASYNC, &isAsync)) && isAsync) {
-        attrs->SetUINT32(MF_TRANSFORM_ASYNC_UNLOCK, TRUE);
-      }
-    }
-
-    UINT resetToken = 0;
-    if (FAILED(MFCreateDXGIDeviceManager(&resetToken, &dxgiManager_)) ||
-        FAILED(dxgiManager_->ResetDevice(device_.Get(), resetToken))) {
-      errorOut = "Falha ao vincular IMFDXGIDeviceManager ao dispositivo D3D11.";
-      return false;
-    }
-
-    hr = mft_->ProcessMessage(
-        MFT_MESSAGE_SET_D3D_MANAGER, reinterpret_cast<ULONG_PTR>(dxgiManager_.Get()));
-    if (FAILED(hr)) {
-      errorOut = "O codificador H.264 rejeitou o IMFDXGIDeviceManager (zero-copy).";
-      return false;
-    }
-
-    if (SUCCEEDED(mft_.As(&codecApi_)) && codecApi_) {
-      VARIANT v;
-      VariantInit(&v);
-      v.vt = VT_BOOL;
-      v.boolVal = VARIANT_TRUE;
-      codecApi_->SetValue(&CODECAPI_AVLowLatencyMode, &v);
-
-      VariantInit(&v);
-      v.vt = VT_UI4;
-      v.ulVal = 0;  // 0 = max speed / lowest latency preset (critical on AMD AMF & NVENC).
-      codecApi_->SetValue(&CODECAPI_AVEncCommonQualityVsSpeed, &v);
-
-      v.ulVal = eAVEncCommonRateControlMode_CBR;
-      codecApi_->SetValue(&CODECAPI_AVEncCommonRateControlMode, &v);
-
-      applyRateControlLimits(config_.bitrateBps);
-
-      // 4s GOP reduces periodic IDR burst spikes; PLI still triggers instant keyframes.
-      v.ulVal = config_.fps * 4;
-      codecApi_->SetValue(&CODECAPI_AVEncMPVGOPSize, &v);
-
-      v.ulVal = 0;
-      codecApi_->SetValue(&CODECAPI_AVEncMPVDefaultBPictureCount, &v);
-    }
-
-    ComPtr<IMFMediaType> outType;
-    if (FAILED(MFCreateMediaType(&outType))) {
-      errorOut = "Falha ao criar IMFMediaType de saída.";
-      return false;
-    }
-    outType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
-    outType->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_H264);
-    outType->SetUINT32(MF_MT_AVG_BITRATE, config_.bitrateBps);
-    outType->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
-    outType->SetUINT32(MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_Main);
-    outType->SetUINT32(MF_MT_MPEG2_LEVEL, eAVEncH264VLevel4_2);
-    MFSetAttributeSize(outType.Get(), MF_MT_FRAME_SIZE, config_.width, config_.height);
-    MFSetAttributeRatio(outType.Get(), MF_MT_FRAME_RATE, config_.fps, 1);
-    MFSetAttributeRatio(outType.Get(), MF_MT_PIXEL_ASPECT_RATIO, 1, 1);
-
-    if (FAILED(mft_->SetOutputType(0, outType.Get(), 0))) {
-      errorOut = "Falha ao configurar tipo de saída H.264 no MFT.";
-      return false;
-    }
-
-    ComPtr<IMFMediaType> inType;
-    if (FAILED(MFCreateMediaType(&inType))) {
-      errorOut = "Falha ao criar IMFMediaType de entrada.";
-      return false;
-    }
-    inType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
-    inType->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_NV12);
-    inType->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
-    MFSetAttributeSize(inType.Get(), MF_MT_FRAME_SIZE, config_.width, config_.height);
-    MFSetAttributeRatio(inType.Get(), MF_MT_FRAME_RATE, config_.fps, 1);
-    MFSetAttributeRatio(inType.Get(), MF_MT_PIXEL_ASPECT_RATIO, 1, 1);
-
-    if (FAILED(mft_->SetInputType(0, inType.Get(), 0))) {
-      errorOut = "Falha ao configurar tipo de entrada NV12 no MFT.";
-      return false;
-    }
-
-    if (FAILED(mft_.As(&eventGen_)) || !eventGen_) {
-      errorOut = "Codificador H.264 não expõe IMFMediaEventGenerator.";
-      return false;
-    }
-
-    mft_->ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0);
-    mft_->ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0);
     return true;
   }
 

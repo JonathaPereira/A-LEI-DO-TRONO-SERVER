@@ -22,6 +22,8 @@ import {
   createNativeScreenPublisher,
   getDesktopScreenPublisherBridge,
   getLastDesktopCaptureTarget,
+  type NativeScreenProbeResult,
+  type NativeScreenStats,
 } from './native-screen-publisher.ts';
 import {
   description,
@@ -69,6 +71,7 @@ interface SfuOptions {
   }): void;
   onFallback(reason: 'publisher' | 'subscription'): Promise<void>;
   onNativeFallback?: (reason: string) => void;
+  onNativeStatsChange?: (stats: NativeScreenStats | null) => void;
   onChange(): void;
   warn?: (error: unknown) => void;
 }
@@ -97,6 +100,8 @@ export function createSfuSession(options: SfuOptions) {
   const publications = new Map<VoiceMediaKind, SfuLocalPublication>();
   const subscriptions = new Map<string, SfuSubscription>();
   let nativeScreen: ReturnType<typeof createNativeScreenPublisher> | null = null;
+  let lastNativeFallbackReason: string | null = null;
+  let lastNativeProbe: NativeScreenProbeResult | null = null;
   const ensureNativeScreen = () => {
     if (nativeScreen) return nativeScreen;
     const bridge = getDesktopScreenPublisherBridge();
@@ -110,6 +115,7 @@ export function createSfuSession(options: SfuOptions) {
           sessionDescription?: { type?: string; sdp?: string };
         };
       },
+      onStats: (stats) => options.onNativeStatsChange?.(stats),
       onFatalError: (reason) => options.warn?.(new Error(reason)),
     });
     return nativeScreen;
@@ -251,6 +257,7 @@ export function createSfuSession(options: SfuOptions) {
       .filter((r) => r.purpose === 'publish' && r.key === kind)
       .map(dispose);
     if (kind === 'screen') {
+      lastNativeFallbackReason = null;
       if (nativeScreen) cleanup.push(nativeScreen.stop());
       restoreReducedScreenTrack();
     }
@@ -298,6 +305,7 @@ export function createSfuSession(options: SfuOptions) {
     }
     const initialSettings = options.getSettings();
     const requestedScreenCodec = initialSettings.screenCodec ?? 'auto';
+    if (kind === 'screen') lastNativeFallbackReason = null;
     if (kind === 'screen' && requestedScreenCodec === 'native-h264') {
       const nativePub = ensureNativeScreen();
       if (nativePub) {
@@ -312,6 +320,7 @@ export function createSfuSession(options: SfuOptions) {
         });
         ensure();
         if (res.ok) {
+          lastNativeFallbackReason = null;
           // Avoid duplicate 1080p60 WGC capture inside Chromium while native NVENC owns the stream.
           if (typeof track.applyConstraints === 'function') {
             reducedScreenTrack = track;
@@ -332,6 +341,13 @@ export function createSfuSession(options: SfuOptions) {
           options.onChange();
           return null;
         }
+        lastNativeFallbackReason = res.reason;
+        void nativePub
+          .probe()
+          .then((result) => {
+            lastNativeProbe = result;
+          })
+          .catch(() => {});
         options.warn?.(
           new Error(`Transmissor nativo indisponível (${res.reason}); usando fallback WebRTC.`),
         );
@@ -367,7 +383,6 @@ export function createSfuSession(options: SfuOptions) {
         const init: RTCRtpTransceiverInit = { direction: 'sendonly' };
         const screenCodec =
           settings.screenCodec === 'native-h264' ? 'auto' : (settings.screenCodec ?? 'auto');
-        const effectiveScreenCodec = screenCodec === 'auto' ? resolvedAutoCodec : screenCodec;
         if (simulcast && kind === 'camera') init.sendEncodings = cameraEncodings(settings);
         else if (simulcast && kind === 'screen') init.sendEncodings = screenEncodings(settings);
         else if (kind === 'screen')
@@ -376,9 +391,6 @@ export function createSfuSession(options: SfuOptions) {
               maxBitrate: settings.screenBitrate,
               maxFramerate: settings.screen.fps,
               networkPriority: 'high',
-              ...(effectiveScreenCodec === 'vp9' || effectiveScreenCodec === 'av1'
-                ? { scalabilityMode: 'L1T2' }
-                : {}),
             } as RTCRtpEncodingParameters,
           ];
         else if (kind === 'audio')
@@ -903,6 +915,7 @@ export function createSfuSession(options: SfuOptions) {
     for (const key of [...retries.keys()]) clearRetry(key);
     retryCounts.clear();
     for (const r of [...resources]) void dispose(r);
+    lastNativeFallbackReason = null;
     void nativeScreen?.stop();
     restoreReducedScreenTrack();
   }
@@ -928,6 +941,8 @@ export function createSfuSession(options: SfuOptions) {
     clearRetry,
     setLayer,
     setNativeScreenBitrate,
+    getNativeFallbackReason: () => lastNativeFallbackReason,
+    getNativeProbe: () => lastNativeProbe,
     reset,
   };
 }

@@ -184,6 +184,7 @@ export function MediaTile({
   const collapseTitle = p.collapsed ? 'Restaurar compartilhamento' : 'Minimizar compartilhamento';
   const measureViewerFps = screen && !p.self && watching && live;
   const fpsBadgeText = measureViewerFps ? formatViewerFpsBadge(viewerStats) : '';
+  const activeCodec = screen && p.self ? (snapshot.activeScreenCodec ?? null) : null;
   const pipSupported =
     screen &&
     isPictureInPictureSupported(typeof document !== 'undefined' ? document : null, videoEl);
@@ -222,6 +223,18 @@ export function MediaTile({
           aria-label={`Assistindo em ${fpsBadgeText}`}
         >
           {fpsBadgeText}
+        </span>
+      )}
+      {activeCodec && (
+        <span
+          className={presentation.screenCodecBadge}
+          data-screen-codec-tone={activeCodec.tone}
+          data-screen-codec={activeCodec.codec || 'pending'}
+          title={activeCodec.detail || activeCodec.label}
+          aria-label={`Codec ativo da transmissão: ${activeCodec.label}`}
+        >
+          <span className={presentation.screenCodecDot} aria-hidden="true" />
+          <span>{activeCodec.label}</span>
         </span>
       )}
       {external && screen && (canPip || inPip) && (

@@ -1,6 +1,7 @@
 'use client';
 import { useSyncExternalStore } from 'react';
 import type { CallControlId, CallToolbar } from '../../lib/voice/toolbar';
+import presentation from '../application/call.module.css';
 
 const useToolbar = (client: CallToolbar) =>
   useSyncExternalStore(client.subscribe, client.getSnapshot, client.getSnapshot);
@@ -83,11 +84,25 @@ export function CallControl({ client, id }: { client: CallToolbar; id: CallContr
 }
 export function CallStatus({ client }: { client: CallToolbar }) {
   const snapshot = useToolbar(client);
+  const codec = snapshot.screenCodec;
   return (
     <>
       <span id="voiceStatus" role="status" aria-live="polite" data-kind={snapshot.status.kind}>
         {snapshot.status.text}
       </span>
+      {codec && (
+        <span
+          id="screenCodecIndicator"
+          className={presentation.toolbarCodecBadge}
+          data-screen-codec-tone={codec.tone}
+          data-screen-codec={codec.codec || 'pending'}
+          title={codec.detail || codec.label}
+          aria-label={`Codec ativo da transmissão: ${codec.label}`}
+        >
+          <span className={presentation.screenCodecDot} aria-hidden="true" />
+          <span>{codec.label}</span>
+        </span>
+      )}
       <button
         id="resumeAudioBtn"
         className={'royal-btn' + (snapshot.blocked ? '' : ' hidden')}

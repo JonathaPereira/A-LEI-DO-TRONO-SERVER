@@ -18,6 +18,7 @@ import {
   getActiveNativeScreenStats,
   getDesktopScreenPublisherBridge,
 } from './native-screen-publisher';
+import { activeScreenCodecSignature, resolveActiveScreenCodec } from './active-screen-codec';
 import { createCamera } from './camera';
 import { createDevicePublication } from './device-publication';
 import { createP2pPeers } from './p2p-peers';
@@ -613,7 +614,10 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
       }
       if (isCurrent()) await videoFreezeRecovery.inspect(snapshot);
     },
-    onChange: refreshDiagnostics,
+    onChange: () => {
+      refreshDiagnostics();
+      syncActiveScreenCodecUi();
+    },
   });
 
   const sfuSession: ReturnType<typeof createSfuSession> = createSfuSession({
@@ -672,8 +676,14 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
       if (receiving || lastSfuError.toLowerCase().includes(kind)) lastSfuError = '';
     },
     onRetry: reportSfuRetry,
-    onNativeFallback: (reason) =>
-      setStatus(`Transmissor GPU nativo indisponível (${reason}). Usando fallback WebRTC.`, 'warn'),
+    onNativeFallback: (reason) => {
+      setStatus(`Transmissor GPU nativo indisponível (${reason}). Usando fallback WebRTC.`, 'warn');
+      syncActiveScreenCodecUi();
+    },
+    onNativeStatsChange: () => {
+      syncActiveScreenCodecUi();
+      refreshDiagnostics();
+    },
     onFallback: (reason) =>
       fallbackToP2p(
         reason === 'publisher'
@@ -982,6 +992,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
     p2p: p2pPeers,
     quality: callQuality,
     sharing: screenSharingControls,
+    getScreenCodec: () => qualityPreferences().screenCodec,
     announce: () => {
       window.TronoNetwork?.setVoiceState(
         true,
@@ -1636,6 +1647,8 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
         localTrackId: screenTrack?.id ?? null,
         subscriptions: screenSubDiag,
         nativePublisher: getActiveNativeScreenStats(),
+        nativeFallbackReason: sfuSession.getNativeFallbackReason(),
+        nativeProbe: sfuSession.getNativeProbe(),
       },
       processing: noiseState().mode,
       adaptation: qualitySnap.adaptation.level
@@ -1843,6 +1856,27 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
       onQualityChanged: () => voiceSettings.refresh(),
     });
   window.TronoConnectionDiagnostics = connectionDiagnostics;
+  let lastActiveScreenCodecSig = '';
+  function activeScreenCodec() {
+    const sharing = screenSharing();
+    if (!sharing) return null;
+    const screenTrack = screenCapture.getCapture()?.outgoing.getVideoTracks()[0] ?? null;
+    return resolveActiveScreenCodec({
+      sharing,
+      requestedCodec: qualityPreferences().screenCodec,
+      nativeStats: getActiveNativeScreenStats(),
+      nativeFallbackReason: sfuSession.getNativeFallbackReason(),
+      localTrackId: screenTrack?.id ?? null,
+      streams: voiceTelemetry.getSnapshot().telemetry?.streams ?? null,
+    });
+  }
+  function syncActiveScreenCodecUi() {
+    const sig = activeScreenCodecSignature(activeScreenCodec());
+    if (sig === lastActiveScreenCodecSig) return;
+    lastActiveScreenCodecSig = sig;
+    callToolbar.refresh();
+    callStage.refresh();
+  }
   const callToolbar: ReturnType<typeof createCallToolbar> = createCallToolbar({
     read: () => {
       const call = voiceCall.getSnapshot(),
@@ -1871,6 +1905,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
         cameraPending: controls.cameraTogglePending,
         cameraLoading: !!cameraCapture.getSnapshot().loading,
         screen: screenSharing(),
+        screenCodec: activeScreenCodec(),
         pttMode: ptt.mode === 'ptt',
         pttActive: ptt.active,
         pttKeyLabel: ptt.keyLabel,
@@ -1918,6 +1953,7 @@ export function initializeVoiceRuntime(target: Window): VoiceRuntime {
         previewPaused: preview.previewPaused,
         previewCollapsed: preview.collapsed,
         screenWatcherIds: screenSharing() ? [...screenWatchers] : [],
+        activeScreenCodec: activeScreenCodec(),
         participants: call.joined
           ? detailedPlayers().map((p) => {
               const self = p.id === meId(),

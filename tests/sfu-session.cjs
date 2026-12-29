@@ -294,7 +294,6 @@ test('screen skips dual software simulcast when MediaCapabilities confirms CPU-o
         maxBitrate: 8000000,
         maxFramerate: 60,
         networkPriority: 'high',
-        scalabilityMode: 'L1T2',
       },
     ]);
     assert.deepEqual(sw.calls[0].payload.rids, []);

@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -11,6 +12,7 @@
 #include <mutex>
 #include <random>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace mn_screen {
@@ -36,9 +38,13 @@ class WebRtcH264Publisher {
       PliCallback onPli,
       std::string& errorOut) {
     try {
+      close();
       onOffer_ = std::move(onOffer);
       onState_ = std::move(onState);
       onPli_ = std::move(onPli);
+      offerEmitted_.store(false);
+      candidateCount_.store(0);
+      closing_.store(false);
 
       rtc::Configuration config;
       config.disableAutoNegotiation = true;
@@ -70,13 +76,13 @@ class WebRtcH264Publisher {
         if (onState_) onState_(label);
       });
 
+      pc_->onLocalCandidate([this](rtc::Candidate) {
+        candidateCount_.fetch_add(1);
+      });
+
       pc_->onGatheringStateChange([this](rtc::PeerConnection::GatheringState state) {
-        if (state == rtc::PeerConnection::GatheringState::Complete &&
-            !offerEmitted_.exchange(true)) {
-          auto desc = pc_->localDescription();
-          if (desc.has_value() && onOffer_) {
-            onOffer_(std::string(desc.value()));
-          }
+        if (state == rtc::PeerConnection::GatheringState::Complete) {
+          emitOfferOnce();
         }
       });
 
@@ -113,6 +119,27 @@ class WebRtcH264Publisher {
       });
 
       pc_->setLocalDescription();
+
+      // Match Chromium's bounded ICE gather window so slow TURN TCP/TLS servers or
+      // virtual Windows NICs (WSL/VPN/Hyper-V) never stall offer emission past 10s.
+      gatherThread_ = std::thread([this]() {
+        std::unique_lock<std::mutex> lock(gatherMutex_);
+        gatherCv_.wait_for(lock, std::chrono::milliseconds(1500), [this]() {
+          return closing_.load() || offerEmitted_.load();
+        });
+        if (!closing_.load() && !offerEmitted_.load() && candidateCount_.load() > 0) {
+          lock.unlock();
+          emitOfferOnce();
+          return;
+        }
+        gatherCv_.wait_for(lock, std::chrono::milliseconds(1500), [this]() {
+          return closing_.load() || offerEmitted_.load();
+        });
+        if (!closing_.load() && !offerEmitted_.load()) {
+          lock.unlock();
+          emitOfferOnce();
+        }
+      });
       return true;
     } catch (const std::exception& ex) {
       errorOut = std::string("Falha ao iniciar WebRTC nativo: ") + ex.what();
@@ -235,7 +262,16 @@ class WebRtcH264Publisher {
   }
 
   void close() {
+    closing_.store(true);
     connected_.store(false);
+    gatherCv_.notify_all();
+    if (gatherThread_.joinable()) {
+      if (gatherThread_.get_id() != std::this_thread::get_id()) {
+        gatherThread_.join();
+      } else {
+        gatherThread_.detach();
+      }
+    }
     std::lock_guard<std::mutex> lock(mutex_);
     baseTimestamp_ = 0;
     hasFirstFrame_ = false;
@@ -261,7 +297,28 @@ class WebRtcH264Publisher {
   }
 
  private:
+  void emitOfferOnce() {
+    if (closing_.load() || offerEmitted_.exchange(true)) return;
+    gatherCv_.notify_all();
+    std::string sdp;
+    OfferCallback cb;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      if (!pc_) return;
+      auto desc = pc_->localDescription();
+      if (!desc.has_value()) return;
+      sdp = std::string(desc.value());
+      cb = onOffer_;
+    }
+    if (!sdp.empty() && cb) {
+      cb(sdp);
+    }
+  }
+
   std::mutex mutex_;
+  std::mutex gatherMutex_;
+  std::condition_variable gatherCv_;
+  std::thread gatherThread_;
   std::shared_ptr<rtc::PeerConnection> pc_;
   std::shared_ptr<rtc::Track> track_;
   std::shared_ptr<rtc::RtpPacketizationConfig> rtpConfig_;
@@ -270,7 +327,9 @@ class WebRtcH264Publisher {
   StateCallback onState_;
   PliCallback onPli_;
   std::atomic<bool> offerEmitted_{false};
+  std::atomic<bool> closing_{false};
   std::atomic<bool> connected_{false};
+  std::atomic<uint32_t> candidateCount_{0};
   uint32_t baseTimestamp_ = 0;
   bool hasFirstFrame_ = false;
   std::chrono::steady_clock::time_point firstFrameAt_{};

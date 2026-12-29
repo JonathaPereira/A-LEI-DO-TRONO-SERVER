@@ -1,4 +1,5 @@
 import type { SettingsController } from '../settings/controller';
+import type { ActiveScreenCodecInfo } from './active-screen-codec.ts';
 
 export const CALL_CONTROL_IDS = [
   'joinVoiceBtn',
@@ -25,6 +26,7 @@ export interface ToolbarSource {
   cameraPending: boolean;
   cameraLoading: boolean;
   screen: boolean;
+  screenCodec?: Readonly<ActiveScreenCodecInfo> | null;
   blocked: boolean;
   pttMode?: boolean;
   pttActive?: boolean;
@@ -76,6 +78,7 @@ export function createCallToolbar(options: ToolbarOptions) {
       });
     return Object.freeze({
       status,
+      screenCodec: s.screen ? (s.screenCodec ?? null) : null,
       blocked: s.blocked,
       ptt: Object.freeze({
         enabled: !!s.pttMode,

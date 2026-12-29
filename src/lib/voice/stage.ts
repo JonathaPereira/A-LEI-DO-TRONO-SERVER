@@ -1,4 +1,5 @@
 import { clampAudioGain } from './audio-playback.ts';
+import type { ActiveScreenCodecInfo } from './active-screen-codec.ts';
 import type { VoiceParticipant } from '../../types/voice-roster';
 import type { SocketMessage } from '../../types/socket';
 export type ProfileMedia = 'auto' | 'camera' | 'screen' | 'stage';
@@ -27,6 +28,7 @@ export interface StageSource {
   previewPaused: boolean;
   previewCollapsed: boolean;
   screenWatcherIds?: readonly string[];
+  activeScreenCodec?: Readonly<ActiveScreenCodecInfo> | null;
   participants: readonly StagePerson[];
 }
 interface StageOptions {

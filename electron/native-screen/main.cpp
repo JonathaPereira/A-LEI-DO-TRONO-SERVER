@@ -33,24 +33,68 @@ using namespace mn_screen;
 
 constexpr const char* kProtocolVersion = "1.0.0";
 
-bool createD3D11Device(ComPtr<ID3D11Device>& device, ComPtr<ID3D11DeviceContext>& context) {
+ComPtr<IDXGIAdapter1> findAdapterForMonitor(HMONITOR monitor) {
+  if (!monitor) return nullptr;
+  ComPtr<IDXGIFactory1> factory;
+  if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))) || !factory) return nullptr;
+  for (UINT i = 0;; ++i) {
+    ComPtr<IDXGIAdapter1> adapter;
+    if (factory->EnumAdapters1(i, &adapter) == DXGI_ERROR_NOT_FOUND) break;
+    if (!adapter) continue;
+    for (UINT o = 0;; ++o) {
+      ComPtr<IDXGIOutput> output;
+      if (adapter->EnumOutputs(o, &output) == DXGI_ERROR_NOT_FOUND) break;
+      if (!output) continue;
+      DXGI_OUTPUT_DESC desc = {};
+      if (SUCCEEDED(output->GetDesc(&desc)) && desc.Monitor == monitor) {
+        return adapter;
+      }
+    }
+  }
+  return nullptr;
+}
+
+bool createD3D11Device(
+    ComPtr<ID3D11Device>& device,
+    ComPtr<ID3D11DeviceContext>& context,
+    HMONITOR preferredMonitor = nullptr) {
   UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
   const D3D_FEATURE_LEVEL levels[] = {
       D3D_FEATURE_LEVEL_11_1,
       D3D_FEATURE_LEVEL_11_0,
   };
   D3D_FEATURE_LEVEL achieved = D3D_FEATURE_LEVEL_11_0;
-  HRESULT hr = D3D11CreateDevice(
-      nullptr,
-      D3D_DRIVER_TYPE_HARDWARE,
-      nullptr,
-      flags,
-      levels,
-      static_cast<UINT>(sizeof(levels) / sizeof(levels[0])),
-      D3D11_SDK_VERSION,
-      &device,
-      &achieved,
-      &context);
+  HRESULT hr = E_FAIL;
+
+  ComPtr<IDXGIAdapter1> adapter = findAdapterForMonitor(preferredMonitor);
+  if (adapter) {
+    hr = D3D11CreateDevice(
+        adapter.Get(),
+        D3D_DRIVER_TYPE_UNKNOWN,
+        nullptr,
+        flags,
+        levels,
+        static_cast<UINT>(sizeof(levels) / sizeof(levels[0])),
+        D3D11_SDK_VERSION,
+        &device,
+        &achieved,
+        &context);
+  }
+  if (FAILED(hr) || !device || !context) {
+    device.Reset();
+    context.Reset();
+    hr = D3D11CreateDevice(
+        nullptr,
+        D3D_DRIVER_TYPE_HARDWARE,
+        nullptr,
+        flags,
+        levels,
+        static_cast<UINT>(sizeof(levels) / sizeof(levels[0])),
+        D3D11_SDK_VERSION,
+        &device,
+        &achieved,
+        &context);
+  }
   if (FAILED(hr) || !device || !context) return false;
 
   // Elevate GPU scheduling priority so BGRA->NV12 blits preempt heavy DX12 games (OBS technique).
@@ -129,12 +173,30 @@ std::vector<IceServerConfig> parseIceServers(const std::string& line) {
   if (pos == std::string::npos) return servers;
   size_t arrStart = line.find('[', pos);
   if (arrStart == std::string::npos) return servers;
+  // Find the matching closing ']' for the iceServers array.
+  int depth = 0;
+  bool inStr = false;
+  size_t arrEnd = std::string::npos;
+  for (size_t i = arrStart; i < line.size(); ++i) {
+    char c = line[i];
+    if (c == '"' && (i == 0 || line[i - 1] != '\\')) inStr = !inStr;
+    if (inStr) continue;
+    if (c == '[') depth++;
+    else if (c == ']') {
+      depth--;
+      if (depth == 0) {
+        arrEnd = i;
+        break;
+      }
+    }
+  }
+  if (arrEnd == std::string::npos) arrEnd = line.size();
   size_t cursor = arrStart;
-  while (servers.size() < 16) {
+  while (servers.size() < 16 && cursor < arrEnd) {
     size_t objStart = line.find('{', cursor);
-    if (objStart == std::string::npos) break;
+    if (objStart == std::string::npos || objStart >= arrEnd) break;
     size_t objEnd = line.find('}', objStart);
-    if (objEnd == std::string::npos) break;
+    if (objEnd == std::string::npos || objEnd >= arrEnd) break;
     std::string obj = line.substr(objStart, objEnd - objStart + 1);
     std::string user, cred;
     extractJsonString(obj, "username", user);
@@ -223,7 +285,11 @@ struct ActiveSession {
       const std::vector<IceServerConfig>& iceServers,
       bool enableWebRtc,
       const std::string& outputPath) {
-    if (!createD3D11Device(device, context)) {
+    HMONITOR targetMonitor = target.monitor;
+    if (!targetMonitor && target.isWindow && target.hwnd) {
+      targetMonitor = MonitorFromWindow(target.hwnd, MONITOR_DEFAULTTONEAREST);
+    }
+    if (!createD3D11Device(device, context, targetMonitor)) {
       emitError("D3D11_INIT_FAILED", "Falha ao inicializar D3D11 com suporte de vídeo.", true);
       return false;
     }
@@ -397,9 +463,12 @@ struct ActiveSession {
 };
 
 int runIpcLoop() {
-  ComPtr<ID3D11Device> probeDev;
-  ComPtr<ID3D11DeviceContext> probeCtx;
-  bool d3d11Ok = createD3D11Device(probeDev, probeCtx);
+  bool d3d11Ok = false;
+  {
+    ComPtr<ID3D11Device> probeDev;
+    ComPtr<ID3D11DeviceContext> probeCtx;
+    d3d11Ok = createD3D11Device(probeDev, probeCtx);
+  }
   bool wgcOk = isWgcSupported();
   auto encoders = probeHardwareH264Encoders();
   emitReady(d3d11Ok, wgcOk, encoders);

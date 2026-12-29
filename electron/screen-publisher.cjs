@@ -104,6 +104,15 @@ class ScreenPublisher {
       }
     });
 
+    let stderrTail = '';
+    if (child.stderr) {
+      child.stderr.on('data', (chunk) => {
+        if (this.child !== child) return;
+        const text = typeof chunk === 'string' ? chunk : chunk.toString('utf8');
+        stderrTail = (stderrTail + text).slice(-512);
+      });
+    }
+
     child.stdout.on('data', handleLine);
     child.on('error', (err) => {
       if (this.child !== child) return;
@@ -115,14 +124,23 @@ class ScreenPublisher {
         fatal: true,
       });
     });
-    child.on('exit', () => {
+    child.on('exit', (code, signal) => {
       if (this.child !== child) return;
       this.child = null;
       if (this.killTimer) {
         clearTimeout(this.killTimer);
         this.killTimer = null;
       }
-      this.publishEvent({ event: 'stopped', reason: 'process_exit' });
+      const cleanedStderr = stderrTail.replace(/\s+/g, ' ').trim();
+      const suffix = cleanedStderr ? `: ${cleanedStderr.slice(-220)}` : '';
+      const reason = signal
+        ? `process_exit (signal=${signal}${suffix})`
+        : typeof code === 'number' && code !== 0
+          ? `process_exit (code=${code}${suffix})`
+          : cleanedStderr
+            ? `process_exit (${cleanedStderr.slice(-220)})`
+            : 'process_exit';
+      this.publishEvent({ event: 'stopped', reason });
     });
 
     this._writeRaw(child, payload);

@@ -57,6 +57,7 @@ export interface VideoFreezeEvent {
   readonly startedAt: number;
   readonly endedAt: number | null;
   readonly durationMs: number;
+  readonly freezeDurationMs?: number | null;
   readonly recovered: boolean;
   readonly cause: VideoFreezeCause | null;
 }

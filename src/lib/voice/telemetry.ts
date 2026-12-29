@@ -171,6 +171,7 @@ export function createVoiceTelemetry(options: Options) {
       trackId: string | null;
       startedAt: number;
       lastSeenAt: number;
+      freezeDurationMs: number;
       cause: VideoFreezeCause | null;
     }
   >();
@@ -290,11 +291,14 @@ export function createVoiceTelemetry(options: Options) {
     stamp: number,
     stalled: boolean,
     cause: VideoFreezeCause | null,
+    freezeDeltaMs = 0,
   ): number {
     const ongoing = activeFreezes.get(streamKey);
+    const addFreezeMs = Number.isFinite(freezeDeltaMs) && freezeDeltaMs > 0 ? freezeDeltaMs : 0;
     if (stalled) {
       if (ongoing) {
         ongoing.lastSeenAt = stamp;
+        ongoing.freezeDurationMs += addFreezeMs;
         if (!ongoing.cause && cause) ongoing.cause = cause;
         return Math.max(0, stamp - ongoing.startedAt);
       }
@@ -307,6 +311,7 @@ export function createVoiceTelemetry(options: Options) {
         trackId: track?.id || stat.trackIdentifier || null,
         startedAt: stamp,
         lastSeenAt: stamp,
+        freezeDurationMs: addFreezeMs,
         cause,
       });
       return 0;
@@ -324,6 +329,8 @@ export function createVoiceTelemetry(options: Options) {
           startedAt: ongoing.startedAt,
           endedAt: stamp,
           durationMs: Math.max(0, stamp - ongoing.startedAt),
+          freezeDurationMs:
+            ongoing.freezeDurationMs > 0 ? Math.round(ongoing.freezeDurationMs) : null,
           recovered: true,
           cause: ongoing.cause,
         }),
@@ -530,7 +537,17 @@ export function createVoiceTelemetry(options: Options) {
 
     const streamKey = `${pcKey}:${stat.id}`;
     const stallMs = previous
-      ? recordFreezeTransition(streamKey, pcKey, direction, stat, track, stamp, stalled, cause)
+      ? recordFreezeTransition(
+          streamKey,
+          pcKey,
+          direction,
+          stat,
+          track,
+          stamp,
+          stalled,
+          cause,
+          (freezes ?? 0) * 1000,
+        )
       : 0;
     const packetsDelta = direction === 'outbound' ? packetsSent : packetsReceived;
     const lossPct =
@@ -1005,6 +1022,8 @@ export function createVoiceTelemetry(options: Options) {
           startedAt: ongoing.startedAt,
           endedAt: stampNow,
           durationMs: Math.max(0, stampNow - ongoing.startedAt),
+          freezeDurationMs:
+            ongoing.freezeDurationMs > 0 ? Math.round(ongoing.freezeDurationMs) : null,
           recovered: false,
           cause: ongoing.cause,
         }),
@@ -1022,6 +1041,8 @@ export function createVoiceTelemetry(options: Options) {
         startedAt: ongoing.startedAt,
         endedAt: null,
         durationMs: Math.max(0, stampNow - ongoing.startedAt),
+        freezeDurationMs:
+          ongoing.freezeDurationMs > 0 ? Math.round(ongoing.freezeDurationMs) : null,
         recovered: false,
         cause: ongoing.cause,
       }),

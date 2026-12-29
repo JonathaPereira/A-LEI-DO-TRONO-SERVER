@@ -6,10 +6,18 @@ import type { createScreenSharing } from './screen-sharing';
 
 interface PublicationOptions {
   isSfu(): boolean;
-  sfu: Pick<SfuSession, 'publications' | 'publish' | 'closePublication' | 'recoverPublication'>;
+  sfu: Pick<
+    SfuSession,
+    | 'publications'
+    | 'publish'
+    | 'closePublication'
+    | 'recoverPublication'
+    | 'getNativeFallbackReason'
+  >;
   p2p: Pick<ReturnType<typeof createP2pPeers>, 'connections' | 'syncTracks'>;
   quality: Pick<ReturnType<typeof createCallQuality>, 'applySender'>;
   sharing: Pick<ReturnType<typeof createScreenSharing>, 'resetPreview' | 'getSnapshot'>;
+  getScreenCodec?: () => string;
   announce(): void;
   onAudioDetached(): void;
   onStatus(text: string, kind: 'ok' | 'warn'): void;
@@ -33,7 +41,12 @@ export function createScreenPublication(options: PublicationOptions) {
           try {
             if (!isCurrent()) return;
             const publication = replace ? options.sfu.publications.get(kind) : null;
-            if (track && publication?.sender) {
+            const retryNativeOnSwitch =
+              kind === 'screen' &&
+              replace &&
+              !!publication?.sender &&
+              options.getScreenCodec?.() === 'native-h264';
+            if (track && publication?.sender && !retryNativeOnSwitch) {
               await publication.sender.replaceTrack(track);
               if (!isCurrent()) return;
               await options.quality.applySender(publication.sender, kind);
@@ -56,6 +69,16 @@ export function createScreenPublication(options: PublicationOptions) {
     if (!isCurrent()) return;
     options.announce();
     const sound = stream.getAudioTracks()[0];
+    const nativeFallbackReason = options.isSfu()
+      ? (options.sfu.getNativeFallbackReason?.() ?? null)
+      : null;
+    if (nativeFallbackReason) {
+      options.onStatus(
+        `Fallback WebRTC ativo (Nativo GPU falhou: ${nativeFallbackReason}).`,
+        'warn',
+      );
+      return;
+    }
     options.onStatus(
       sound
         ? 'Compartilhando tela e áudio.'

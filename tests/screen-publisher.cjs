@@ -44,20 +44,16 @@ test('screenPublisherPath resolves packaged and development binary paths', () =>
 test('ScreenPublisher manages start, SDP answer, bitrate, keyframe and clean stop', async () => {
   const processes = [];
   const events = [];
-  const publisher = new ScreenPublisher(
-    { isPackaged: false },
-    (ev) => events.push(ev),
-    {
-      platform: 'win32',
-      existsSync: () => true,
-      spawnImpl: (_exe, args) => {
-        const proc = createFakeProcess();
-        proc.args = args;
-        processes.push(proc);
-        return proc;
-      },
+  const publisher = new ScreenPublisher({ isPackaged: false }, (ev) => events.push(ev), {
+    platform: 'win32',
+    existsSync: () => true,
+    spawnImpl: (_exe, args) => {
+      const proc = createFakeProcess();
+      proc.args = args;
+      processes.push(proc);
+      return proc;
     },
-  );
+  });
 
   const started = publisher.start({
     target: { kind: 'monitor', id: 'primary' },
@@ -109,4 +105,27 @@ test('ScreenPublisher replaces any prior active process so orphans cannot accumu
   assert.equal(processes[0].killed, true);
   publisher.dispose();
   assert.equal(processes[1].killed, true);
+});
+
+test('ScreenPublisher includes exit code and stderr tail when native process crashes', () => {
+  const processes = [];
+  const events = [];
+  const publisher = new ScreenPublisher({ isPackaged: false }, (ev) => events.push(ev), {
+    platform: 'win32',
+    existsSync: () => true,
+    spawnImpl: () => {
+      const proc = createFakeProcess();
+      processes.push(proc);
+      return proc;
+    },
+  });
+
+  publisher.start({ target: { kind: 'monitor', id: 'primary' } });
+  processes[0].stderr.emit('data', 'NVENC MFT init error hr=0xC00D36B4\n');
+  processes[0].emit('exit', 3, null);
+
+  assert.equal(events.length, 1);
+  assert.equal(events[0].event, 'stopped');
+  assert.match(events[0].reason, /code=3/);
+  assert.match(events[0].reason, /0xC00D36B4/);
 });
