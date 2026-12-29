@@ -1,3 +1,10 @@
+M&N · A Lei do Trono — Windows & Android 3.2.2
+
+Novidades 3.2.2:
+- Transmissor nativo GPU (MN-Screen-Publisher.exe): prazo limitado de ICE gathering (1,5s com candidatos) para evitar timeout com TURN TCP/TLS, pareamento automático do adaptador DXGI do monitor com todos os MFTs H.264 (NVENC/AMF/QSV), fallback progressivo de tipo de saída Media Foundation, proteção WinRT na captura WGC e captura completa de stderr/exitCode.
+- Indicador discreto de codec ativo: badge sutil na prévia da sua tela e no cabeçalho da chamada exibindo o codec real em uso (Nativo GPU · H.264, GPU/CPU WebRTC ou aviso âmbar de fallback com motivo técnico), além do fim do cap de 30 FPS (L1T2) para espectadores.
+- Cinzas do Abismo (Guerreiro): escudo regenerativo Égide (recarga automática após 4s fora de dano), alcance ampliado e 7 novas cartas exclusivas de espada mágica, escudo e tanque.
+
 M&N · A Lei do Trono — Windows & Android 3.2.1
 
 Novidades 3.2.1:

@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '3.2.1';
+export const APP_RELEASE_VERSION = '3.2.2';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -20,28 +20,28 @@ export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
   subtitle:
-    'Transmissão nativa GPU sem quedas de FPS em jogos DX12, atalhos totalmente livres na mesa de sons, Picture-in-Picture redimensionável e correções no Atalaia.',
+    'Transmissor nativo GPU blindado contra fallbacks silenciosos, indicador discreto de codec ativo, 60 FPS estáveis para espectadores e rework do Guerreiro no Cinzas do Abismo.',
   items: Object.freeze([
     Object.freeze({
-      id: 'native-gpu-60fps-dx12',
+      id: 'native-gpu-hardening-and-60fps',
       tag: 'Transmissão · GPU Nativa',
-      title: 'Transmissor nativo GPU otimizado para jogos pesados em DX12',
+      title: 'Correções definitivas no Nativo GPU (NVENC/AMF/QSV) e 60 FPS no espectador',
       description:
-        'Prioridade máxima na GPU (IDXGIDevice), MMCSS Games nas threads reais de captura WGC e encode MFT, fila de 3 buffers sem atraso, envio WebRTC assíncrono em thread dedicada, seleção correta de múltiplos monitores, ajuste dinâmico de bitrate e proteção contra throttling do Electron em segundo plano.',
+        'Eliminado o timeout de 10s no ICE gathering com TURN TCP/TLS, adicionado pareamento automático de GPU/MFT multi-adaptador (NVIDIA/AMD/Intel), fallback progressivo no Media Foundation e proteção contra exceções WinRT. Removido o modo L1T2 no fallback de camada única que reduzia espectadores para 30 FPS.',
     }),
     Object.freeze({
-      id: 'soundboard-free-shortcuts',
-      tag: 'Chamada · Mesa de Sons',
-      title: 'Atalhos livres para qualquer tecla nos efeitos sonoros',
+      id: 'active-screen-codec-badge',
+      tag: 'Chamada · Transmissão',
+      title: 'Indicador discreto e fidedigno do codec ativo',
       description:
-        'Mantidos os atalhos numéricos sugeridos (Ctrl+Alt+1 a 6), mas agora você pode registrar livremente qualquer tecla ou combinação (letras, números, Espaço, F1–F24, Numpad, setas, pontuação e teclas ABNT2) inclusive dentro de jogos no Windows.',
+        'Nova tag discreta na prévia da sua transmissão e no cabeçalho da chamada exibindo o codificador real em uso (Nativo GPU · H.264, GPU/CPU WebRTC ou alerta âmbar de fallback com o motivo técnico ao passar o mouse).',
     }),
     Object.freeze({
-      id: 'resizable-pip-and-atalaia',
-      tag: 'Mini-player & Jogos',
-      title: 'Picture-in-Picture redimensionável e correções no Atalaia 2.5D HD',
+      id: 'cinzas-warrior-aegis-rework',
+      tag: 'Jogos · Cinzas do Abismo',
+      title: 'Rework do Guerreiro: Escudo Égide regenerativo e 7 novas cartas',
       description:
-        'Novo mini-player flutuante sempre no topo com redimensionamento livre, proporção real da transmissão e presets P/M/G/Ajustar/Tela cheia. No Atalaia, corrigido o spawn das ondas/áudio e clareados os atos Cânion, Pântano e Eclipse.',
+        'A classe Guerreiro agora conta com escudo regenerativo nativo que absorve dano de proximidade e recarrega após recuar 4s sem sofrer golpes, além de maior alcance corpo a corpo e 7 cartas novas de magia de espada, escudo e tanque.',
     }),
   ]),
 });
