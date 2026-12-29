@@ -386,10 +386,14 @@
   position: absolute;
   top: 12px;
   left: 72px;
-  z-index: 3;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  max-width: calc(100% - 120px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 10px;
   font-weight: 600;
@@ -400,11 +404,12 @@
   border: 1px solid rgba(190, 200, 220, 0.2);
   padding: 2px 7px;
   border-radius: 3px;
-  cursor: default;
+  pointer-events: none;
   user-select: none;
 }
 :global(#screenShareGrid) .screenCodecBadge {
   left: 12px;
+  max-width: calc(100% - 24px);
 }
 .toolbarCodecBadge {
   display: inline-flex;
