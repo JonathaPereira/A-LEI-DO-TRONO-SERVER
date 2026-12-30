@@ -307,6 +307,7 @@ jobs:
             [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path artifacts/similo-art), (Join-Path (Resolve-Path artifacts) "Similo-Art-$version.zip"), [System.IO.Compression.CompressionLevel]::Optimal, $false)
           }
       - name: Save the validated delivery in a private draft release
+        if: github.ref != 'refs/heads/codex/atalaia-323-validation'
         id: distribution
         uses: actions/github-script@v7
         with:
