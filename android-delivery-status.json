@@ -1,9 +1,9 @@
 {
-  "checkedAt": "2026-12-30T05:27:38.061Z",
-  "source": "3c8d4de688b7e87f341bbd62d2cfbb0f0edb30f9",
-  "runId": 52686612151,
-  "runUrl": "https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/actions/runs/52686612151",
-  "shared": "success",
+  "checkedAt": "2026-12-30T22:40:33.602Z",
+  "source": "c2ff4f95d5bcc54017c1e580dfd8a69e0c772d50",
+  "runId": 52854580912,
+  "runUrl": "https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/actions/runs/52854580912",
+  "shared": "failure",
   "device": "skipped",
   "package": "skipped",
   "published": "skipped",
@@ -11,7 +11,7 @@
   "releaseUrl": "",
   "apkName": "",
   "sha256": "",
-  "signed": true,
+  "signed": false,
   "firebaseConfigured": false,
   "mainPreserved": false
 }
