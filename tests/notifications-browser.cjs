@@ -59,6 +59,7 @@ test(
                 ({ base, initial, native }) => {
                   window.TRONO_BACKEND_URL = base;
                   sessionStorage.setItem('mn-auth-session-v1', JSON.stringify(initial));
+                  localStorage.setItem('mnHallEvent2027Mode', 'classic');
                   localStorage.setItem('tronoMusicEnabled', '0');
                   localStorage.setItem('tronoSfxEnabled', '0');
                   window.__focused = true;
@@ -232,6 +233,7 @@ test(
                   ({ base, account }) => {
                     window.TRONO_BACKEND_URL = base;
                     sessionStorage.setItem('mn-auth-session-v1', JSON.stringify(account));
+                    localStorage.setItem('mnHallEvent2027Mode', 'classic');
                     localStorage.setItem('tronoMusicEnabled', '0');
                     localStorage.setItem('tronoSfxEnabled', '0');
                   },

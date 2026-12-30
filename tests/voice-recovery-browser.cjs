@@ -27,6 +27,7 @@ test('two live accounts keep voice identity, captures and peers through repeated
       await context.addInitScript(({base,login}) => {
         window.TRONO_BACKEND_URL = base;
         sessionStorage.setItem('mn-auth-session-v1',JSON.stringify(login));
+        localStorage.setItem('mnHallEvent2027Mode', 'classic');
         localStorage.setItem('tronoMusicEnabled','0'); localStorage.setItem('tronoNoiseSuppression','0');
         const Socket = window.WebSocket, Peer = window.RTCPeerConnection;
         window.__recoverySockets = []; window.__recoveryEvents = []; window.__recoveryPeers = [];

@@ -28,7 +28,7 @@ test(
       } catch {}
     }
 
-    const fixture = await startFixture({ port: 10927, appOrigin: origin });
+    const fixture = await startFixture({ port: 10938, appOrigin: origin });
     let browser;
     const errors = [];
     const openContexts = [];
@@ -168,12 +168,8 @@ test(
         await page.goto(origin, { waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => window.TronoAuth?.ready);
         await page.evaluate(() => window.TronoAuth.ready);
-        // Wait for or skip the WelcomeIntroOverlay so the Hall canvas is fully interactive
-        const skipIntro = page.getByRole('button', { name: /Entrar agora/i });
-        if (await skipIntro.isVisible({ timeout: 2000 }).catch(() => false)) {
-          await skipIntro.click();
-          await expect(skipIntro).toBeHidden({ timeout: 5000 });
-        }
+        // The welcome overlay automatically fades and stops accepting clicks during exit.
+        await expect(page.locator('[data-welcome-intro]')).toBeHidden({ timeout: 8000 });
         return { page, context, data, nickname };
       }
 

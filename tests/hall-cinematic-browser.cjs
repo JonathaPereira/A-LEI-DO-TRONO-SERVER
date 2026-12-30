@@ -73,12 +73,9 @@ test(
         await page.waitForFunction(() => window.TronoAuth?.ready);
         await page.evaluate(() => window.TronoAuth.ready);
 
-        // Dismiss welcome splash -> dimensional cinematic should start right after!
-        const skipIntro = page.getByRole('button', { name: /Entrar agora/i });
-        if (await skipIntro.isVisible({ timeout: 2500 }).catch(() => false)) {
-          await skipIntro.click();
-          await expect(skipIntro).toBeHidden({ timeout: 5000 });
-        }
+        // The portal starts after the welcome splash.
+        // The welcome overlay automatically fades and stops accepting clicks during exit.
+        await expect(page.locator('[data-welcome-intro]')).toBeHidden({ timeout: 8000 });
 
         const cinematic = page.locator('[data-hall-cinematic="true"]');
         await expect(cinematic).toBeVisible({ timeout: 5000 });
@@ -138,11 +135,8 @@ test(
         await page.reload({ waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => window.TronoAuth?.ready);
         await page.evaluate(() => window.TronoAuth.ready);
-        const skipIntro = page.getByRole('button', { name: /Entrar agora/i });
-        if (await skipIntro.isVisible({ timeout: 2500 }).catch(() => false)) {
-          await skipIntro.click();
-          await expect(skipIntro).toBeHidden({ timeout: 5000 });
-        }
+        // The welcome overlay automatically fades and stops accepting clicks during exit.
+        await expect(page.locator('[data-welcome-intro]')).toBeHidden({ timeout: 8000 });
         await page.waitForTimeout(500);
         await expect(page.locator('[data-hall-cinematic="true"]')).toBeHidden();
         await expect(page.locator('[data-hall-event-root="true"]')).toBeVisible();
@@ -169,10 +163,8 @@ test(
         await rmPage.goto(origin, { waitUntil: 'domcontentloaded' });
         await rmPage.waitForFunction(() => window.TronoAuth?.ready);
         await rmPage.evaluate(() => window.TronoAuth.ready);
-        const skipIntro = rmPage.getByRole('button', { name: /Entrar agora/i });
-        if (await skipIntro.isVisible({ timeout: 1200 }).catch(() => false)) {
-          await skipIntro.click({ timeout: 800 }).catch(() => {});
-        }
+        // The welcome overlay automatically fades and stops accepting clicks during exit.
+        await expect(rmPage.locator('[data-welcome-intro]')).toBeHidden({ timeout: 8000 });
         // Should finish quickly and mark seen
         await expect
           .poll(() => rmPage.evaluate(() => localStorage.getItem('mnHallEvent2027CinematicSeenV1')), {
