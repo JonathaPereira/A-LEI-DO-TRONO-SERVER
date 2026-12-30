@@ -75,7 +75,7 @@ jobs:
               Path('android/app/google-services.json').write_text(firebase)
           if signed:
               key = Path(os.environ['RUNNER_TEMP']) / 'trono-android.jks'
-              key.write_bytes(base64.b64decode(os.environ['KEYSTORE'], validate=True))
+              key.write_bytes(base64.b64decode(''.join(os.environ['KEYSTORE'].split()), validate=True))
               with open(os.environ['GITHUB_ENV'],'a') as env:
                   env.write('TRONO_ANDROID_KEYSTORE_PATH=' + str(key) + '\n')
           with open(os.environ['GITHUB_OUTPUT'],'a') as out:
