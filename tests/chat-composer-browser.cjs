@@ -37,6 +37,7 @@ test(
       await page.addInitScript((base) => {
         window.TRONO_BACKEND_URL = base;
         localStorage.setItem('tronoMusicEnabled', '0');
+        localStorage.setItem('mnHallEvent2027Mode', 'classic');
       }, fixture.base);
       await page.goto(origin);
       await page.waitForFunction(() => window.TronoAuth?.ready);

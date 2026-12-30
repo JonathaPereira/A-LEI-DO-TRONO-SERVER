@@ -195,7 +195,8 @@
     "tests/voice-settings.cjs",
     "tests/voice-soundboard.cjs",
     "tests/voice-telemetry.cjs",
-    "tests/voice-transport.cjs"
+    "tests/voice-transport.cjs",
+    "tests/hall-event.cjs"
   ],
   "browser": [
     "tests/mobile-browser.cjs",
@@ -256,7 +257,9 @@
     "tests/ticket-to-ride-browser.js",
     "tests/voice-moderation-browser.js",
     "tests/voice-reception-browser.js",
-    "tests/christmas-theme-browser.js"
+    "tests/christmas-theme-browser.js",
+    "tests/hall-event-browser.cjs",
+    "tests/hall-cinematic-browser.cjs"
   ],
   "desktop": [
     "tests/application-audio-native.cjs",

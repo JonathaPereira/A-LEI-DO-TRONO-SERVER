@@ -898,7 +898,7 @@ export function ApplicationShell({
   };
   const hallEventActive = shouldShowHallEvent({
     enabled: NEW_YEAR_2027_HALL_ENABLED,
-    authenticated: !entry && sessionReady && Boolean(runtime),
+    authenticated: Boolean(session?.user) && sessionReady && Boolean(runtime),
     inGameScreen: game,
     isAndroid,
     viewportWidth,
@@ -906,7 +906,7 @@ export function ApplicationShell({
   });
   const canReturnToHall =
     NEW_YEAR_2027_HALL_ENABLED &&
-    !entry &&
+    Boolean(session?.user) &&
     !game &&
     !isAndroid &&
     viewportWidth > 760 &&
