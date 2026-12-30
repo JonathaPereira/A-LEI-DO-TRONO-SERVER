@@ -1,9 +1,12 @@
-name: Check 3.2.3 Hall availability
+name: Recover published 3.2.3 Render deployment
 on:
   workflow_dispatch:
-permissions: {}
+permissions:
+  contents: read
+  actions: read
 jobs:
   hall:
+    if: github.ref == 'refs/heads/codex/recover-render-323'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -11,6 +14,7 @@ jobs:
         with:
           node-version: 24
       - name: Verify public welcome advertises hallEvent
+        id: check
         run: |
           node <<'JS'
           const ws = new WebSocket('wss://a-lei-do-trono-server.onrender.com/ws');
@@ -21,7 +25,31 @@ jobs:
             if (msg.type !== 'welcome') return;
             clearTimeout(timeout);
             if (msg.features?.hallEvent === true) console.log('::notice::Salão ativo no WebSocket');
-            else { console.error('::error::Salão ausente no WebSocket'); process.exitCode = 1; }
+            else { require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "missing=true\n"); }
             ws.close();
           };
           JS
+      - name: Require approved release, live installer and matching main
+        if: steps.check.outputs.missing == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha=9f49006c4505548cf381d59e70096cef6bcda032
+          api="repos/$GITHUB_REPOSITORY"
+          gh api "$api/actions/runs/52856555254" | jq -e --arg sha "$sha" '.head_sha==$sha and .head_branch=="main" and .conclusion=="success"'
+          gh api "$api/releases/tags/v3.2.3" | jq -e '.draft==false and .prerelease==false and any(.assets[]; .name=="MN-Trono-3.2.3-Windows.exe" and .digest=="sha256:d10a298979f4b09e503986bd8ef527472f3e1e270299576cd47d26c2d9bcf86e")'
+          test "$(gh api "$api/git/ref/tags/v3.2.3" --jq .object.sha)" = "$sha"
+          test "$(gh api "$api/git/ref/heads/main" --jq .object.sha)" = "$sha"
+      - name: Trigger existing Render deployment of main
+        if: steps.check.outputs.missing == 'true'
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "::error::Render hook not configured"
+            exit 1
+          fi
+          curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK" >/dev/null
+          echo "::notice::Render deployment requested"
