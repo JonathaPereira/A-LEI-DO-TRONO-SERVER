@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import type { CallNavigationSnapshot } from '../../types/call-navigation';
@@ -40,6 +40,19 @@ import { WelcomeIntroOverlay } from './welcome-intro';
 import { triggerWelcomeIntroReplay } from '../../lib/application/welcome-intro';
 import { ReleaseNotesCard } from './release-notes';
 import { APP_RELEASE_VERSION, openReleaseNotesPanel } from '../../lib/application/release-notes';
+import { HallEventView } from '../hall-event/hall-event-view';
+import { HallDimensionalCinematic } from '../hall-event/dimensional-cinematic';
+import {
+  HALL_EVENT_STORAGE_KEY,
+  NEW_YEAR_2027_HALL_ENABLED,
+  shouldShowHallEvent,
+} from '../../lib/hall-event/model';
+import {
+  HALL_CINEMATIC_REPLAY_EVENT,
+  readHallCinematicSeen,
+  shouldPlayHallCinematic,
+  triggerHallCinematicReplay,
+} from '../../lib/hall-event/intro-cinematic';
 
 const PRESENCE_OPTIONS: ReadonlyArray<{
   readonly value: PresenceStatus;
@@ -710,7 +723,13 @@ function Members({ runtime }: { runtime: ApplicationServices }) {
     </>
   );
 }
-function Communication({ runtime }: { runtime: ApplicationServices }) {
+function Communication({
+  runtime,
+  suppressed = false,
+}: {
+  runtime: ApplicationServices;
+  suppressed?: boolean;
+}) {
   const nav = useModel(runtime.TronoCallNavigation),
     route = useModel(runtime.TronoPortal);
   const [chat, setChat] = useState(false);
@@ -719,7 +738,7 @@ function Communication({ runtime }: { runtime: ApplicationServices }) {
       <div className={styles.conversationLayout} data-call={nav.page === 'call'}>
         <CallSurface
           runtime={runtime}
-          visible={nav.page === 'call' && route.screen === 'chatOnlyScreen'}
+          visible={!suppressed && nav.page === 'call' && route.screen === 'chatOnlyScreen'}
           chatOpen={chat}
           toggleChat={() => setChat(!chat)}
         />
@@ -845,6 +864,115 @@ export function ApplicationShell({
   const entry = !session?.user && !session?.guest;
   const screen = entry ? 'portalScreen' : (portal?.screen ?? 'portalScreen'),
     game = GAME_SCREENS.has(screen);
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1280,
+  );
+  const [isAndroid, setIsAndroid] = useState(() =>
+    typeof window !== 'undefined'
+      ? Boolean((window as Window & { TronoAndroid?: unknown }).TronoAndroid)
+      : false,
+  );
+  const [hallModeOverride, setHallModeOverride] = useState<'hall' | 'classic' | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const saved = window.localStorage.getItem(HALL_EVENT_STORAGE_KEY);
+      return saved === 'hall' || saved === 'classic' ? saved : null;
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    setIsAndroid(Boolean((window as Window & { TronoAndroid?: unknown }).TronoAndroid));
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  const setHallMode = (mode: 'hall' | 'classic') => {
+    setHallModeOverride(mode);
+    try {
+      window.localStorage.setItem(HALL_EVENT_STORAGE_KEY, mode);
+    } catch {
+      /* ignore storage errors */
+    }
+  };
+  const hallEventActive = shouldShowHallEvent({
+    enabled: NEW_YEAR_2027_HALL_ENABLED,
+    authenticated: !entry && sessionReady && Boolean(runtime),
+    inGameScreen: game,
+    isAndroid,
+    viewportWidth,
+    userModeOverride: hallModeOverride,
+  });
+  const canReturnToHall =
+    NEW_YEAR_2027_HALL_ENABLED &&
+    !entry &&
+    !game &&
+    !isAndroid &&
+    viewportWidth > 760 &&
+    !hallEventActive;
+  const classicAppRef = useRef<HTMLDivElement | null>(null);
+  const membersAsideRef = useRef<HTMLElement | null>(null);
+  const hallStageRef = useRef<HTMLDivElement | null>(null);
+  const [cinematicState, setCinematicState] = useState<
+    'idle' | 'waiting-intro' | 'playing' | 'done'
+  >(() => (readHallCinematicSeen() ? 'done' : 'idle'));
+  const [cinematicRunId, setCinematicRunId] = useState(0);
+  useEffect(() => {
+    if (!hallEventActive) return;
+    if (
+      cinematicState === 'idle' &&
+      shouldPlayHallCinematic({
+        hallEventActive,
+        alreadySeen: readHallCinematicSeen(),
+        inGameScreen: game,
+        isAndroid,
+      })
+    ) {
+      setCinematicState('waiting-intro');
+    }
+  }, [hallEventActive, cinematicState, game, isAndroid]);
+  useEffect(() => {
+    if (cinematicState !== 'waiting-intro') return;
+    if (!hallEventActive) {
+      setCinematicState('idle');
+      return;
+    }
+    let settled = false;
+    const startIfReady = () => {
+      if (settled) return;
+      if (!document.querySelector('[data-welcome-intro]')) {
+        settled = true;
+        if (runtime && screen !== 'chatOnlyScreen') runtime.TronoPortal.showOnly('chatOnlyScreen');
+        setCinematicRunId((id) => id + 1);
+        setCinematicState('playing');
+      }
+    };
+    // Give WelcomeIntroOverlay one frame to mount before checking whether it is visible
+    const initialTimer = window.setTimeout(startIfReady, 120);
+    const interval = window.setInterval(startIfReady, 60);
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearInterval(interval);
+    };
+  }, [cinematicState, hallEventActive, runtime, screen]);
+  useEffect(() => {
+    const onReplay = () => {
+      if (!hallEventActive || !runtime) return;
+      if (screen !== 'chatOnlyScreen') runtime.TronoPortal.showOnly('chatOnlyScreen');
+      setCinematicRunId((id) => id + 1);
+      setCinematicState('playing');
+    };
+    window.addEventListener(HALL_CINEMATIC_REPLAY_EVENT, onReplay);
+    (window as Window & { TronoHallCinematic?: { replay(): void } }).TronoHallCinematic = {
+      replay: () => triggerHallCinematicReplay(),
+    };
+    return () => {
+      window.removeEventListener(HALL_CINEMATIC_REPLAY_EVENT, onReplay);
+    };
+  }, [hallEventActive, runtime, screen]);
+  const showClassicForCinematic =
+    hallEventActive && (cinematicState === 'waiting-intro' || cinematicState === 'playing');
   const [similoControls, setSimiloControls] = useState<HTMLElement | null>(null);
   useEffect(() => {
     setSimiloControls(
@@ -948,12 +1076,35 @@ export function ApplicationShell({
         className={styles.workspace}
         data-mobile-entry={entry}
         data-mobile-call={mobileCallBar}
-        data-members={members && !entry}
+        data-members={members && !entry && (!hallEventActive || showClassicForCinematic)}
         data-call={screen === 'chatOnlyScreen' && callNav?.page === 'call'}
+        data-hall-event={hallEventActive}
+        data-hall-cinematic-active={showClassicForCinematic}
       >
         <div className={styles.workspaceContent}>
+          {hallEventActive && runtime && (
+            <div
+              ref={hallStageRef}
+              className={styles.hallEventStage}
+              style={
+                cinematicState === 'waiting-intro'
+                  ? { opacity: 0, pointerEvents: 'none' }
+                  : undefined
+              }
+            >
+              <HallEventView
+                runtime={runtime}
+                onSwitchClassic={() => {
+                  if (screen !== 'chatOnlyScreen') runtime.TronoPortal.showOnly('chatOnlyScreen');
+                  setHallMode('classic');
+                }}
+              />
+            </div>
+          )}
           <div
+            ref={classicAppRef}
             className={styles.app}
+            hidden={hallEventActive && !showClassicForCinematic}
             data-game={game}
             data-entry={entry}
             data-drawer={drawer}
@@ -998,6 +1149,16 @@ export function ApplicationShell({
                       : 'A mesa está aberta. Puxe uma cadeira.'}
                   </small>
                 </div>
+                {canReturnToHall && (
+                  <button
+                    type="button"
+                    className={styles.hallReturnButton}
+                    data-return-hall-event="true"
+                    onClick={() => setHallMode('hall')}
+                  >
+                    Salão 2027
+                  </button>
+                )}
                 <span className={styles.headerStatus} data-connected={portal?.connected}>
                   {portal?.connected ? 'Conectado' : 'Conectando…'}
                 </span>
@@ -1062,7 +1223,7 @@ export function ApplicationShell({
               >
                 {runtime && (
                   <>
-                    <Communication runtime={runtime} />
+                    <Communication runtime={runtime} suppressed={hallEventActive} />
                   </>
                 )}
               </section>
@@ -1137,9 +1298,10 @@ export function ApplicationShell({
         </div>
         {runtime && (
           <aside
+            ref={membersAsideRef}
             id="communityMembers"
             className={styles.members}
-            hidden={entry || !members}
+            hidden={entry || !members || (hallEventActive && !showClassicForCinematic)}
             aria-label="Membros da Corte"
           >
             <header className={styles.membersHeader}>
@@ -1195,6 +1357,14 @@ export function ApplicationShell({
           <CommunityDialogs runtime={runtime} />
           <ApplicationNotices runtime={runtime} />
           <WelcomeIntroOverlay runtime={runtime} />
+          <HallDimensionalCinematic
+            key={cinematicRunId}
+            active={hallEventActive && cinematicState === 'playing'}
+            classicRef={classicAppRef}
+            membersRef={membersAsideRef}
+            hallRef={hallStageRef}
+            onComplete={() => setCinematicState('done')}
+          />
           <AndroidPermissionsModal runtime={runtime} />
         </>
       )}

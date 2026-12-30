@@ -29,4 +29,5 @@ export const socketFeatures = Object.freeze({
   managedChannels: true,
   soundboard: true,
   screenFps: true,
+  hallEvent: true,
 });

@@ -1,0 +1,328 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+async function loadModel() {
+  return import(pathToFileURL(path.resolve('src/lib/hall-event/model.ts')).href);
+}
+
+async function loadServerService() {
+  return import(pathToFileURL(path.resolve('server/hall-event-service.ts')).href);
+}
+
+test('adaptive table tiers expand 4 -> 6 -> 8 -> 10 and preserve seated rows cleanly', async () => {
+  const { neededTableTier, remapSeatsForTier } = await loadModel();
+
+  assert.equal(neededTableTier(0), 4);
+  assert.equal(neededTableTier(1), 4);
+  assert.equal(neededTableTier(4), 4);
+  assert.equal(neededTableTier(5), 6);
+  assert.equal(neededTableTier(6), 6);
+  assert.equal(neededTableTier(7), 8);
+  assert.equal(neededTableTier(8), 8);
+  assert.equal(neededTableTier(9), 10);
+  assert.equal(neededTableTier(10), 10);
+
+  // 4-seat table: 0,1 back row; 2,3 front row -> expanding to 6 seats keeps back on 0,1 and front on 3,4
+  const remappedTo6 = remapSeatsForTier({ 0: 'a', 1: 'b', 2: 'c', 3: 'd' }, 4, 6);
+  assert.deepEqual(remappedTo6, { 0: 'a', 1: 'b', 3: 'c', 4: 'd' });
+
+  // Contracting back from 6 -> 4 when 5th left
+  const remappedTo4 = remapSeatsForTier({ 0: 'a', 1: 'b', 3: 'c', 4: 'd' }, 6, 4);
+  assert.deepEqual(remappedTo4, { 0: 'a', 1: 'b', 2: 'c', 3: 'd' });
+});
+
+test('proximity zone and 2-room doorway collision allow crossing archway but block divider wall', async () => {
+  const {
+    DIVIDER_X,
+    DOOR_TOP,
+    DOOR_BOT,
+    MAIN_TABLE_DEFAULTS,
+    isInsideMainTableZone,
+    clampHallPosition,
+  } = await loadModel();
+
+  // Center of table zone counts as inside
+  assert.equal(
+    isInsideMainTableZone(MAIN_TABLE_DEFAULTS.cx, MAIN_TABLE_DEFAULTS.cy + 85, 286),
+    true,
+  );
+  // Entrance near bottom wall is outside
+  assert.equal(isInsideMainTableZone(650, 670, 286), false);
+
+  // Walking across divider INSIDE the doorway archway succeeds
+  const throughDoor = clampHallPosition(
+    DIVIDER_X - 30,
+    (DOOR_TOP + DOOR_BOT) / 2,
+    DIVIDER_X + 30,
+    (DOOR_TOP + DOOR_BOT) / 2,
+    286,
+  );
+  assert.ok(throughDoor.x > DIVIDER_X, 'should cross into Game Room through archway');
+
+  // Walking across divider ABOVE the archway is blocked by the stone wall
+  const blockedWall = clampHallPosition(DIVIDER_X - 30, 260, DIVIDER_X + 30, 260, 286);
+  assert.ok(blockedWall.x < DIVIDER_X, 'solid divider wall should block crossing outside archway');
+});
+
+test('hall avatar sanitizer clamps body height/build and rejects unknown options', async () => {
+  const { sanitizeHallAvatar, defaultAvatarForId, DEFAULT_HALL_AVATAR } = await loadModel();
+
+  const clean = sanitizeHallAvatar({
+    height: 9.5,
+    build: 0.1,
+    hairStyle: 'fade-quiff',
+    beard: 'trimmed',
+    faceShape: 'invalid-shape',
+    cloak: 'javascript:alert(1)',
+  });
+  assert.equal(clean.height, 1.14);
+  assert.equal(clean.build, 0.78);
+  assert.equal(clean.hairStyle, 'fade-quiff');
+  assert.equal(clean.beard, 'trimmed');
+  assert.equal(clean.faceShape, DEFAULT_HALL_AVATAR.faceShape);
+  assert.equal(clean.cloak, DEFAULT_HALL_AVATAR.cloak);
+
+  const detA = defaultAvatarForId('account-123');
+  const detB = defaultAvatarForId('account-123');
+  assert.deepEqual(detA, detB);
+});
+
+test('shouldShowHallEvent suppresses Discord layout on desktop PC only and leaves Android untouched', async () => {
+  const { shouldShowHallEvent } = await loadModel();
+
+  assert.equal(
+    shouldShowHallEvent({
+      enabled: true,
+      authenticated: true,
+      inGameScreen: false,
+      isAndroid: false,
+      viewportWidth: 1280,
+      userModeOverride: null,
+    }),
+    true,
+  );
+  assert.equal(
+    shouldShowHallEvent({
+      enabled: true,
+      authenticated: true,
+      inGameScreen: false,
+      isAndroid: true,
+      viewportWidth: 1280,
+      userModeOverride: null,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldShowHallEvent({
+      enabled: true,
+      authenticated: true,
+      inGameScreen: true,
+      isAndroid: false,
+      viewportWidth: 1280,
+      userModeOverride: null,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldShowHallEvent({
+      enabled: true,
+      authenticated: true,
+      inGameScreen: false,
+      isAndroid: false,
+      viewportWidth: 1280,
+      userModeOverride: 'classic',
+    }),
+    false,
+  );
+});
+
+test('server hall-event service validates state, broadcasts snapshots/updates and cleans up on disconnect', async () => {
+  const { createHallEventService } = await loadServerService();
+
+  const sent = [];
+  const wsA = {
+    clientId: 'client-a',
+    account: { id: 'acc-a', nickname: 'Semchakra10', role: 'creator' },
+    guest: null,
+  };
+  const wsB = {
+    clientId: 'client-b',
+    account: { id: 'acc-b', nickname: 'BotCorte', role: 'member' },
+    guest: null,
+  };
+  const wsAnon = { clientId: 'client-anon', account: null, guest: null };
+
+  const clients = new Set([wsA, wsB, wsAnon]);
+  const service = createHallEventService({
+    wss: { clients },
+    send: (target, payload) => sent.push({ to: target.clientId, payload }),
+  });
+
+  // Unauthenticated client is ignored
+  service.handleState(wsAnon, { x: 500, y: 500 });
+  assert.equal(sent.length, 0);
+
+  // Client A publishes hall state -> broadcast to authenticated clients A & B (never anon)
+  service.handleState(wsA, {
+    x: 650,
+    y: 520,
+    facingX: 0,
+    facingY: -1,
+    seated: true,
+    seatIdx: 0,
+    avatar: { hairStyle: 'fade-quiff', height: 1.05, build: 1.1 },
+  });
+  const updates = sent.filter((e) => e.payload.type === 'hall-update');
+  assert.equal(updates.length, 2);
+  assert.ok(updates.every((e) => e.to !== 'client-anon'));
+  assert.equal(updates[0].payload.member.name, 'Semchakra10');
+  assert.equal(updates[0].payload.member.avatar.hairStyle, 'fade-quiff');
+
+  // Client B requests snapshot -> receives Client A
+  sent.length = 0;
+  service.sendSnapshot(wsB);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].payload.type, 'hall-snapshot');
+  assert.equal(sent[0].payload.members.length, 1);
+  assert.equal(sent[0].payload.members[0].clientId, 'client-a');
+
+  // Client A disconnects -> hall-leave broadcast & removed from snapshot
+  sent.length = 0;
+  service.disconnect(wsA);
+  const leaves = sent.filter((e) => e.payload.type === 'hall-leave');
+  assert.equal(leaves.length, 1);
+  assert.equal(leaves[0].to, 'client-b');
+  assert.equal(leaves[0].payload.clientId, 'client-a');
+
+  sent.length = 0;
+  service.sendSnapshot(wsB);
+  assert.equal(sent[0].payload.members.length, 0);
+});
+
+test('dimensional cinematic gates once on first PC desktop open and supports forced replay', async () => {
+  const cinematic = await import(
+    pathToFileURL(path.resolve('src/lib/hall-event/intro-cinematic.ts')).href
+  );
+  const {
+    shouldPlayHallCinematic,
+    readHallCinematicSeen,
+    markHallCinematicSeen,
+    HALL_CINEMATIC_STORAGE_KEY,
+  } = cinematic;
+
+  const store = new Map();
+  const fakeStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+  };
+
+  assert.equal(readHallCinematicSeen(fakeStorage), false);
+  assert.equal(
+    shouldPlayHallCinematic({
+      hallEventActive: true,
+      alreadySeen: readHallCinematicSeen(fakeStorage),
+      inGameScreen: false,
+      isAndroid: false,
+    }),
+    true,
+  );
+
+  // Never plays on Android or inside a game screen
+  assert.equal(
+    shouldPlayHallCinematic({
+      hallEventActive: true,
+      alreadySeen: false,
+      inGameScreen: false,
+      isAndroid: true,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldPlayHallCinematic({
+      hallEventActive: true,
+      alreadySeen: false,
+      inGameScreen: true,
+      isAndroid: false,
+    }),
+    false,
+  );
+
+  // Marking seen prevents automatic replay, but explicit forceReplay works
+  markHallCinematicSeen(fakeStorage);
+  assert.equal(store.get(HALL_CINEMATIC_STORAGE_KEY), '1');
+  assert.equal(readHallCinematicSeen(fakeStorage), true);
+  assert.equal(
+    shouldPlayHallCinematic({
+      hallEventActive: true,
+      alreadySeen: true,
+      inGameScreen: false,
+      isAndroid: false,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldPlayHallCinematic({
+      hallEventActive: true,
+      alreadySeen: true,
+      forceReplay: true,
+      inGameScreen: false,
+      isAndroid: false,
+    }),
+    true,
+  );
+});
+
+test('dimensional cinematic timeline progresses classic-hold -> suction -> emerge -> settle -> done and honors reduced motion', async () => {
+  const {
+    evaluateCinematicFrame,
+    HALL_CINEMATIC_DURATION_MS,
+    HALL_CINEMATIC_REDUCED_DURATION_MS,
+  } = await import(pathToFileURL(path.resolve('src/lib/hall-event/intro-cinematic.ts')).href);
+
+  // Phase 1: Classic layout visible and intact before suction
+  const p1 = evaluateCinematicFrame(120, false);
+  assert.equal(p1.phase, 'classic-hold');
+  assert.equal(p1.showClassic, true);
+  assert.equal(p1.showHall, false);
+  assert.equal(p1.classicOpacity, 1);
+
+  // Phase 2: Classic layout rotates, shrinks, and gets pulled into vortex
+  const p2 = evaluateCinematicFrame(1750, false);
+  assert.equal(p2.phase, 'suction');
+  assert.equal(p2.showClassic, true);
+  assert.equal(p2.showHall, false);
+  assert.ok(p2.classicScale < 0.85, `Expected classicScale < 0.85, got ${p2.classicScale}`);
+  assert.ok(p2.classicRotateDeg < -60, `Expected negative spiral rotation, got ${p2.classicRotateDeg}`);
+  assert.ok(p2.vortexAlpha > 0.9);
+
+  // Phase 3: Classic gone, Medieval Hall emerges from center with title flash
+  const p3 = evaluateCinematicFrame(2900, false);
+  assert.equal(p3.phase, 'emerge');
+  assert.equal(p3.showClassic, false);
+  assert.equal(p3.showHall, true);
+  assert.ok(p3.hallOpacity > 0.5);
+  assert.ok(p3.hallScale > 0.4);
+  assert.ok(p3.titleAlpha > 0.2);
+
+  // Done: Hall 100% settled, classic hidden, vortex gone
+  const done = evaluateCinematicFrame(HALL_CINEMATIC_DURATION_MS + 100, false);
+  assert.equal(done.phase, 'done');
+  assert.equal(done.showClassic, false);
+  assert.equal(done.showHall, true);
+  assert.equal(done.hallScale, 1);
+  assert.equal(done.hallOpacity, 1);
+  assert.equal(done.vortexAlpha, 0);
+
+  // Reduced motion: zero rotation or shake, fast completion
+  const redMid = evaluateCinematicFrame(420, true);
+  assert.equal(redMid.classicRotateDeg, 0);
+  assert.equal(redMid.classicShakeX, 0);
+  assert.equal(redMid.hallRotateDeg, 0);
+  const redDone = evaluateCinematicFrame(HALL_CINEMATIC_REDUCED_DURATION_MS + 10, true);
+  assert.equal(redDone.phase, 'done');
+});
+

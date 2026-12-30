@@ -37,6 +37,7 @@ export interface NetworkFeatures {
   readonly independentTextChannels: boolean;
   readonly independentGameVoice: boolean;
   readonly gameActivity: boolean;
+  readonly hallEvent?: boolean;
 }
 
 export interface NetworkSnapshot {

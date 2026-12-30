@@ -474,6 +474,10 @@ export function createNetworkClient({
     get gameActivitySupported() {
       return state.getSnapshot().features.gameActivity;
     },
+    sendHallState: (payload: Record<string, unknown>) =>
+      state.getSnapshot().features.hallEvent === true && send('hall-state', payload),
+    requestHallSnapshot: () =>
+      state.getSnapshot().features.hallEvent === true && send('hall-request'),
     requestRooms: () => send('list-rooms'),
     setReady: (r: boolean) => send('ready', { ready: !!r }),
     startRoom: () => send('start-room'),
