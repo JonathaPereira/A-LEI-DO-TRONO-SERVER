@@ -106,6 +106,7 @@ test(
       await context.addInitScript((base) => {
         window.TRONO_BACKEND_URL = base;
         localStorage.setItem('tronoMusicEnabled', '0');
+        localStorage.setItem('mnHallEvent2027Mode', 'classic');
       }, fixture.base);
       page = await context.newPage();
       page.setDefaultTimeout(5000);

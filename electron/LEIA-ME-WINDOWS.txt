@@ -1,3 +1,10 @@
+M&N · A Lei do Trono — Windows & Android 3.2.3
+
+Novidades 3.2.3:
+- Evento Temporário de Ano Novo · Salão Principal 2027 (PC): espaço medieval 2.5D interativo com mesa de madeira adaptativa (expande automaticamente 4 → 6 → 8 → 10 lugares conforme a chamada cresce), voz aberta por proximidade (sem push-to-talk), 3 TVs ao vivo com janela reduzida arrastável e redimensionável na diagonal + Tela Cheia, Bancada de Configurações com engrenagens, Mural #Geral e Sala de Jogos Multiplayer com acesso direto pela tecla E.
+- Cinemática Dimensional de boas-vindas: na primeira abertura após atualizar no PC, o layout clássico real é sugado para o portal dimensional revelando o Salão 2027 (com opção ✦ Portal para rever e alternância reversível Clássico ↔ Salão 2027 a qualquer momento; Android segue preservado).
+- Criador de Personagem humanizado 100% privado: prévia dupla (rosto 3× e corpo inteiro), altura, porte físico, 12 cortes de cabelo com degradê, barbas, óculos e trajes sincronizados ao vivo na sala.
+
 M&N · A Lei do Trono — Windows & Android 3.2.2
 
 Novidades 3.2.2:

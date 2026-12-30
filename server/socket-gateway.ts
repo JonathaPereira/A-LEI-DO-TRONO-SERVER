@@ -23,6 +23,7 @@ import type { createCommunity } from './community';
 import type { createCommunityManagement } from './community-management';
 import type { createChatService } from './chat-service';
 import type { createVoiceSoundboard } from './voice-soundboard';
+import type { createHallEventService } from './hall-event-service';
 import type { PresenceStatus } from '../src/types/domain';
 import type { RealtimeSfuManager } from './realtime-sfu';
 import type { RemotePc } from './remote-pc';
@@ -70,6 +71,7 @@ interface Options {
   communityManagement: ReturnType<typeof createCommunityManagement>;
   chat: ReturnType<typeof createChatService>;
   soundboard: ReturnType<typeof createVoiceSoundboard>;
+  hallEvent?: ReturnType<typeof createHallEventService>;
   sfu: RealtimeSfuManager;
   version: string;
   authTimeoutMs?: number;
@@ -93,6 +95,7 @@ export function createSocketGateway({
   communityManagement,
   chat,
   soundboard,
+  hallEvent,
   sfu: realtimeSfu,
   version: VERSION,
   authTimeoutMs = 0,
@@ -617,6 +620,12 @@ export function createSocketGateway({
             send(ws, { type: 'game-state', state: throneService.privateState(room, p.seat) });
           break;
         }
+        case 'hall-state':
+          hallEvent?.handleState(ws, message);
+          break;
+        case 'hall-request':
+          hallEvent?.sendSnapshot(ws);
+          break;
         case 'ping':
           send(ws, { type: 'pong', at: Date.now() });
           break;
@@ -637,6 +646,7 @@ export function createSocketGateway({
       loveLetterService.disconnect(ws);
       similoService.disconnect(ws);
       ticketToRideService.disconnect(ws);
+      hallEvent?.disconnect(ws);
       community.note(ws);
       const identityExpiry = ws.account?.expiresAt ?? ws.guest?.expiresAt ?? 0;
       if (
@@ -695,6 +705,7 @@ export function createSocketGateway({
           loveLetterService.disconnect(ws);
           similoService.disconnect(ws);
           ticketToRideService.disconnect(ws);
+          hallEvent?.disconnect(ws);
           forget(ws);
           ws.account = null;
           ws.identityScope.abort();
@@ -716,6 +727,7 @@ export function createSocketGateway({
       loveLetterService.updateAccount(account);
       similoService.updateAccount(account);
       ticketToRideService.updateAccount(account);
+      hallEvent?.updateAccount(account);
       for (const ws of allConnections())
         if (ws.account?.id === account.id) {
           ws.account = { ...ws.account, ...account };

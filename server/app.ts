@@ -19,6 +19,7 @@ import { createCommunityManagement } from './community-management.ts';
 import { permissions } from './roles.ts';
 import { createChatService } from './chat-service.ts';
 import { createVoiceSoundboard } from './voice-soundboard.ts';
+import { createHallEventService } from './hall-event-service.ts';
 import { createThroneService } from './throne-service.ts';
 import {
   createChannelRooms,
@@ -294,6 +295,8 @@ export function createApplication({
   app.get('/realtime/status', (_req, res) => res.json(realtimeSfu.statusPayload()));
   app.get('/rooms', (_req, res) => res.json({ rooms: channels.safeRooms() }));
 
+  const hallEvent = createHallEventService({ wss, send });
+
   const gateway = createSocketGateway({
     wss,
     auth: accountAuth,
@@ -310,6 +313,7 @@ export function createApplication({
     communityManagement,
     chat,
     soundboard,
+    hallEvent,
     sfu: realtimeSfu,
     version: VERSION,
   });

@@ -41,6 +41,7 @@ export const NO_NETWORK_FEATURES: NetworkFeatures = Object.freeze({
   independentTextChannels: false,
   independentGameVoice: false,
   gameActivity: false,
+  hallEvent: false,
 });
 
 function readFeatures(value: unknown): NetworkFeatures {
@@ -69,6 +70,7 @@ function readFeatures(value: unknown): NetworkFeatures {
     independentTextChannels: value.independentTextChannels === true,
     independentGameVoice: value.independentGameVoice === true,
     gameActivity: value.gameActivity === true,
+    hallEvent: value.hallEvent === true,
   });
 }
 
