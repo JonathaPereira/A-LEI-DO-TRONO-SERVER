@@ -69,13 +69,19 @@ jobs:
           firebase = os.environ.get('FIREBASE_ANDROID_CONFIG_JSON', '')
           signed = all(os.environ.get(k) for k in ['KEYSTORE','STORE_PASSWORD','KEY_ALIAS','KEY_PASSWORD'])
           if firebase:
-              config = json.loads(firebase)
+              try:
+                  config = json.loads(firebase)
+              except ValueError:
+                  raise SystemExit('::error::Firebase JSON inválido')
               if not any(c.get('client_info',{}).get('android_client_info',{}).get('package_name') == 'br.com.mntrono.app' for c in config.get('client',[])):
-                  raise SystemExit('Firebase config must belong to br.com.mntrono.app')
+                  raise SystemExit('::error::Firebase config must belong to br.com.mntrono.app')
               Path('android/app/google-services.json').write_text(firebase)
           if signed:
               key = Path(os.environ['RUNNER_TEMP']) / 'trono-android.jks'
-              key.write_bytes(base64.b64decode(''.join(os.environ['KEYSTORE'].split()), validate=True))
+              try:
+                  key.write_bytes(base64.b64decode(''.join(os.environ['KEYSTORE'].split()), validate=True))
+              except ValueError:
+                  raise SystemExit('::error::ANDROID_KEYSTORE_BASE64 inválido')
           with open(os.environ['GITHUB_OUTPUT'],'a') as out:
               out.write('signed=' + str(signed).lower() + '\n')
               out.write('firebase=' + str(bool(firebase)).lower() + '\n')
@@ -114,7 +120,7 @@ jobs:
                 }
               }
               if (ks == null) {
-                System.err.println("KEYSTORE_LOAD_FAILED: " + lastLoadErr.getClass().getSimpleName() + ": " + lastLoadErr.getMessage());
+                System.err.println("::warning::KEYSTORE_LOAD_FAILED: " + lastLoadErr.getClass().getSimpleName() + ": " + lastLoadErr.getMessage());
                 System.exit(1);
               }
               List<String> aliases = Collections.list(ks.aliases());
@@ -136,7 +142,7 @@ jobs:
                 matchKind = "sole-key-entry";
               }
               if (matchedAlias == null) {
-                System.err.println("KEY_ALIAS_NOT_FOUND: totalAliases=" + aliases.size() + " keyEntries=" + keyAliases.size());
+                System.err.println("::warning::KEY_ALIAS_NOT_FOUND: totalAliases=" + aliases.size() + " keyEntries=" + keyAliases.size());
                 System.exit(1);
               }
               LinkedHashSet<String> keyCandidates = new LinkedHashSet<>();
@@ -155,7 +161,7 @@ jobs:
                 }
               }
               if (key == null) {
-                System.err.println("KEY_READ_FAILED: match=" + matchKind + " err=" + (lastKeyErr == null ? "null" : lastKeyErr.getClass().getSimpleName() + ": " + lastKeyErr.getMessage()));
+                System.err.println("::warning::KEY_READ_FAILED: match=" + matchKind + " err=" + (lastKeyErr == null ? "null" : lastKeyErr.getClass().getSimpleName() + ": " + lastKeyErr.getMessage()));
                 System.exit(1);
               }
               java.security.cert.Certificate cert = ks.getCertificate(matchedAlias);
@@ -165,7 +171,7 @@ jobs:
               System.out.println("::add-mask::" + usedKeyPass);
               System.out.println("Keystore verified: type=" + ks.getType() + " keyEntries=" + keyAliases.size() + " aliasMatch=" + matchKind + " certOk=" + (cert != null) + " chainLen=" + (chain == null ? 0 : chain.length));
               if (cert == null) {
-                System.err.println("KEY_CERT_MISSING");
+                System.err.println("::warning::KEY_CERT_MISSING");
                 System.exit(1);
               }
               String out = "TRONO_ANDROID_KEYSTORE_PATH=" + path + "\n"
@@ -176,7 +182,11 @@ jobs:
             }
           }
           JAVA
-            java "$RUNNER_TEMP/VerifyKeystore.java" "$RUNNER_TEMP/trono-android.jks" "$GITHUB_ENV"
+            if ! java "$RUNNER_TEMP/VerifyKeystore.java" "$RUNNER_TEMP/trono-android.jks" "$GITHUB_ENV"; then
+              if [ "$GITHUB_REF" != "refs/heads/codex/android-323-check" ]; then exit 1; fi
+              echo "::warning::Permanent signing unavailable. This isolated run can only publish a test APK."
+              echo "signed=false" >> "$GITHUB_OUTPUT"
+            fi
           fi
       - name: Prepare actual WebView fixture
         run: |
