@@ -76,12 +76,108 @@ jobs:
           if signed:
               key = Path(os.environ['RUNNER_TEMP']) / 'trono-android.jks'
               key.write_bytes(base64.b64decode(''.join(os.environ['KEYSTORE'].split()), validate=True))
-              with open(os.environ['GITHUB_ENV'],'a') as env:
-                  env.write('TRONO_ANDROID_KEYSTORE_PATH=' + str(key) + '\n')
           with open(os.environ['GITHUB_OUTPUT'],'a') as out:
               out.write('signed=' + str(signed).lower() + '\n')
               out.write('firebase=' + str(bool(firebase)).lower() + '\n')
           PY
+          if [ -f "$RUNNER_TEMP/trono-android.jks" ]; then
+            cat > "$RUNNER_TEMP/VerifyKeystore.java" <<'JAVA'
+          import java.io.*;
+          import java.nio.file.*;
+          import java.security.*;
+          import java.util.*;
+
+          public class VerifyKeystore {
+            public static void main(String[] args) throws Exception {
+              String path = args[0];
+              String envFile = args[1];
+              String rawStorePass = System.getenv("STORE_PASSWORD");
+              String rawKeyPass = System.getenv("KEY_PASSWORD");
+              String rawAlias = System.getenv("KEY_ALIAS");
+              List<String> storeCandidates = new ArrayList<>();
+              storeCandidates.add(rawStorePass);
+              if (!rawStorePass.equals(rawStorePass.trim())) storeCandidates.add(rawStorePass.trim());
+              KeyStore ks = null;
+              String usedStorePass = null;
+              Exception lastLoadErr = null;
+              for (String sp : storeCandidates) {
+                try {
+                  KeyStore attempt = KeyStore.getInstance(KeyStore.getDefaultType());
+                  try (InputStream in = Files.newInputStream(Path.of(path))) {
+                    attempt.load(in, sp.toCharArray());
+                  }
+                  ks = attempt;
+                  usedStorePass = sp;
+                  break;
+                } catch (Exception e) {
+                  lastLoadErr = e;
+                }
+              }
+              if (ks == null) {
+                System.err.println("KEYSTORE_LOAD_FAILED: " + lastLoadErr.getClass().getSimpleName() + ": " + lastLoadErr.getMessage());
+                System.exit(1);
+              }
+              List<String> aliases = Collections.list(ks.aliases());
+              List<String> keyAliases = new ArrayList<>();
+              for (String a : aliases) {
+                if (ks.isKeyEntry(a)) keyAliases.add(a);
+              }
+              String matchedAlias = null;
+              String matchKind = "none";
+              if (keyAliases.contains(rawAlias)) { matchedAlias = rawAlias; matchKind = "exact"; }
+              else if (keyAliases.contains(rawAlias.trim())) { matchedAlias = rawAlias.trim(); matchKind = "trimmed"; }
+              else {
+                for (String a : keyAliases) {
+                  if (a.equalsIgnoreCase(rawAlias.trim())) { matchedAlias = a; matchKind = "case-insensitive"; break; }
+                }
+              }
+              if (matchedAlias == null && keyAliases.size() == 1) {
+                matchedAlias = keyAliases.get(0);
+                matchKind = "sole-key-entry";
+              }
+              if (matchedAlias == null) {
+                System.err.println("KEY_ALIAS_NOT_FOUND: totalAliases=" + aliases.size() + " keyEntries=" + keyAliases.size());
+                System.exit(1);
+              }
+              LinkedHashSet<String> keyCandidates = new LinkedHashSet<>();
+              keyCandidates.add(rawKeyPass);
+              keyCandidates.add(rawKeyPass.trim());
+              keyCandidates.add(usedStorePass);
+              Key key = null;
+              String usedKeyPass = null;
+              Exception lastKeyErr = null;
+              for (String kp : keyCandidates) {
+                try {
+                  Key k = ks.getKey(matchedAlias, kp.toCharArray());
+                  if (k != null) { key = k; usedKeyPass = kp; break; }
+                } catch (Exception e) {
+                  lastKeyErr = e;
+                }
+              }
+              if (key == null) {
+                System.err.println("KEY_READ_FAILED: match=" + matchKind + " err=" + (lastKeyErr == null ? "null" : lastKeyErr.getClass().getSimpleName() + ": " + lastKeyErr.getMessage()));
+                System.exit(1);
+              }
+              java.security.cert.Certificate cert = ks.getCertificate(matchedAlias);
+              java.security.cert.Certificate[] chain = ks.getCertificateChain(matchedAlias);
+              System.out.println("::add-mask::" + matchedAlias);
+              System.out.println("::add-mask::" + usedStorePass);
+              System.out.println("::add-mask::" + usedKeyPass);
+              System.out.println("Keystore verified: type=" + ks.getType() + " keyEntries=" + keyAliases.size() + " aliasMatch=" + matchKind + " certOk=" + (cert != null) + " chainLen=" + (chain == null ? 0 : chain.length));
+              if (cert == null) {
+                System.err.println("KEY_CERT_MISSING");
+                System.exit(1);
+              }
+              String out = "TRONO_ANDROID_KEYSTORE_PATH=" + path + "\n"
+                  + "TRONO_ANDROID_STORE_PASSWORD=" + usedStorePass + "\n"
+                  + "TRONO_ANDROID_KEY_ALIAS=" + matchedAlias + "\n"
+                  + "TRONO_ANDROID_KEY_PASSWORD=" + usedKeyPass + "\n";
+              Files.writeString(Path.of(envFile), out, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            }
+          }
+          JAVA
+            java "$RUNNER_TEMP/VerifyKeystore.java" "$RUNNER_TEMP/trono-android.jks" "$GITHUB_ENV"
+          fi
       - name: Prepare actual WebView fixture
         run: |
           TRONO_ANDROID_TEST_BACKEND=http://127.0.0.1:10000 npm run android:sync
@@ -117,9 +213,6 @@ jobs:
       - name: Package production backend without test fixture
         id: package
         env:
-          TRONO_ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
-          TRONO_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          TRONO_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           SIGNED: ${{ steps.prepare.outputs.signed }}
         run: |
           npm run android:sync
