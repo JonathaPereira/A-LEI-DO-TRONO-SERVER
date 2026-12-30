@@ -1,56 +1,27 @@
-name: Keep Server & Supabase Awake
+name: Check 3.2.3 Hall availability
 on:
-  schedule:
-    - cron: '*/10 * * * *'
   workflow_dispatch:
-
 permissions: {}
-
-concurrency:
-  group: keepalive
-  cancel-in-progress: false
-
 jobs:
-  keepalive:
+  hall:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 2
     steps:
-      - name: Render HTTP
-        id: render
-        env:
-          RENDER_HEALTH_URL: ${{ vars.RENDER_HEALTH_URL }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify public welcome advertises hallEvent
         run: |
-          set -euo pipefail
-          target="${RENDER_HEALTH_URL:-https://a-lei-do-trono-server.onrender.com/health?keepalive=1}"
-          curl --fail --silent --show-error --location --retry 2 --retry-delay 5 --retry-all-errors --max-time 45 \
-            --write-out 'Render HTTP %{http_code} / %{time_total}s\n' --output "$RUNNER_TEMP/health.json" "$target"
-          jq -e '.ok == true' "$RUNNER_TEMP/health.json"
-          jq '{version, uptime}' "$RUNNER_TEMP/health.json"
-      - name: Cloudflare SFU and TURN credentials
-        if: steps.render.outcome == 'success'
-        run: |
-          set -euo pipefail
-          file="$RUNNER_TEMP/health.json"
-          jq '.realtime | {configured, enabled, hardBlocked, turnEnabled, turnConfigured, turnCredentials}' "$file"
-          jq -e '.realtime | (.enabled != true or (.configured and (.hardBlocked != true))) and
-            (.turnEnabled != true or (.turnConfigured and .turnCredentials != "failed" and .turnCredentials != "expired"))' "$file"
-          if ! jq -e '.realtime.turnCredentials == "ready"' "$file" >/dev/null; then
-            echo "::warning::TURN sem credenciais confirmadas nesta verificação"
-          fi
-      - name: Supabase via Render
-        if: always() && steps.render.outcome == 'success'
-        run: jq -e '.auth.configured != true or .keepalive.ok == true' "$RUNNER_TEMP/health.json"
-      - name: Supabase Auth
-        if: always()
-        env:
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: |
-          set -euo pipefail
-          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
-            echo "::notice::Verificação direta do Supabase sem configuração"
-            exit 0
-          fi
-          curl --fail --silent --show-error --retry 2 --retry-delay 3 --max-time 20 \
-            -H "apikey: ${SUPABASE_ANON_KEY}" --output /dev/null --write-out 'Supabase HTTP %{http_code} / %{time_total}s\n' \
-            "${SUPABASE_URL%/}/auth/v1/settings"
+          node <<'JS'
+          const ws = new WebSocket('wss://a-lei-do-trono-server.onrender.com/ws');
+          const timeout = setTimeout(() => { console.error('::error::No welcome in 60 seconds'); process.exit(1); }, 60000);
+          ws.onerror = () => { console.error('::error::Socket connection failed'); process.exit(1); };
+          ws.onmessage = ({data}) => {
+            const msg = JSON.parse(data);
+            if (msg.type !== 'welcome') return;
+            clearTimeout(timeout);
+            if (msg.features?.hallEvent === true) console.log('::notice::Salão ativo no WebSocket');
+            else { console.error('::error::Salão ausente no WebSocket'); process.exitCode = 1; }
+            ws.close();
+          };
+          JS
