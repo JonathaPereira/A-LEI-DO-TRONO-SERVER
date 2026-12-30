@@ -33,9 +33,18 @@ async function exerciseAtalaia({ app, page }) {
     { exportRoot },
   );
   await page.locator('#gamesScreen [data-game=atalaia]').click();
-  const opened = app.waitForEvent('window');
-  await page.getByRole('button', { name: 'Jogar Atalaia', exact: true }).click();
-  const game = await opened;
+  // The library now opens the bundled player inside the main window.
+  const screen = page.locator('#atalaiaScreen');
+  const player = screen.frameLocator('#atalaiaFrame');
+  await expect(player.locator('#startRunBtn')).toBeVisible();
+  await screen.getByRole('button', { name: 'Tela cheia', exact: true }).click();
+  await screen.getByRole('button', { name: 'Sair da tela cheia', exact: true }).click();
+
+  // Exercise the separate native launcher and its isolation contract as well.
+  const [game] = await Promise.all([
+    app.waitForEvent('window', { timeout: 30000 }),
+    page.evaluate(() => window.TronoDesktop.openAtalaia()),
+  ]);
   await game.waitForURL(url, { waitUntil: 'load', timeout: 60000 });
   await expect(game.locator('canvas')).toBeVisible();
   try {
