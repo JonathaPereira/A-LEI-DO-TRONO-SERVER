@@ -9,7 +9,45 @@
  * - Clean dispose() releasing GPU/WebGL resources on unmount or mode switch.
  */
 
-import * as THREE from 'three';
+import {
+  ACESFilmicToneMapping,
+  AmbientLight,
+  Box3,
+  BoxGeometry,
+  CanvasTexture,
+  CircleGeometry,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  DirectionalLight,
+  DoubleSide,
+  FogExp2,
+  Group,
+  HemisphereLight,
+  LinearFilter,
+  Material,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  Object3D,
+  PCFSoftShadowMap,
+  PMREMGenerator,
+  PerspectiveCamera,
+  Plane,
+  PlaneGeometry,
+  PointLight,
+  Raycaster,
+  RepeatWrapping,
+  RingGeometry,
+  SRGBColorSpace,
+  Scene,
+  SphereGeometry,
+  TextureLoader,
+  TorusGeometry,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
@@ -45,12 +83,12 @@ export function world3DTo2D(x: number, z: number): { x: number; y: number } {
 }
 
 interface AvatarSpriteEntry {
-  readonly group: THREE.Group;
-  readonly plane: THREE.Mesh;
-  readonly ring: THREE.Mesh;
+  readonly group: Group;
+  readonly plane: Mesh;
+  readonly ring: Mesh;
   readonly canvas: HTMLCanvasElement;
   readonly ctx: CanvasRenderingContext2D;
-  readonly texture: THREE.CanvasTexture;
+  readonly texture: CanvasTexture;
   lastKey: string;
   lastRedrawTime: number;
 }
@@ -77,7 +115,7 @@ export interface HybridHallEngine {
   dispose(): void;
 }
 
-function makeRugTexture(): THREE.CanvasTexture {
+function makeRugTexture(): CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 320;
@@ -134,12 +172,12 @@ function makeRugTexture(): THREE.CanvasTexture {
     g.ellipse(256, 160, 126, 72, 0, 0, Math.PI * 2);
     g.stroke();
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
   return tex;
 }
 
-function makeBannerTexture(): THREE.CanvasTexture {
+function makeBannerTexture(): CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 256;
@@ -158,12 +196,12 @@ function makeBannerTexture(): THREE.CanvasTexture {
     g.fillStyle = '#a7f3d0';
     g.fillText('CORTE 2027', 64, 152);
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
   return tex;
 }
 
-function makeGameLabelTexture(title: string, sub: string): THREE.CanvasTexture {
+function makeGameLabelTexture(title: string, sub: string): CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 96;
@@ -183,8 +221,8 @@ function makeGameLabelTexture(title: string, sub: string): THREE.CanvasTexture {
     g.font = '600 14px Inter, system-ui, sans-serif';
     g.fillText(sub, 128, 70);
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
   return tex;
 }
 
@@ -328,20 +366,20 @@ function drawHybridAvatarCanvas(
   }
 }
 
-function normalizeGltfModel(src: THREE.Object3D, targetHeight: number): THREE.Group {
+function normalizeGltfModel(src: Object3D, targetHeight: number): Group {
   const clone = src.clone(true);
-  const box = new THREE.Box3().setFromObject(clone);
-  const size = new THREE.Vector3();
+  const box = new Box3().setFromObject(clone);
+  const size = new Vector3();
   box.getSize(size);
   const s = targetHeight / Math.max(0.001, size.y);
   clone.scale.setScalar(s);
-  const box2 = new THREE.Box3().setFromObject(clone);
-  const center = new THREE.Vector3();
+  const box2 = new Box3().setFromObject(clone);
+  const center = new Vector3();
   box2.getCenter(center);
   clone.position.x -= center.x;
   clone.position.z -= center.z;
   clone.position.y -= box2.min.y;
-  const wrap = new THREE.Group();
+  const wrap = new Group();
   wrap.add(clone);
   return wrap;
 }
@@ -362,9 +400,9 @@ function isSoftwareWebGL(gl: WebGLRenderingContext | WebGL2RenderingContext): bo
 }
 
 export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEngine | null {
-  let renderer: THREE.WebGLRenderer;
+  let renderer: WebGLRenderer;
   try {
-    renderer = new THREE.WebGLRenderer({
+    renderer = new WebGLRenderer({
       canvas,
       antialias: true,
       powerPreference: 'high-performance',
@@ -380,28 +418,28 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
   let disposed = false;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.type = PCFSoftShadowMap;
+  renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b100d);
-  scene.fog = new THREE.FogExp2(0x0b100d, 0.014);
+  const scene = new Scene();
+  scene.background = new Color(0x0b100d);
+  scene.fog = new FogExp2(0x0b100d, 0.014);
 
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  const pmrem = new PMREMGenerator(renderer);
   const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
   scene.environment = envTarget.texture;
   scene.environmentIntensity = 0.55;
 
-  const camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 120);
+  const camera = new PerspectiveCamera(36, 16 / 9, 0.1, 120);
   camera.position.set(0, 10.6, 15.8);
 
   const orbit = { theta: 0, phi: 0.92, radius: 18.5, targetX: 0 };
 
   // Lighting
-  scene.add(new THREE.AmbientLight(0xffe7c2, 0.5));
-  scene.add(new THREE.HemisphereLight(0xffe7c2, 0x2a1f16, 0.85));
-  const keyLight = new THREE.DirectionalLight(0xffe2b3, 1.75);
+  scene.add(new AmbientLight(0xffe7c2, 0.5));
+  scene.add(new HemisphereLight(0xffe7c2, 0x2a1f16, 0.85));
+  const keyLight = new DirectionalLight(0xffe2b3, 1.75);
   keyLight.position.set(-7, 16, 11);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024);
@@ -412,123 +450,123 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
   keyLight.shadow.bias = -0.0005;
   scene.add(keyLight);
 
-  const fireLight = new THREE.PointLight(0xff7b29, 8.2, 18, 1.4);
+  const fireLight = new PointLight(0xff7b29, 8.2, 18, 1.4);
   fireLight.position.set(0, 1.5, -4.5);
   scene.add(fireLight);
 
-  const gamesLight = new THREE.PointLight(0x4ade80, 3.4, 18, 1.4);
+  const gamesLight = new PointLight(0x4ade80, 3.4, 18, 1.4);
   gamesLight.position.set(17.5, 5.2, 0);
   scene.add(gamesLight);
 
   // PBR Textures from public/hall-3d/tex/
-  const texLoader = new THREE.TextureLoader();
+  const texLoader = new TextureLoader();
   const loadPbr = (url: string, repX: number, repY: number, srgb: boolean) => {
     const tex = texLoader.load(url);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.wrapS = tex.wrapT = RepeatWrapping;
     tex.repeat.set(repX, repY);
-    if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+    if (srgb) tex.colorSpace = SRGBColorSpace;
     return tex;
   };
 
-  const floorMat = new THREE.MeshStandardMaterial({
+  const floorMat = new MeshStandardMaterial({
     map: loadPbr('./hall-3d/tex/floor_Diffuse.jpg', 7, 3.2, true),
     normalMap: loadPbr('./hall-3d/tex/floor_nor_gl.jpg', 7, 3.2, false),
     roughnessMap: loadPbr('./hall-3d/tex/floor_Rough.jpg', 7, 3.2, false),
     roughness: 0.82,
     metalness: 0.05,
   });
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(38, 0.4, 14), floorMat);
+  const floor = new Mesh(new BoxGeometry(38, 0.4, 14), floorMat);
   floor.position.set(8.8, -0.2, 0);
   floor.receiveShadow = true;
   scene.add(floor);
 
-  const wallMat = new THREE.MeshStandardMaterial({
+  const wallMat = new MeshStandardMaterial({
     map: loadPbr('./hall-3d/tex/wall_Diffuse.jpg', 7, 1.6, true),
     normalMap: loadPbr('./hall-3d/tex/wall_nor_gl.jpg', 7, 1.6, false),
     roughnessMap: loadPbr('./hall-3d/tex/wall_Rough.jpg', 7, 1.6, false),
     roughness: 0.9,
   });
-  const backWall = new THREE.Mesh(new THREE.BoxGeometry(38, 6.4, 0.6), wallMat);
+  const backWall = new Mesh(new BoxGeometry(38, 6.4, 0.6), wallMat);
   backWall.position.set(8.8, 3.2, -6.5);
   backWall.receiveShadow = true;
   scene.add(backWall);
 
-  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6.4, 14), wallMat);
+  const leftWall = new Mesh(new BoxGeometry(0.6, 6.4, 14), wallMat);
   leftWall.position.set(-9.7, 3.2, 0);
   leftWall.receiveShadow = true;
   scene.add(leftWall);
 
   const divX3d = world2DTo3D(DIVIDER_X, 465).x;
   // Reinforced stone divider wall with proper non-stretched PBR brick tiling, heavy pillars & oak archway
-  const divWallMat = new THREE.MeshStandardMaterial({
+  const divWallMat = new MeshStandardMaterial({
     map: loadPbr('./hall-3d/tex/wall_Diffuse.jpg', 1.6, 1.8, true),
     normalMap: loadPbr('./hall-3d/tex/wall_nor_gl.jpg', 1.6, 1.8, false),
     roughnessMap: loadPbr('./hall-3d/tex/wall_Rough.jpg', 1.6, 1.8, false),
     roughness: 0.9,
   });
-  const trimStoneMat = new THREE.MeshStandardMaterial({
+  const trimStoneMat = new MeshStandardMaterial({
     color: 0x3b3530,
     roughness: 0.88,
     metalness: 0.06,
   });
-  const divBack = new THREE.Mesh(new THREE.BoxGeometry(0.9, 6.4, 5.1), divWallMat);
+  const divBack = new Mesh(new BoxGeometry(0.9, 6.4, 5.1), divWallMat);
   divBack.position.set(divX3d, 3.2, -4.05);
   divBack.castShadow = true;
   divBack.receiveShadow = true;
   scene.add(divBack);
-  const divFront = new THREE.Mesh(new THREE.BoxGeometry(0.9, 6.4, 4.7), divWallMat);
+  const divFront = new Mesh(new BoxGeometry(0.9, 6.4, 4.7), divWallMat);
   divFront.position.set(divX3d, 3.2, 4.45);
   divFront.castShadow = true;
   divFront.receiveShadow = true;
   scene.add(divFront);
-  const divTop = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.3, 4.1), divWallMat);
+  const divTop = new Mesh(new BoxGeometry(0.95, 2.3, 4.1), divWallMat);
   divTop.position.set(divX3d, 5.25, 0.3);
   divTop.castShadow = true;
   scene.add(divTop);
 
   // Heavy stone doorway pillars & oak header beam framing the passage to the Games Room
-  const darkWoodMat = new THREE.MeshStandardMaterial({
+  const darkWoodMat = new MeshStandardMaterial({
     color: 0x3b2415,
     roughness: 0.62,
     metalness: 0.08,
   });
-  const oakPbrMat = new THREE.MeshStandardMaterial({
+  const oakPbrMat = new MeshStandardMaterial({
     map: loadPbr('./hall-3d/tex/floor_Diffuse.jpg', 1.2, 1.2, true),
     normalMap: loadPbr('./hall-3d/tex/floor_nor_gl.jpg', 1.2, 1.2, false),
     color: 0x7c5436,
     roughness: 0.62,
     metalness: 0.06,
   });
-  const goldMat = new THREE.MeshStandardMaterial({
+  const goldMat = new MeshStandardMaterial({
     color: 0xd9b24c,
     roughness: 0.28,
     metalness: 0.85,
   });
-  const ironMat = new THREE.MeshStandardMaterial({
+  const ironMat = new MeshStandardMaterial({
     color: 0x1c2023,
     roughness: 0.45,
     metalness: 0.82,
   });
 
   for (const pz of [-1.55, 2.15]) {
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.15, 4.25, 0.65), trimStoneMat);
+    const pillar = new Mesh(new BoxGeometry(1.15, 4.25, 0.65), trimStoneMat);
     pillar.position.set(divX3d, 2.12, pz);
     pillar.castShadow = true;
     pillar.receiveShadow = true;
     scene.add(pillar);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.24, 0.78), darkWoodMat);
+    const cap = new Mesh(new BoxGeometry(1.3, 0.24, 0.78), darkWoodMat);
     cap.position.set(divX3d, 4.12, pz);
     scene.add(cap);
   }
-  const archBeam = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.34, 4.45), darkWoodMat);
+  const archBeam = new Mesh(new BoxGeometry(1.22, 0.34, 4.45), darkWoodMat);
   archBeam.position.set(divX3d, 4.22, 0.3);
   archBeam.castShadow = true;
   scene.add(archBeam);
 
   // Rug under main table (Royal Purple & Gold tapestry)
-  const rug = new THREE.Mesh(
-    new THREE.PlaneGeometry(11.2, 6.6),
-    new THREE.MeshStandardMaterial({ map: makeRugTexture(), roughness: 0.94 }),
+  const rug = new Mesh(
+    new PlaneGeometry(11.2, 6.6),
+    new MeshStandardMaterial({ map: makeRugTexture(), roughness: 0.94 }),
   );
   rug.rotation.x = -Math.PI / 2;
   rug.position.set(0, 0.015, 0.15);
@@ -536,7 +574,7 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
   scene.add(rug);
 
   // Sculpted Medieval Stone Fireplace (PBR masonry, hearth slab, side pillars, chimney, logs, iron grate & layered flames!)
-  const fpStoneMat = new THREE.MeshStandardMaterial({
+  const fpStoneMat = new MeshStandardMaterial({
     map: loadPbr('./hall-3d/tex/wall_Diffuse.jpg', 1.3, 1.1, true),
     normalMap: loadPbr('./hall-3d/tex/wall_nor_gl.jpg', 1.3, 1.1, false),
     roughnessMap: loadPbr('./hall-3d/tex/wall_Rough.jpg', 1.3, 1.1, false),
@@ -544,42 +582,42 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
     roughness: 0.92,
   });
   // Hearth floor slab
-  const fpHearth = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.22, 1.9), trimStoneMat);
+  const fpHearth = new Mesh(new BoxGeometry(4.2, 0.22, 1.9), trimStoneMat);
   fpHearth.position.set(0, 0.11, -5.65);
   fpHearth.receiveShadow = true;
   scene.add(fpHearth);
   // Left & Right heavy masonry piers
   for (const px of [-1.42, 1.42]) {
-    const pier = new THREE.Mesh(new THREE.BoxGeometry(0.96, 2.35, 1.35), fpStoneMat);
+    const pier = new Mesh(new BoxGeometry(0.96, 2.35, 1.35), fpStoneMat);
     pier.position.set(px, 1.3, -5.8);
     pier.castShadow = true;
     pier.receiveShadow = true;
     scene.add(pier);
   }
   // Upper stone lintel + chimney breast rising to ceiling
-  const fpLintel = new THREE.Mesh(new THREE.BoxGeometry(3.82, 0.72, 1.4), fpStoneMat);
+  const fpLintel = new Mesh(new BoxGeometry(3.82, 0.72, 1.4), fpStoneMat);
   fpLintel.position.set(0, 2.2, -5.78);
   fpLintel.castShadow = true;
   scene.add(fpLintel);
-  const fpChimney = new THREE.Mesh(new THREE.BoxGeometry(2.5, 3.8, 1.05), fpStoneMat);
+  const fpChimney = new Mesh(new BoxGeometry(2.5, 3.8, 1.05), fpStoneMat);
   fpChimney.position.set(0, 4.5, -5.92);
   fpChimney.castShadow = true;
   scene.add(fpChimney);
   // Thick carved oak mantel shelf
-  const fpMantel = new THREE.Mesh(new THREE.BoxGeometry(4.15, 0.24, 1.58), oakPbrMat);
+  const fpMantel = new Mesh(new BoxGeometry(4.15, 0.24, 1.58), oakPbrMat);
   fpMantel.position.set(0, 2.62, -5.72);
   fpMantel.castShadow = true;
   scene.add(fpMantel);
   // Deep soot-dark firebox + glowing ember bed
-  const fireBack = new THREE.Mesh(
-    new THREE.BoxGeometry(1.9, 1.68, 0.45),
-    new THREE.MeshStandardMaterial({ color: 0x0e0907, roughness: 0.96 }),
+  const fireBack = new Mesh(
+    new BoxGeometry(1.9, 1.68, 0.45),
+    new MeshStandardMaterial({ color: 0x0e0907, roughness: 0.96 }),
   );
   fireBack.position.set(0, 1.02, -6.15);
   scene.add(fireBack);
-  const emberBed = new THREE.Mesh(
-    new THREE.BoxGeometry(1.65, 0.16, 0.72),
-    new THREE.MeshStandardMaterial({
+  const emberBed = new Mesh(
+    new BoxGeometry(1.65, 0.16, 0.72),
+    new MeshStandardMaterial({
       color: 0x260b04,
       emissive: 0xd9480f,
       emissiveIntensity: 1.55,
@@ -589,34 +627,34 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
   emberBed.position.set(0, 0.26, -5.68);
   scene.add(emberBed);
   // Crossed 3D firewood logs
-  const logMat = new THREE.MeshStandardMaterial({ color: 0x361e10, roughness: 0.92 });
+  const logMat = new MeshStandardMaterial({ color: 0x361e10, roughness: 0.92 });
   for (const [lx, ry, rz] of [
     [-0.18, 0.45, 0.18],
     [0.2, -0.5, -0.15],
     [0, 0.08, 0.05],
   ] as const) {
-    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 1.25, 8), logMat);
+    const log = new Mesh(new CylinderGeometry(0.11, 0.12, 1.25, 8), logMat);
     log.rotation.set(Math.PI / 2, ry, Math.PI / 2 + rz);
     log.position.set(lx, 0.44, -5.62);
     scene.add(log);
   }
   // Wrought-iron fire grate bars
   for (let gx = -0.68; gx <= 0.69; gx += 0.34) {
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.56, 6), ironMat);
+    const bar = new Mesh(new CylinderGeometry(0.028, 0.028, 0.56, 6), ironMat);
     bar.position.set(gx, 0.5, -5.24);
     scene.add(bar);
   }
-  const grateRail = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.05, 0.05), ironMat);
+  const grateRail = new Mesh(new BoxGeometry(1.56, 0.05, 0.05), ironMat);
   grateRail.position.set(0, 0.72, -5.24);
   scene.add(grateRail);
 
   // Layered flickering flames (outer orange + inner golden core)
-  const flames: THREE.Mesh[] = [];
+  const flames: Mesh[] = [];
   for (let i = 0; i < 6; i++) {
     const isCore = i >= 3;
-    const f = new THREE.Mesh(
-      new THREE.ConeGeometry(isCore ? 0.14 : 0.24, isCore ? 0.62 : 0.98, 7),
-      new THREE.MeshBasicMaterial({ color: isCore ? 0xfef08a : i % 2 ? 0xf97316 : 0xf59e0b }),
+    const f = new Mesh(
+      new ConeGeometry(isCore ? 0.14 : 0.24, isCore ? 0.62 : 0.98, 7),
+      new MeshBasicMaterial({ color: isCore ? 0xfef08a : i % 2 ? 0xf97316 : 0xf59e0b }),
     );
     f.position.set(((i % 3) - 1) * 0.32, isCore ? 0.68 : 0.78, isCore ? -5.54 : -5.62);
     scene.add(f);
@@ -624,25 +662,25 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
   }
 
   // Banners M&N
-  const bannerMat = new THREE.MeshStandardMaterial({ map: makeBannerTexture(), roughness: 0.78 });
+  const bannerMat = new MeshStandardMaterial({ map: makeBannerTexture(), roughness: 0.78 });
   for (const bx of [-5.2, 5.2]) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.5, 8), goldMat);
+    const pole = new Mesh(new CylinderGeometry(0.045, 0.045, 1.5, 8), goldMat);
     pole.rotation.z = Math.PI / 2;
     pole.position.set(bx, 5.05, -6.12);
     scene.add(pole);
-    const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.25, 2.35, 0.06), bannerMat);
+    const cloth = new Mesh(new BoxGeometry(1.25, 2.35, 0.06), bannerMat);
     cloth.position.set(bx, 3.85, -6.12);
     cloth.castShadow = true;
     scene.add(cloth);
   }
 
   // 3 Clickable Wall TVs
-  const tvHitMeshes: THREE.Mesh[] = [];
+  const tvHitMeshes: Mesh[] = [];
   const tvScreens: {
     readonly id: number;
     readonly canvas: HTMLCanvasElement;
     readonly ctx: CanvasRenderingContext2D;
-    readonly tex: THREE.CanvasTexture;
+    readonly tex: CanvasTexture;
     lastKey: string;
   }[] = [];
 
@@ -652,9 +690,9 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
     { id: 2, x: 3.2, y: 3.75, z: -6.08 },
   ];
   for (const spec of tvCoords) {
-    const frame = new THREE.Mesh(
-      new THREE.BoxGeometry(2.38, 1.42, 0.14),
-      new THREE.MeshStandardMaterial({ color: 0x161d19, roughness: 0.3, metalness: 0.7 }),
+    const frame = new Mesh(
+      new BoxGeometry(2.38, 1.42, 0.14),
+      new MeshStandardMaterial({ color: 0x161d19, roughness: 0.3, metalness: 0.7 }),
     );
     frame.position.set(spec.x, spec.y, spec.z);
     frame.castShadow = true;
@@ -664,12 +702,9 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
     c.width = 256;
     c.height = 144;
     const ctx = c.getContext('2d')!;
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const scr = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.16, 1.22),
-      new THREE.MeshBasicMaterial({ map: tex }),
-    );
+    const tex = new CanvasTexture(c);
+    tex.colorSpace = SRGBColorSpace;
+    const scr = new Mesh(new PlaneGeometry(2.16, 1.22), new MeshBasicMaterial({ map: tex }));
     scr.position.set(spec.x, spec.y, spec.z + 0.08);
     scr.userData = { tvId: spec.id };
     scene.add(scr);
@@ -678,22 +713,22 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
   }
 
   // Interactive stations hitboxes (Settings Workbench, Chat Mural, Mirror, 6 Games Tables)
-  const interactableMeshes: THREE.Mesh[] = [];
-  const gears: THREE.Mesh[] = [];
+  const interactableMeshes: Mesh[] = [];
+  const gears: Mesh[] = [];
 
   // Settings Steampunk Workbench (left wall — carved oak desk, tool backboard, brass gears)
   const settingsPos = world2DTo3D(145, 415);
-  const wbDesk = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.05, 3.1), oakPbrMat);
+  const wbDesk = new Mesh(new BoxGeometry(1.75, 1.05, 3.1), oakPbrMat);
   wbDesk.position.set(settingsPos.x, 0.52, settingsPos.z);
   wbDesk.castShadow = true;
   wbDesk.receiveShadow = true;
   wbDesk.userData = { interactableId: 'settings' };
   scene.add(wbDesk);
   interactableMeshes.push(wbDesk);
-  const wbTop = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.12, 3.25), darkWoodMat);
+  const wbTop = new Mesh(new BoxGeometry(1.92, 0.12, 3.25), darkWoodMat);
   wbTop.position.set(settingsPos.x, 1.08, settingsPos.z);
   scene.add(wbTop);
-  const wbBoard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.0, 2.95), darkWoodMat);
+  const wbBoard = new Mesh(new BoxGeometry(0.16, 2.0, 2.95), darkWoodMat);
   wbBoard.position.set(-9.28, 2.05, settingsPos.z);
   scene.add(wbBoard);
   for (const [gy, gz, gr] of [
@@ -701,7 +736,7 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
     [1.75, 0.25, 0.34],
     [2.35, 0.85, 0.26],
   ] as const) {
-    const g = new THREE.Mesh(new THREE.TorusGeometry(gr, 0.08, 10, 18), goldMat);
+    const g = new Mesh(new TorusGeometry(gr, 0.08, 10, 18), goldMat);
     g.rotation.y = Math.PI / 2;
     g.position.set(-9.12, gy, settingsPos.z + gz);
     scene.add(g);
@@ -710,14 +745,14 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
 
   // Chat Mural #Geral (upper-left — framed corkboard with pinned notes)
   const chatPos = world2DTo3D(185, 215);
-  const muralFrame = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.48, 0.12), darkWoodMat);
+  const muralFrame = new Mesh(new BoxGeometry(2.05, 1.48, 0.12), darkWoodMat);
   muralFrame.position.set(chatPos.x, 2.35, -6.12);
   muralFrame.userData = { interactableId: 'chat' };
   scene.add(muralFrame);
   interactableMeshes.push(muralFrame);
-  const muralCork = new THREE.Mesh(
-    new THREE.BoxGeometry(1.82, 1.24, 0.14),
-    new THREE.MeshStandardMaterial({ color: 0x7c5330, roughness: 0.9 }),
+  const muralCork = new Mesh(
+    new BoxGeometry(1.82, 1.24, 0.14),
+    new MeshStandardMaterial({ color: 0x7c5330, roughness: 0.9 }),
   );
   muralCork.position.set(chatPos.x, 2.35, -6.1);
   scene.add(muralCork);
@@ -727,9 +762,9 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
     [0.52, -0.15, 0xfecdd3],
     [-0.2, -0.25, 0xd9f99d],
   ] as const) {
-    const note = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.36, 0.42),
-      new THREE.MeshStandardMaterial({ color: col, roughness: 0.85 }),
+    const note = new Mesh(
+      new PlaneGeometry(0.36, 0.42),
+      new MeshStandardMaterial({ color: col, roughness: 0.85 }),
     );
     note.position.set(chatPos.x + nx, 2.35 + ny, -6.02);
     scene.add(note);
@@ -737,22 +772,22 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
 
   // Ornate Standing Mirror (upper-right — gold frame + reflective glass!)
   const mirrorPos = world2DTo3D(1085, 255);
-  const mirrorGrp = new THREE.Group();
+  const mirrorGrp = new Group();
   mirrorGrp.position.set(mirrorPos.x, 0, -5.55);
   mirrorGrp.rotation.y = -0.35;
-  const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.42, 2.55, 0.16), goldMat);
+  const mirrorFrame = new Mesh(new BoxGeometry(1.42, 2.55, 0.16), goldMat);
   mirrorFrame.position.y = 1.42;
   mirrorFrame.castShadow = true;
   mirrorFrame.userData = { interactableId: 'avatar' };
   mirrorGrp.add(mirrorFrame);
   interactableMeshes.push(mirrorFrame);
-  const mirrorGlass = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.14, 2.24),
-    new THREE.MeshStandardMaterial({ color: 0xcbe8f0, roughness: 0.06, metalness: 0.94 }),
+  const mirrorGlass = new Mesh(
+    new PlaneGeometry(1.14, 2.24),
+    new MeshStandardMaterial({ color: 0xcbe8f0, roughness: 0.06, metalness: 0.94 }),
   );
   mirrorGlass.position.set(0, 1.42, 0.09);
   mirrorGrp.add(mirrorGlass);
-  const mirrorStand = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.16, 0.55), darkWoodMat);
+  const mirrorStand = new Mesh(new BoxGeometry(1.5, 0.16, 0.55), darkWoodMat);
   mirrorStand.position.y = 0.08;
   mirrorGrp.add(mirrorStand);
   scene.add(mirrorGrp);
@@ -760,21 +795,21 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
   // Games Room Tables (6 multiplayer games)
   const gameColors = [0x1e5631, 0x7a1f3d, 0x1d4e89, 0x19647e, 0x6b2d75, 0x8c5319];
   const gameInteractables = HALL_INTERACTABLES.filter((o) => o.kind === 'game');
-  const gameTableAnchors: THREE.Group[] = [];
+  const gameTableAnchors: Group[] = [];
   gameInteractables.forEach((obj, idx) => {
     const pos = world2DTo3D(obj.x, obj.y);
-    const grp = new THREE.Group();
+    const grp = new Group();
     grp.position.set(pos.x, 0, pos.z);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.05, 0.98, 16), oakPbrMat);
+    const base = new Mesh(new CylinderGeometry(1.15, 1.05, 0.98, 16), oakPbrMat);
     base.position.y = 0.49;
     base.castShadow = true;
     base.userData = { interactableId: obj.id };
     grp.add(base);
     interactableMeshes.push(base);
 
-    const felt = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.02, 1.02, 0.05, 16),
-      new THREE.MeshStandardMaterial({
+    const felt = new Mesh(
+      new CylinderGeometry(1.02, 1.02, 0.05, 16),
+      new MeshStandardMaterial({
         color: gameColors[idx % gameColors.length],
         roughness: 0.85,
       }),
@@ -784,9 +819,9 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
     grp.add(felt);
     interactableMeshes.push(felt);
 
-    const sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.1, 0.78),
-      new THREE.MeshBasicMaterial({
+    const sign = new Mesh(
+      new PlaneGeometry(2.1, 0.78),
+      new MeshBasicMaterial({
         map: makeGameLabelTexture(obj.title, obj.subtitle),
         transparent: true,
       }),
@@ -798,72 +833,72 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
   });
 
   // Main Adaptive Banquet Table + Wide Plush Banquet Chairs
-  const tableHolder = new THREE.Group();
+  const tableHolder = new Group();
   tableHolder.position.set(0, 0, 0);
-  const fallbackTable = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.24, 2.0), oakPbrMat);
+  const fallbackTable = new Mesh(new BoxGeometry(4.6, 0.24, 2.0), oakPbrMat);
   fallbackTable.position.y = 1.0;
   fallbackTable.castShadow = true;
   tableHolder.add(fallbackTable);
   scene.add(tableHolder);
 
-  const chairsGroup = new THREE.Group();
+  const chairsGroup = new Group();
   scene.add(chairsGroup);
 
-  const velvetMat = new THREE.MeshStandardMaterial({
+  const velvetMat = new MeshStandardMaterial({
     color: 0x3b1f5e,
     roughness: 0.88,
     metalness: 0.05,
   });
 
-  function buildWideBanquetChair(): THREE.Group {
-    const ch = new THREE.Group();
+  function buildWideBanquetChair(): Group {
+    const ch = new Group();
     // 4 sturdy oak legs
     for (const lx of [-0.46, 0.46]) {
       for (const lz of [-0.4, 0.4]) {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.58, 0.11), darkWoodMat);
+        const leg = new Mesh(new BoxGeometry(0.11, 0.58, 0.11), darkWoodMat);
         leg.position.set(lx, 0.29, lz);
         leg.castShadow = true;
         ch.add(leg);
       }
     }
     // Wide solid oak seat frame + plush royal-purple cushion
-    const seatFrame = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.14, 0.96), oakPbrMat);
+    const seatFrame = new Mesh(new BoxGeometry(1.12, 0.14, 0.96), oakPbrMat);
     seatFrame.position.set(0, 0.6, 0);
     seatFrame.castShadow = true;
     seatFrame.receiveShadow = true;
     ch.add(seatFrame);
-    const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.11, 0.84), velvetMat);
+    const cushion = new Mesh(new BoxGeometry(0.98, 0.11, 0.84), velvetMat);
     cushion.position.set(0, 0.7, 0.02);
     ch.add(cushion);
 
     // Tall wide backrest with oak frame, velvet padding & gold finials
-    const backFrame = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.08, 0.14), oakPbrMat);
+    const backFrame = new Mesh(new BoxGeometry(1.12, 1.08, 0.14), oakPbrMat);
     backFrame.position.set(0, 1.16, -0.42);
     backFrame.castShadow = true;
     ch.add(backFrame);
-    const backPad = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.82, 0.16), velvetMat);
+    const backPad = new Mesh(new BoxGeometry(0.88, 0.82, 0.16), velvetMat);
     backPad.position.set(0, 1.16, -0.41);
     ch.add(backPad);
     for (const fx of [-0.52, 0.52]) {
-      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), goldMat);
+      const finial = new Mesh(new SphereGeometry(0.08, 10, 8), goldMat);
       finial.position.set(fx, 1.74, -0.42);
       ch.add(finial);
     }
 
     // Comfortable side armrests
     for (const ax of [-0.52, 0.52]) {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.82), darkWoodMat);
+      const arm = new Mesh(new BoxGeometry(0.11, 0.1, 0.82), darkWoodMat);
       arm.position.set(ax, 0.96, -0.02);
       arm.castShadow = true;
       ch.add(arm);
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.34, 0.09), darkWoodMat);
+      const post = new Mesh(new BoxGeometry(0.09, 0.34, 0.09), darkWoodMat);
       post.position.set(ax, 0.78, 0.32);
       ch.add(post);
     }
     return ch;
   }
 
-  let loadedTableModel: THREE.Group | null = null;
+  let loadedTableModel: Group | null = null;
   let lastRenderedTier: TableTier | null = null;
 
   const rebuildChairs = (tier: TableTier) => {
@@ -885,12 +920,12 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
   // Async load Poly Haven CC0 GLTF models (non-blocking!)
   const gltfLoader = new GLTFLoader();
   const loadGltf = (url: string) =>
-    new Promise<THREE.Group>((resolve, reject) => {
+    new Promise<Group>((resolve, reject) => {
       gltfLoader.load(
         url,
         (gltf) => {
           gltf.scene.traverse((o) => {
-            if ((o as THREE.Mesh).isMesh) {
+            if ((o as Mesh).isMesh) {
               o.castShadow = true;
               o.receiveShadow = true;
             }
@@ -934,7 +969,7 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
 
   // Dynamic Avatar Billboard Pool
   const avatarMap = new Map<string, AvatarSpriteEntry>();
-  const avatarsGroup = new THREE.Group();
+  const avatarsGroup = new Group();
   scene.add(avatarsGroup);
 
   const getOrCreateAvatar = (id: string): AvatarSpriteEntry => {
@@ -944,35 +979,35 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
     c.width = 256;
     c.height = 360;
     const ctx = c.getContext('2d')!;
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.minFilter = THREE.LinearFilter;
-    const mat = new THREE.MeshBasicMaterial({
+    const tex = new CanvasTexture(c);
+    tex.colorSpace = SRGBColorSpace;
+    tex.minFilter = LinearFilter;
+    const mat = new MeshBasicMaterial({
       map: tex,
       transparent: true,
       alphaTest: 0.1,
-      side: THREE.DoubleSide,
+      side: DoubleSide,
     });
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 2.6), mat);
+    const plane = new Mesh(new PlaneGeometry(1.85, 2.6), mat);
     plane.position.y = 1.26;
-    const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.45, 20),
-      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.4 }),
+    const shadow = new Mesh(
+      new CircleGeometry(0.45, 20),
+      new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.4 }),
     );
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.025;
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.48, 0.64, 24),
-      new THREE.MeshBasicMaterial({
+    const ring = new Mesh(
+      new RingGeometry(0.48, 0.64, 24),
+      new MeshBasicMaterial({
         color: 0x4ade80,
-        side: THREE.DoubleSide,
+        side: DoubleSide,
         transparent: true,
         opacity: 0,
       }),
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.032;
-    const group = new THREE.Group();
+    const group = new Group();
     group.add(shadow, ring, plane);
     avatarsGroup.add(group);
     const entry: AvatarSpriteEntry = {
@@ -989,10 +1024,10 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
     return entry;
   };
 
-  const raycaster = new THREE.Raycaster();
-  const pointerNdc = new THREE.Vector2();
-  const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const projVec = new THREE.Vector3();
+  const raycaster = new Raycaster();
+  const pointerNdc = new Vector2();
+  const floorPlane = new Plane(new Vector3(0, 1, 0), 0);
+  const projVec = new Vector3();
   let lastW = 0;
   let lastH = 0;
 
@@ -1078,7 +1113,7 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
 
         const isSpeaking = ch.speaking && !ch.muted && !ch.deafened;
         const isSleeping = Boolean(ch.deafened || ch.afk);
-        (entry.ring.material as THREE.MeshBasicMaterial).opacity = isSpeaking
+        (entry.ring.material as MeshBasicMaterial).opacity = isSpeaking
           ? 0.52 + Math.sin(t * 10) * 0.3
           : 0;
 
@@ -1097,7 +1132,7 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
         if (!activeIds.has(id)) {
           avatarsGroup.remove(entry.group);
           entry.texture.dispose();
-          (entry.plane.material as THREE.Material).dispose();
+          (entry.plane.material as Material).dispose();
           entry.plane.geometry.dispose();
           avatarMap.delete(id);
         }
@@ -1135,7 +1170,7 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
         return { interactableId, worldX: p2.x, worldY: p2.y };
       }
 
-      const floorHit = new THREE.Vector3();
+      const floorHit = new Vector3();
       if (raycaster.ray.intersectPlane(floorPlane, floorHit)) {
         const p2 = world3DTo2D(floorHit.x, floorHit.z);
         return { worldX: p2.x, worldY: p2.y };
@@ -1158,7 +1193,7 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
       disposed = true;
       for (const entry of avatarMap.values()) {
         entry.texture.dispose();
-        (entry.plane.material as THREE.Material).dispose();
+        (entry.plane.material as Material).dispose();
         entry.plane.geometry.dispose();
       }
       avatarMap.clear();

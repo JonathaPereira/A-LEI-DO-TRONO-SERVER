@@ -20,8 +20,14 @@ function isGameAsset(relativePath) {
     normalized.startsWith('assets/love-letter/') ||
     normalized.startsWith('assets/similo/') ||
     normalized.startsWith('assets/manual/') ||
-    normalized.startsWith('manual/')
+    normalized.startsWith('manual/') ||
+    normalized === 'assets/portal_realms.png'
   );
+}
+
+function isExcludedFromCommunication(relativePath) {
+  const normalized = relativePath.split(path.sep).join('/');
+  return isGameAsset(normalized) || normalized.startsWith('hall-3d/');
 }
 
 function copyFiltered(src, dest, rel = '') {
@@ -30,12 +36,12 @@ function copyFiltered(src, dest, rel = '') {
   if (stats.isDirectory()) {
     for (const child of fs.readdirSync(src)) {
       const childRel = rel ? `${rel}/${child}` : child;
-      if (!isGameAsset(childRel)) {
+      if (!isExcludedFromCommunication(childRel)) {
         copyFiltered(path.join(src, child), path.join(dest, child), childRel);
       }
     }
   } else {
-    if (!isGameAsset(rel)) {
+    if (!isExcludedFromCommunication(rel)) {
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       fs.copyFileSync(src, dest);
     }
