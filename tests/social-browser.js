@@ -72,6 +72,7 @@ test(
           ({ backend, data }) => {
             window.TRONO_BACKEND_URL = backend;
             sessionStorage.setItem('mn-auth-session-v1', JSON.stringify(data));
+            localStorage.setItem('mnHallEvent2027Mode', 'classic');
             localStorage.setItem('tronoMusicEnabled', '0');
             localStorage.setItem('tronoSfxEnabled', '0');
             window.__focused = true;

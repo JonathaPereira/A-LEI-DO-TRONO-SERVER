@@ -144,6 +144,7 @@ test(
               ({ base, initial, native }) => {
                 window.TRONO_BACKEND_URL = base;
                 sessionStorage.setItem('mn-auth-session-v1', JSON.stringify(initial));
+                localStorage.setItem('mnHallEvent2027Mode', 'classic');
                 localStorage.setItem('tronoSfxEnabled', '0');
                 localStorage.setItem('tronoMusicEnabled', '0');
                 if (native)

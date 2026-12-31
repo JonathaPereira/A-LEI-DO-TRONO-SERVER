@@ -74,6 +74,7 @@ test(
         ({ base, account }) => {
           window.TRONO_BACKEND_URL = base;
           sessionStorage.setItem('mn-auth-session-v1', JSON.stringify(account));
+          localStorage.setItem('mnHallEvent2027Mode', 'classic');
           localStorage.setItem('tronoSfxEnabled', '0');
           localStorage.setItem('tronoMusicEnabled', '0');
           const NativeAudio = Audio,
@@ -314,6 +315,7 @@ test(
               ({ base, receiver }) => {
                 window.TRONO_BACKEND_URL = base;
                 sessionStorage.setItem('mn-auth-session-v1', JSON.stringify(receiver));
+                localStorage.setItem('mnHallEvent2027Mode', 'classic');
                 localStorage.setItem('tronoSfxEnabled', '0');
                 localStorage.setItem('tronoMusicEnabled', '0');
                 const NativeAudio = Audio;

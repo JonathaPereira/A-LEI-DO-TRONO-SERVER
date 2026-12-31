@@ -66,6 +66,7 @@ test(
         ({ base, data }) => {
           window.TRONO_BACKEND_URL = base;
           sessionStorage.setItem('mn-auth-session-v1', JSON.stringify(data));
+          localStorage.setItem('mnHallEvent2027Mode', 'classic');
           localStorage.setItem('tronoMusicEnabled', '0');
           localStorage.setItem('tronoSfxEnabled', '0');
         },
@@ -113,6 +114,7 @@ test(
         ({ base, data }) => {
           window.TRONO_BACKEND_URL = base;
           sessionStorage.setItem('mn-auth-session-v1', JSON.stringify(data));
+          localStorage.setItem('mnHallEvent2027Mode', 'classic');
           if (localStorage.getItem('mnTheme:' + data.user.id) === null) {
             localStorage.setItem('mnTheme:' + data.user.id, 'teal');
           }
