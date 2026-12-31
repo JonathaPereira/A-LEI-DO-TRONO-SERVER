@@ -215,7 +215,6 @@ export function mountCourt(host, accountId, actions) {
     g.save();
     g.translate(x, y);
     g.scale(1, (148 - y) / 54);
-    shape('M-15 39L-13 57L0 68L13 57L15 39Z', mix(skin, 0.72), line);
     function shape(path, f, s, w = 1) {
       let p = new Path2D(path);
       if (f) {
@@ -293,14 +292,37 @@ export function mountCourt(host, accountId, actions) {
     let outline = new Path2D(
       'M-40 4 Q-44 ' + high + ' 0 ' + high + ' Q44 ' + high + ' 40 4 ' + jaw + 'Z',
     );
+    // Keep the collar fixed while the jaw changes shape and height.
+    const collar = ((160 - y) * 54) / (148 - y);
+    const neck = new Path2D(
+      `M-14 36 Q-12 51 -15 ${collar - 10} Q-7 ${collar - 2} 0 ${collar} Q7 ${collar - 2} 15 ${collar - 10} Q12 51 14 36Z`,
+    );
+    g.save();
+    g.clip(neck);
+    g.fillStyle = grad(47, collar - 47, skin, 0.99, 0.89);
+    g.fill(neck);
+    for (const offset of [8, 5, 3]) {
+      g.save();
+      g.translate(0, offset);
+      g.fillStyle = '#42130c16';
+      g.fill(outline);
+      g.restore();
+    }
+    g.restore();
+    g.strokeStyle = mix(skin, 0.52);
+    g.lineWidth = 0.9;
+    g.stroke(neck);
     let color = g.createRadialGradient(-6, 8, 2, 0, 5, 49);
-    color.addColorStop(0, mix(skin, 1.23));
+    color.addColorStop(0, mix(skin, 1.14));
     color.addColorStop(0.68, skin);
-    color.addColorStop(1, mix(skin, 0.66));
+    color.addColorStop(1, mix(skin, 0.79));
     g.fillStyle = color;
     g.fill(outline);
-    g.strokeStyle = line;
-    g.lineWidth = 1.6;
+    const edge = g.createLinearGradient(0, 24, 0, 51);
+    edge.addColorStop(0, line);
+    edge.addColorStop(1, mix(skin, 0.58));
+    g.strokeStyle = edge;
+    g.lineWidth = 1.25;
     g.stroke(outline);
     g.save();
     g.clip(outline);
@@ -478,8 +500,19 @@ export function mountCourt(host, accountId, actions) {
   }
 
   const catalog = new Map();
-  function piece(kind, i, tint, trim) {
-    let key = [kind, i, tint, trim].join();
+  // The front hair tiles include painted ears. Keep their shading independent of hair dye.
+  const earBounds = [
+    [67, 259, 202, 10, 20],
+    [65, 250, 211, 17, 25],
+    [70, 248, 205, 13, 19],
+    [58, 248, 209, 16, 23],
+    [80, 253, 215, 16, 22],
+    [60, 251, 207, 9, 21],
+    [65, 248, 214, 16, 22],
+    [55, 210, 212, 12, 18],
+  ];
+  function piece(kind, i, tint, trim, skin) {
+    let key = [kind, i, tint, trim, skin].join();
     if (catalog.has(key)) return recent(catalog, key);
     let el = document.createElement('canvas');
     el.width = el.height = 312;
@@ -500,6 +533,8 @@ export function mountCourt(host, accountId, actions) {
     const rgb = (s) => s && [1, 3, 5].map((j) => parseInt(s.slice(j, j + 2), 16));
     let color = rgb(tint),
       accent = rgb(trim);
+    const complexion = rgb(skin);
+    const ears = complexion && earBounds[(i % 4) + (i >= 8 ? 4 : 0)];
     if (color || accent || kind === 0) {
       let im = c.getImageData(0, 0, 312, 312),
         d = im.data;
@@ -531,6 +566,21 @@ export function mountCourt(host, accountId, actions) {
         if (kind === 2 && i < 8 && !metal && b > r * 1.02 && lum > 20) target = color;
         if (kind === 2 && i === 8 && blue) target = color;
         if (kind === 4 && i === 3 && r > f * 1.25 && f > b && r > 55 && r < 167) target = color;
+        if (ears) {
+          const [left, right, cy, rx, ry] = ears;
+          const x = (k / 4) % 312,
+            y = Math.floor(k / 1248);
+          const dx = x - (x < 156 ? left : right);
+          const fade = (i === 1 || i === 10) && y > 124 && y < 192 && Math.abs(dx) < 23;
+          if ((dx / rx) ** 2 + ((y - cy) / ry) ** 2 < 1.22 || fade) {
+            const blend = fade ? Math.min(1, (y - 124) / 60) : 1;
+            for (let j = 0; j < 3; j++) {
+              const base = color ? (color[j] * lum) / 90 : d[k + j];
+              d[k + j] = base * (1 - blend) + ((complexion[j] * lum) / 165) * blend;
+            }
+            continue;
+          }
+        }
         if (!target) continue;
         let amount = kind === 0 ? lum / 90 : blue ? b / 171 : lum / 182;
         for (let j = 0; j < 3; j++)
@@ -543,7 +593,7 @@ export function mountCourt(host, accountId, actions) {
   function newHair(c, a, back) {
     const n = a.model - 4,
       i = (n % 4) + 8 * Math.floor(n / 4) + (back ? 4 : 0);
-    const img = piece(0, i, a.hairTint);
+    const img = piece(0, i, a.hairTint, null, back ? null : skins[a.skin]);
     const w = [181, 168, 182, 170, 174, 178, 169, 177][n];
     let left = [164, 158, 164, 159, 164, 157, 155, 151][n];
     c.drawImage(
@@ -916,8 +966,17 @@ export function mountCourt(host, accountId, actions) {
     } else {
       g.save();
       g.beginPath();
-      g.rect(0, 0, 384, [141, 151, 139, 143][m]);
-      g.clip();
+      // Exclude the original portrait's jaw and neck under the custom face.
+      const bottom = [141, 151, 139, 143][m];
+      g.rect(0, 0, 384, bottom);
+      if (!back) {
+        g.moveTo(x - 39, y + 16);
+        g.lineTo(x + 39, y + 16);
+        g.lineTo(x + 30, bottom);
+        g.lineTo(x - 30, bottom);
+        g.closePath();
+      }
+      g.clip('evenodd');
       g.drawImage(src, 0, 0);
       g.restore();
       if (back && m === 3) {
@@ -931,7 +990,7 @@ export function mountCourt(host, accountId, actions) {
         let fringes = [
           'M137 42L153 78Q158 54 170 69Q187 75 190 54L202 59Q228 47 233 79L250 45Z',
           'M140 45L139 111Q161 93 166 75L172 83Q180 44 213 58L239 103L245 44Z',
-          'M121 30L150 96L163 67L166 81Q178 69 188 54L205 67L199 52L236 83L257 27Z',
+          'M121 30L150 96L163 67L166 81Q178 69 186 52L197 53L208 49L223 53L235 69L257 27Z',
           'M107 140L126 53L181 25L255 40L278 140L240 106Q198 16 145 110Z',
         ];
         g.save();
@@ -1524,10 +1583,6 @@ export function mountCourt(host, accountId, actions) {
       g.drawImage(piece(2, 8, a.hatColor), left + (dir ? 4 : 0), y - 196 + bob, w, h);
     }
 
-    if (!rev) {
-      g.fillStyle = skins[a.skin];
-      g.fillRect(-5 + (dir ? 4 : 0), -147 + bob, 10, 14);
-    }
     g.drawImage(art, 140, 0, 488, cut * 2, -48 + (dir ? 4 : 0), -196 + bob, 96, cut * 0.4);
     if (!rev && a.model === 3) {
       g.save();

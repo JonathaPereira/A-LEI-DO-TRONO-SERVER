@@ -191,9 +191,34 @@ test(
       await expect(p.locator('#chatOnlyScreen')).toBeHidden();
       await t.test('gender, facial shape and accessories persist per account', async () => {
         await court.locator('#edit').click();
-        for (const name of ['Feminino', 'Coração', 'Costas', 'Frente', 'Acessórios', 'Samurai']) {
-          await court.getByRole('button', { name, exact: true }).click();
-        }
+        const choose = async (...names) => {
+          for (const name of names) await court.getByRole('button', { name, exact: true }).click();
+        };
+        await choose(
+          'Cabelo',
+          'Cacheado',
+          'Barba',
+          'Sem barba',
+          'Acessórios',
+          'Nenhum',
+          'Rosto',
+          'Feminino',
+          'Coração',
+        );
+        // Sample the center of the neck and the painted left ear in the 720x780 portrait.
+        const sample = async (tone) => {
+          await choose('Tom de pele ' + tone);
+          return court.locator('#preview').evaluate((canvas) => {
+            const ctx = canvas.getContext('2d');
+            const red = (x, y) => ctx.getImageData(x, y, 1, 1).data[0];
+            return { neck: red(360, 414), ear: red(239, 325) };
+          });
+        };
+        const light = await sample('Porcelana');
+        const dark = await sample('Ébano');
+        assert.ok(light.neck > 205 && dark.neck < 90, JSON.stringify({ light, dark }));
+        assert.ok(light.ear - dark.ear > 55, JSON.stringify({ light, dark }));
+        await choose('Costas', 'Frente', 'Acessórios', 'Samurai');
         await court.locator('#save').click();
         const saved = await p.evaluate(() =>
           JSON.parse(localStorage.getItem('mnHallAvatar2027:' + window.TronoAuth.user.id)),
