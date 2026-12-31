@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '3.2.4';
+export const APP_RELEASE_VERSION = '3.2.5';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -19,29 +19,28 @@ export interface ReleaseNotesEntry {
 export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
-  subtitle:
-    'Salão Principal Híbrido HD-2D (Three.js PBR + Avatares 2.5D HD), permanência na call ao explorar o mapa, 20 cortes com visão de costas, transmissão sem cortes e Tour Guiado Spotlight.',
+  subtitle: 'Personagens em 3D, duas mesas e uma chamada para todo o Salão.',
   items: Object.freeze([
     Object.freeze({
-      id: 'salao-2027-hibrido-hd2d',
-      tag: 'Gráficos · HD-2D',
-      title: 'Salão Híbrido HD-2D com Three.js PBR, lareira de pedra e câmera livre',
+      id: 'salao-2027-3d',
+      tag: 'Salão',
+      title: 'Duas mesas na mesma chamada',
       description:
-        'Cenário 3D PBR com texturas reais CC0, cadeiras largas em carvalho e veludo roxo, tapete roxo real e dourado, lareira de pedra com chamas, câmera 2.5D HD ou 360° Livre, congelamento a 0 FPS em segundo plano e áudio cinematográfico no Portal.',
+        'As cadeiras ficaram mais baixas e os nomes deixam os personagens à vista. As janelas acompanham o horário local e mostram fogos à noite.',
     }),
     Object.freeze({
       id: 'salao-2027-call-presenca-tv',
-      tag: 'Chamada · TVs · Tour',
-      title: 'Ande sem sair da call, presença pré-entrada, TV sem cortes e Tour Guiado',
+      tag: 'Chamada',
+      title: 'Veja seus amigos andando pelo Salão',
       description:
-        'Explore o Salão e a Sala de Jogos mantendo a chamada ativa (só o botão Levantar desconecta). Veja quem já está sentado na mesa antes de entrar, novos ícones de mic/fone/AFK com ZZZ, TVs enquadradas sem corte e tour interativo com destaque em spotlight.',
+        'Caminhe sem sair da chamada e abra a biblioteca pelo botão Jogos. Para sair da voz, clique em Levantar. O tour agora destaca as três TVs.',
     }),
     Object.freeze({
       id: 'salao-2027-customizacao-expandida',
-      tag: 'Avatar · Personalização',
-      title: 'Customização expandida com 20 cortes de cabelo e visão de costas',
+      tag: 'Avatar',
+      title: 'Personagens articulados em 3D',
       description:
-        'Todos os 20 cortes (incluindo Afro, Black Power, Undercut, Dreads, Box Braids e Twists) agora têm renderização traseira consistente com botão Ver Costas, além de 9 trajes, 6 óculos/visores, 10 acessórios de cabeça e 8 itens de costas.',
+        'Escolha as cores dos óculos e acessórios, confira o resultado de frente e de costas e veja seu reflexo junto ao dos amigos no espelho.',
     }),
   ]),
 });

@@ -1,3 +1,10 @@
+M&N · A Lei do Trono — Windows 3.2.5
+
+Novidades 3.2.5
+- Personagens articulados em 3D, editor de cores e espelho com reflexos dos amigos.
+- Duas mesas adaptáveis, cadeiras mais baixas e movimento compartilhado sem sair da chamada.
+- Botão Jogos, tour das TVs corrigido e janelas com ciclo de dia e noite.
+
 M&N · A Lei do Trono — Windows & Android 3.2.4
 
 Novidades 3.2.4:
