@@ -44,6 +44,42 @@ function clearElementTransform(el: HTMLElement | null): void {
   el.style.removeProperty('z-index');
 }
 
+function createImpulseReverb(ctx: AudioContext, durationSec = 1.8, decay = 2.6): ConvolverNode {
+  const sampleRate = ctx.sampleRate;
+  const length = Math.floor(sampleRate * durationSec);
+  const impulse = ctx.createBuffer(2, length, sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = impulse.getChannelData(ch);
+    for (let i = 0; i < length; i++) {
+      const env = Math.pow(1 - i / length, decay);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+  }
+  const convolver = ctx.createConvolver();
+  convolver.buffer = impulse;
+  return convolver;
+}
+
+function createNoiseBuffer(ctx: AudioContext, durationSec = 3.2): AudioBuffer {
+  const length = Math.floor(ctx.sampleRate * durationSec);
+  const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buffer.getChannelData(ch);
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    // Soft pink-tinted noise for warm cinematic air whoosh
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.95 * b2 + white * 0.048;
+      data[i] = (b0 + b1 + b2 + white * 0.14) * 0.6;
+    }
+  }
+  return buffer;
+}
+
 function playPortalSfx(): () => void {
   if (typeof window === 'undefined') return () => {};
   try {
@@ -63,43 +99,100 @@ function playPortalSfx(): () => void {
       void ctx.resume().catch(() => {});
     }
     const now = ctx.currentTime;
+
     const master = ctx.createGain();
     master.gain.setValueAtTime(0.0001, now);
-    master.gain.exponentialRampToValueAtTime(0.11, now + 0.65);
-    master.gain.setValueAtTime(0.11, now + 2.5);
-    master.gain.exponentialRampToValueAtTime(0.0001, now + 4.1);
-    master.connect(ctx.destination);
+    master.gain.exponentialRampToValueAtTime(0.22, now + 0.55);
+    master.gain.setValueAtTime(0.22, now + 2.6);
+    master.gain.exponentialRampToValueAtTime(0.0001, now + 4.35);
 
-    // Dimensional suction bass sweep
-    const bass = ctx.createOscillator();
-    bass.type = 'sawtooth';
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(420, now + 0.4);
-    filter.frequency.exponentialRampToValueAtTime(1400, now + 2.35);
-    filter.frequency.exponentialRampToValueAtTime(180, now + 3.0);
-    bass.frequency.setValueAtTime(150, now + 0.4);
-    bass.frequency.exponentialRampToValueAtTime(52, now + 2.35);
-    bass.connect(filter);
-    filter.connect(master);
-    bass.start(now + 0.4);
-    bass.stop(now + 2.65);
+    // Subtle stereo spatial reverb bus for modern movie-trailer depth
+    const reverb = createImpulseReverb(ctx, 1.9, 2.5);
+    const wetGain = ctx.createGain();
+    wetGain.gain.value = 0.42;
+    const dryGain = ctx.createGain();
+    dryGain.gain.value = 0.78;
 
-    // Festive 2027 emergence shimmer chord at 2.4s
-    const notes = [523.25, 659.25, 783.99, 1046.5];
-    notes.forEach((freq, i) => {
+    master.connect(dryGain);
+    dryGain.connect(ctx.destination);
+    master.connect(reverb);
+    reverb.connect(wetGain);
+    wetGain.connect(ctx.destination);
+
+    // 1. Deep cinematic sub-bass riser + gravity pull (pure sine, zero chiptune buzz)
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(92, now + 0.25);
+    sub.frequency.exponentialRampToValueAtTime(42, now + 2.28);
+    sub.frequency.exponentialRampToValueAtTime(34, now + 2.95);
+    subGain.gain.setValueAtTime(0.0001, now + 0.25);
+    subGain.gain.exponentialRampToValueAtTime(0.32, now + 1.55);
+    subGain.gain.exponentialRampToValueAtTime(0.45, now + 2.38);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.25);
+    sub.connect(subGain);
+    subGain.connect(master);
+    sub.start(now + 0.25);
+    sub.stop(now + 3.35);
+
+    // 2. Dimensional air whoosh (filtered pink noise sweeping up into the rift)
+    const noise = ctx.createBufferSource();
+    noise.buffer = createNoiseBuffer(ctx, 3.2);
+    const bandpass = ctx.createBiquadFilter();
+    bandpass.type = 'bandpass';
+    bandpass.Q.value = 2.6;
+    bandpass.frequency.setValueAtTime(160, now + 0.35);
+    bandpass.frequency.exponentialRampToValueAtTime(1850, now + 2.32);
+    bandpass.frequency.exponentialRampToValueAtTime(320, now + 3.15);
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.0001, now + 0.35);
+    noiseGain.gain.exponentialRampToValueAtTime(0.28, now + 2.2);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.25);
+    noise.connect(bandpass);
+    bandpass.connect(noiseGain);
+    noiseGain.connect(master);
+    noise.start(now + 0.35);
+    noise.stop(now + 3.3);
+
+    // 3. Soft cinematic boom impact when the Hall emerges at 2.38s
+    const boom = ctx.createOscillator();
+    const boomGain = ctx.createGain();
+    boom.type = 'sine';
+    boom.frequency.setValueAtTime(135, now + 2.36);
+    boom.frequency.exponentialRampToValueAtTime(38, now + 2.95);
+    boomGain.gain.setValueAtTime(0.0001, now + 2.35);
+    boomGain.gain.exponentialRampToValueAtTime(0.42, now + 2.41);
+    boomGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
+    boom.connect(boomGain);
+    boomGain.connect(master);
+    boom.start(now + 2.35);
+    boom.stop(now + 3.25);
+
+    // 4. Warm ethereal pad chord (detuned soft sines through lowpass) for the Hall reveal
+    const padFilter = ctx.createBiquadFilter();
+    padFilter.type = 'lowpass';
+    padFilter.frequency.setValueAtTime(950, now + 2.38);
+    padFilter.frequency.exponentialRampToValueAtTime(2400, now + 3.15);
+    padFilter.frequency.exponentialRampToValueAtTime(750, now + 4.25);
+    padFilter.connect(master);
+
+    const chord = [261.63, 329.63, 392.0, 493.88, 587.33]; // Cmaj9 atmospheric pad
+    chord.forEach((freq, i) => {
       if (!ctx) return;
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + 2.38 + i * 0.045);
-      g.gain.setValueAtTime(0.0001, now + 2.38 + i * 0.045);
-      g.gain.exponentialRampToValueAtTime(0.055, now + 2.48 + i * 0.045);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 3.95);
-      osc.connect(g);
-      g.connect(master);
-      osc.start(now + 2.38 + i * 0.045);
-      osc.stop(now + 4.05);
+      for (const detune of [-5, 5]) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + 2.38 + i * 0.04);
+        osc.detune.setValueAtTime(detune, now + 2.38);
+        g.gain.setValueAtTime(0.0001, now + 2.38 + i * 0.04);
+        g.gain.exponentialRampToValueAtTime(0.042, now + 2.75 + i * 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 4.25);
+        osc.connect(g);
+        g.connect(padFilter);
+        osc.start(now + 2.38 + i * 0.04);
+        osc.stop(now + 4.3);
+      }
     });
   } catch {
     // Ignore autoplay restrictions cleanly

@@ -1,3 +1,10 @@
+M&N · A Lei do Trono — Windows & Android 3.2.4
+
+Novidades 3.2.4:
+- Salão Principal Híbrido HD-2D (Three.js PBR + Avatares 2.5D HD): cenário 3D PBR com modelos CC0 do Poly Haven, mesa de banquete com cadeiras largas em carvalho e veludo roxo, tapete roxo real com borda esmeralda/dourada, lareira de pedra PBR, divisória reforçada para a Sala de Jogos, alternância de câmera 2.5D HD / 360° Livre, congelamento a 0 FPS em segundo plano e fallback automático para Canvas 2D.
+- Permanência na call ao caminhar + presença pré-entrada: agora é possível andar pelo Salão ou visitar a Sala de Jogos sem sair da chamada (apenas o botão Levantar encerra a call), ver quem já está sentado na mesa antes de entrar e identificar microfone cortado, fone ensurdecido e modo AFK (cabeça baixa + ZZZ animado).
+- Transmissão na TV sem cortes, áudio cinematográfico no Portal, Tour Guiado Spotlight e Customizador expandido: 20 cortes de cabelo com consistência traseira (Ver Costas), 9 trajes, 6 óculos/visores, 10 acessórios de cabeça e 8 itens de costas.
+
 M&N · A Lei do Trono — Windows & Android 3.2.3
 
 Novidades 3.2.3:

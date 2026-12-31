@@ -36,12 +36,15 @@ import {
   type RenderableCharacter,
   type RenderableTvSlot,
 } from '../../lib/hall-event/renderer';
+import { createHybridHallEngine, type HybridHallEngine } from '../../lib/hall-event/hybrid-scene';
 import { Conversation } from '../application/conversation';
 import { AppIcon as Icon } from '../application/icons';
 import { useModel, type ApplicationServices } from '../application/services';
 import { BorrowedVideo } from '../voice/borrowed-video';
 import { triggerHallCinematicReplay } from '../../lib/hall-event/intro-cinematic';
+import { readHallTourSeen } from '../../lib/hall-event/tour';
 import { HallAvatarCustomizer } from './avatar-customizer';
+import { HallGuidedTour } from './hall-tour';
 import { HallTvViewer } from './tv-viewer';
 import styles from './hall-event.module.css';
 
@@ -113,6 +116,9 @@ export function HallEventView({
 
   const [avatar, setAvatar] = useState<HallAvatarConfig>(() => loadSavedHallAvatar(selfAccountId));
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [freeCamera, setFreeCamera] = useState(false);
+  const [engineMode, setEngineMode] = useState<'hybrid-3d' | 'canvas-2d'>('hybrid-3d');
   const [drawer, setDrawer] = useState<'chat' | 'members' | null>(null);
   const [activeTvSlot, setActiveTvSlot] = useState<number | null>(null);
   const [nearby, setNearby] = useState<HallInteractable | null>(null);
@@ -127,8 +133,38 @@ export function HallEventView({
     setAvatar(loadSavedHallAvatar(selfAccountId));
   }, [selfAccountId]);
 
+  // Auto-start guided spotlight tour once after updating (waiting for welcome intro & dimensional cinematic)
+  useEffect(() => {
+    if (readHallTourSeen()) return;
+    let cancelled = false;
+    let timer = 0;
+    const check = () => {
+      if (cancelled || readHallTourSeen()) return;
+      const welcomeActive = document.querySelector('[data-welcome-intro]');
+      const cinematicActive = document.querySelector('[data-hall-cinematic="true"]');
+      if (welcomeActive || cinematicActive) {
+        timer = window.setTimeout(check, 400);
+        return;
+      }
+      setTourOpen(true);
+    };
+    timer = window.setTimeout(check, 650);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const roomCacheRef = useRef<HTMLCanvasElement | null>(null);
+  const hybridEngineRef = useRef<HybridHallEngine | null>(null);
+  const freeCameraRef = useRef(false);
+  freeCameraRef.current = freeCamera;
+  const orbitDragRef = useRef<{ dragging: boolean; x: number; y: number }>({
+    dragging: false,
+    x: 0,
+    y: 0,
+  });
   const keysRef = useRef<Record<string, boolean>>({});
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hoverTvRef = useRef<number | null>(null);
@@ -137,6 +173,7 @@ export function HallEventView({
   const clickRippleRef = useRef<{ x: number; y: number; t: number } | null>(null);
   const lastHallSentAtRef = useRef(0);
   const voiceActionPendingRef = useRef(false);
+  const walkingInCallRef = useRef(false);
 
   const tableRef = useRef<{
     tier: TableTier;
@@ -180,6 +217,16 @@ export function HallEventView({
   const fireworksRef = useRef<HallParticle[]>([]);
   const fireworkCooldownRef = useRef(1.8);
 
+  const voicePresenceRoster = useMemo(() => {
+    const out: { id: string; name: string; presenceStatus?: 'online' | 'away' | 'dnd' }[] = [];
+    for (const m of community.presence?.members ?? []) {
+      if (m.inVoice) {
+        out.push({ id: m.id, name: m.name, presenceStatus: m.presenceStatus });
+      }
+    }
+    return out;
+  }, [community.presence]);
+
   // Latest React snapshots kept in refs for the 30fps Canvas loop
   const latestRef = useRef({
     callStage,
@@ -188,6 +235,8 @@ export function HallEventView({
     selfName,
     clientId: network.clientId,
     defaultVoiceChannelId,
+    communityMembers: community.presence?.members ?? [],
+    voicePresenceRoster,
   });
   latestRef.current = {
     callStage,
@@ -196,6 +245,8 @@ export function HallEventView({
     selfName,
     clientId: network.clientId,
     defaultVoiceChannelId,
+    communityMembers: community.presence?.members ?? [],
+    voicePresenceRoster,
   };
 
   const showToast = useCallback((msg: string) => {
@@ -322,12 +373,28 @@ export function HallEventView({
   const standUpSelf = useCallback(
     (disconnectVoice = true) => {
       const p = playerRef.current;
-      if (p.state !== 'seated' && p.state !== 'sitting-in') return;
+      if (disconnectVoice) {
+        walkingInCallRef.current = false;
+        void disconnectTableVoice();
+      } else {
+        walkingInCallRef.current = true;
+      }
+      if (p.state !== 'seated' && p.state !== 'sitting-in') {
+        if (disconnectVoice) {
+          releaseEntitySeat(latestRef.current.selfAccountId);
+          p.seatIdx = null;
+          p.leaveCooldown = 1.1;
+          setSelfSeatedUi(false);
+          setHudTableTier(tableRef.current.tier);
+          setHudOccupants(Object.keys(tableRef.current.seats).length);
+          broadcastHallState(true);
+        }
+        return;
+      }
       p.state = 'standing-up';
       p.stateTimer = 0;
-      if (disconnectVoice) void disconnectTableVoice();
     },
-    [disconnectTableVoice],
+    [disconnectTableVoice, releaseEntitySeat, broadcastHallState],
   );
 
   // Sync incoming multiplayer Hall WebSocket messages
@@ -393,10 +460,16 @@ export function HallEventView({
     };
   }, [runtime, network.connected, broadcastHallState, releaseEntitySeat]);
 
-  // If user is already in voice call on mount (e.g., returning from a game or classic mode), auto-seat them!
+  // If user is already in voice call on mount (e.g., returning from a game or classic mode), auto-seat them
+  // unless they intentionally stood up to walk around the hall while staying in call.
   useEffect(() => {
     const p = playerRef.current;
-    if (callStage.joined && p.state === 'free' && p.leaveCooldown <= 0) {
+    if (
+      callStage.joined &&
+      p.state === 'free' &&
+      p.leaveCooldown <= 0 &&
+      !walkingInCallRef.current
+    ) {
       const seat = assignEntitySeat(selfAccountId, p.x, p.y);
       if (seat !== null) {
         const geom = getMainSeatGeometry(seat, tableRef.current.tier);
@@ -412,24 +485,36 @@ export function HallEventView({
     } else if (
       !callStage.joined &&
       !runtime.TronoSocial.voiceJoining &&
-      !voiceActionPendingRef.current &&
-      p.state === 'seated'
+      !voiceActionPendingRef.current
     ) {
-      standUpSelf(false);
+      walkingInCallRef.current = false;
+      if (p.state === 'seated') {
+        standUpSelf(false);
+        walkingInCallRef.current = false;
+      }
     }
   }, [callStage.joined, runtime, selfAccountId, assignEntitySeat, broadcastHallState, standUpSelf]);
 
-  // Reconcile seats for remote voice participants (works for Hall PC peers, Android users, and Bots!)
+  // Reconcile seats for remote voice participants (both live callStage AND community voice presence before joining!)
   useEffect(() => {
     const activeVoiceKeys = new Set<string>();
     const p = playerRef.current;
-    if (p.seatIdx !== null || callStage.joined) activeVoiceKeys.add(selfAccountId);
+    if (p.seatIdx !== null || (callStage.joined && !walkingInCallRef.current)) {
+      activeVoiceKeys.add(selfAccountId);
+    }
 
     for (const participant of callStage.participants) {
       if (participant.self) continue;
       const key = participant.accountId || participant.id;
       activeVoiceKeys.add(key);
       assignEntitySeat(key, MAIN_TABLE_DEFAULTS.cx, MAIN_TABLE_DEFAULTS.cy + 110);
+    }
+
+    // Show who is already seated at the table even before the local user enters the voice room!
+    for (const member of voicePresenceRoster) {
+      if (member.id === selfAccountId) continue;
+      activeVoiceKeys.add(member.id);
+      assignEntitySeat(member.id, MAIN_TABLE_DEFAULTS.cx, MAIN_TABLE_DEFAULTS.cy + 110);
     }
 
     // Release seats of anyone no longer in voice (and not self currently walking to sit)
@@ -452,6 +537,7 @@ export function HallEventView({
   }, [
     callStage.participants,
     callStage.joined,
+    voicePresenceRoster,
     selfAccountId,
     assignEntitySeat,
     releaseEntitySeat,
@@ -498,7 +584,8 @@ export function HallEventView({
 
   const walkToOtherRoom = useCallback(() => {
     const p = playerRef.current;
-    if (p.state === 'seated') standUpSelf(true);
+    // Moving to the Games Room keeps the user in the voice call! Only the "Levantar" button leaves the call.
+    if (p.state === 'seated') standUpSelf(false);
     p.targetPoint = p.x < DIVIDER_X ? { x: 1410, y: 440 } : { x: 1080, y: 440 };
   }, [standUpSelf]);
 
@@ -539,9 +626,20 @@ export function HallEventView({
     };
   }, [avatarModalOpen, nearby, drawer, activateInteractable]);
 
-  // Main lightweight adaptive Canvas 2D loop (0 FPS hidden, ~6 FPS idle, 30 FPS active!)
+  // Main lightweight adaptive loop (0 FPS hidden/background, ~6 FPS idle, 30 FPS active!)
+  // Uses Hybrid HD-2D (Three.js PBR + 2.5D HD avatars) with automatic Canvas 2D fallback.
   useEffect(() => {
-    if (!roomCacheRef.current) roomCacheRef.current = buildTwoRoomStaticCache();
+    const mountCanvas = canvasRef.current;
+    if (mountCanvas && !hybridEngineRef.current) {
+      const hybrid = createHybridHallEngine(mountCanvas);
+      if (hybrid) {
+        hybridEngineRef.current = hybrid;
+        setEngineMode('hybrid-3d');
+      } else {
+        if (!roomCacheRef.current) roomCacheRef.current = buildTwoRoomStaticCache();
+        setEngineMode('canvas-2d');
+      }
+    }
     let raf = 0;
     let lastTs = performance.now();
     let lastDrawTs = 0;
@@ -719,15 +817,18 @@ export function HallEventView({
         ) {
           const seat = assignEntitySeat(snap.selfAccountId, p.x, p.y);
           if (seat !== null) {
+            walkingInCallRef.current = false;
             p.seatIdx = seat;
             p.state = 'approaching-chair';
             p.stateTimer = 0;
             p.chairPull = 0;
             p.targetPoint = null;
-            void connectTableVoice();
+            if (!snap.callStage.joined) {
+              void connectTableVoice();
+              showToast('Entrou na mesa — puxando uma cadeira e conectando voz...');
+            }
             setHudTableTier(tbl.tier);
             setHudOccupants(Object.keys(tbl.seats).length);
-            showToast('Entrou na mesa — puxando uma cadeira e conectando voz...');
           }
         }
       } else if (p.state === 'seated') {
@@ -741,7 +842,8 @@ export function HallEventView({
           keys.KeyD ||
           keys.ArrowRight
         ) {
-          standUpSelf(true);
+          // Walking away from the chair keeps the voice call connected — only "Levantar" leaves the call.
+          standUpSelf(false);
         } else if (p.seatIdx !== null) {
           const g = getMainSeatGeometry(p.seatIdx, tbl.tier);
           p.x += (g.x - p.x) * Math.min(1, dt * 8);
@@ -840,13 +942,15 @@ export function HallEventView({
         }
       }
 
-      // Build RenderableCharacters merging Self + Real Voice Participants + Remote Hall Peers
+      // Build RenderableCharacters merging Self + Real Voice Participants + Remote Hall Peers + Pre-join Table Presence
       const selfVoice = snap.callStage.participants.find((part) => part.self);
       const voiceByAccount = new Map(
         snap.callStage.participants
           .filter((part) => !part.self)
           .map((part) => [part.accountId || part.id, part]),
       );
+      const presenceByAccount = new Map(snap.communityMembers.map((m) => [m.id, m]));
+      const selfPresence = presenceByAccount.get(snap.selfAccountId);
 
       const renderChars: RenderableCharacter[] = [
         {
@@ -862,6 +966,8 @@ export function HallEventView({
           chairPull: p.chairPull,
           speaking: Boolean(selfVoice?.speaking),
           muted: Boolean(selfVoice?.muted),
+          deafened: Boolean(selfVoice?.deafened),
+          afk: selfPresence?.presenceStatus === 'away',
           walking: selfMoved && (p.state === 'free' || p.state === 'approaching-chair'),
           walkPhase: p.walkPhase,
           blinkClosed: p.blinkTimer < 0,
@@ -877,6 +983,7 @@ export function HallEventView({
         if (renderedAccounts.has(rem.accountId)) continue;
         renderedAccounts.add(rem.accountId);
         const voicePeer = voiceByAccount.get(rem.accountId);
+        const presencePeer = presenceByAccount.get(rem.accountId);
         const seatEntry = Object.entries(tbl.seats).find(([, v]) => v === rem.accountId);
         const seatIdx = seatEntry ? Number(seatEntry[0]) : null;
         let rx = rem.x;
@@ -903,6 +1010,8 @@ export function HallEventView({
           chairPull: rem.chairPull,
           speaking: Boolean(voicePeer?.speaking),
           muted: Boolean(voicePeer?.muted),
+          deafened: Boolean(voicePeer?.deafened),
+          afk: presencePeer?.presenceStatus === 'away',
           walking: seatIdx === null && Math.hypot(rem.targetX - rem.x, rem.targetY - rem.y) > 2,
           walkPhase: rem.walkPhase,
           blinkClosed: false,
@@ -918,6 +1027,7 @@ export function HallEventView({
         const seatEntry = Object.entries(tbl.seats).find(([, v]) => v === accKey);
         const seatIdx = seatEntry ? Number(seatEntry[0]) : null;
         if (seatIdx === null) continue;
+        const presencePeer = presenceByAccount.get(accKey);
         const g = getMainSeatGeometry(seatIdx, tbl.tier);
         renderChars.push({
           id: accKey,
@@ -932,6 +1042,8 @@ export function HallEventView({
           chairPull: 0,
           speaking: Boolean(voicePeer.speaking),
           muted: Boolean(voicePeer.muted),
+          deafened: Boolean(voicePeer.deafened),
+          afk: presencePeer?.presenceStatus === 'away',
           walking: false,
           walkPhase: 0,
           blinkClosed: false,
@@ -940,101 +1052,155 @@ export function HallEventView({
         });
       }
 
-      const anySpeaking = renderChars.some((c) => c.speaking && !c.muted);
+      // Pre-join table occupants (visible seated at the table even before local user joins voice!)
+      for (const member of snap.voicePresenceRoster) {
+        if (renderedAccounts.has(member.id)) continue;
+        renderedAccounts.add(member.id);
+        const seatEntry = Object.entries(tbl.seats).find(([, v]) => v === member.id);
+        const seatIdx = seatEntry ? Number(seatEntry[0]) : null;
+        if (seatIdx === null) continue;
+        const g = getMainSeatGeometry(seatIdx, tbl.tier);
+        renderChars.push({
+          id: member.id,
+          name: member.name,
+          isSelf: false,
+          x: g.x,
+          y: g.seatedY,
+          facingX: g.facingX,
+          facingY: g.facingY,
+          seated: true,
+          seatIdx,
+          chairPull: 0,
+          speaking: false,
+          muted: false,
+          deafened: false,
+          afk: member.presenceStatus === 'away',
+          walking: false,
+          walkPhase: 0,
+          blinkClosed: false,
+          avatar: defaultAvatarForId(member.id),
+          bubble: null,
+        });
+      }
+
+      const anySpeaking = renderChars.some((c) => c.speaking && !c.muted && !c.deafened);
+      const anySleeping = renderChars.some((c) => c.deafened || c.afk);
       const activeMotion =
         selfMoved ||
         anyRemoteMoving ||
         anySpeaking ||
+        anySleeping ||
         widthDelta > 0.5 ||
         camDelta > 0.5 ||
         Boolean(clickRippleRef.current) ||
         fireworksRef.current.length > 0;
 
       // Adaptive FPS: 30 FPS when active, ~6 FPS when idle (CPU/GPU conservation!)
-      const frameBudgetMs = activeMotion ? 33 : 160;
+      const frameBudgetMs = activeMotion || freeCameraRef.current ? 33 : 160;
       if (ts - lastDrawTs >= frameBudgetMs) {
         lastDrawTs = ts;
         const canvas = canvasRef.current;
-        if (canvas && roomCacheRef.current) {
-          const dpr = Math.min(2, window.devicePixelRatio || 1);
+        if (canvas) {
           const w = canvas.clientWidth;
           const h = canvas.clientHeight;
           if (w > 0 && h > 0) {
-            if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
-              canvas.width = Math.floor(w * dpr);
-              canvas.height = Math.floor(h * dpr);
-            }
-            const ctx = canvas.getContext('2d');
-            if (ctx) {
-              ctx.save();
-              ctx.scale(dpr, dpr);
-              const tvs: RenderableTvSlot[] = HALL_TV_SLOTS.map((slot) => {
-                const screenOwner = snap.callStage.screens[slot.id];
-                return {
-                  ...slot,
-                  participantId: screenOwner?.id ?? null,
-                  ownerName: screenOwner?.name ?? null,
-                  watching: Boolean(screenOwner?.watching),
-                };
-              });
-              const transform = drawHallScene(ctx, w, h, {
-                roomCache: roomCacheRef.current,
-                cameraX: cameraXRef.current,
-                time: timeRef.current,
-                tableTier: tbl.tier,
-                tableWidth: tbl.currentW,
-                tableExpandFlash: tbl.expandFlash,
-                tableOccupants: Object.keys(tbl.seats).length,
-                selfSeated: p.seatIdx !== null,
-                seats: tbl.seats,
-                characters: renderChars,
-                tvs,
-                hoverTvId: hoverTvRef.current,
-                embers: embersRef.current,
-                fireworks: fireworksRef.current,
-                clickRipple: clickRippleRef.current,
-                walkTarget: p.targetPoint,
-              });
-              ctx.restore();
+            const tvs: RenderableTvSlot[] = HALL_TV_SLOTS.map((slot) => {
+              const screenOwner = snap.callStage.screens[slot.id];
+              return {
+                ...slot,
+                participantId: screenOwner?.id ?? null,
+                ownerName: screenOwner?.name ?? null,
+                watching: Boolean(screenOwner?.watching),
+              };
+            });
 
-              // Sync lightweight React UI states every ~150ms
-              if (ts - lastUiSyncTs > 150) {
-                lastUiSyncTs = ts;
-                setInGameRoom(p.x >= DIVIDER_X);
-                let foundNearby: HallInteractable | null = null;
-                if (p.state === 'free') {
-                  for (const obj of HALL_INTERACTABLES) {
-                    if (Math.hypot(p.x - obj.x, p.y - obj.y) < obj.radius) {
-                      foundNearby = obj;
-                      break;
-                    }
-                  }
-                }
-                setNearby((prev) => (prev?.id === foundNearby?.id ? prev : foundNearby));
+            const sceneFrame = {
+              roomCache: roomCacheRef.current as HTMLCanvasElement,
+              cameraX: cameraXRef.current,
+              time: timeRef.current,
+              tableTier: tbl.tier,
+              tableWidth: tbl.currentW,
+              tableExpandFlash: tbl.expandFlash,
+              tableOccupants: Object.keys(tbl.seats).length,
+              selfSeated: p.seatIdx !== null,
+              seats: tbl.seats,
+              characters: renderChars,
+              tvs,
+              hoverTvId: hoverTvRef.current,
+              embers: embersRef.current,
+              fireworks: fireworksRef.current,
+              clickRipple: clickRippleRef.current,
+              walkTarget: p.targetPoint,
+            };
 
-                // Project real live camera bubbles over characters
-                const nextBubbles: CameraBubbleOverlay[] = [];
-                for (const part of snap.callStage.participants) {
-                  if (!part.camera || part.hiddenCamera || !part.cameraLive || !part.cameraStream) {
-                    continue;
-                  }
-                  const key = part.self ? snap.selfAccountId : part.accountId || part.id;
-                  const ch = renderChars.find((c) => c.id === key);
-                  if (!ch) continue;
-                  const headWorldY = ch.y - (82 * ch.avatar.height + 34);
-                  const sx =
-                    (ch.x - cameraXRef.current) * transform.viewScale + transform.viewOffsetX;
-                  const sy = headWorldY * transform.viewScale + transform.viewOffsetY;
-                  nextBubbles.push({
-                    id: part.id,
-                    left: sx,
-                    top: sy,
-                    speaking: part.speaking,
-                    stream: part.cameraStream,
-                  });
-                }
-                setCameraBubbles(nextBubbles);
+            let project2DTransform: ReturnType<typeof computeHallTransform> | null = null;
+            const hybrid = hybridEngineRef.current;
+            if (hybrid) {
+              hybrid.render(sceneFrame, w, h, freeCameraRef.current);
+            } else if (roomCacheRef.current) {
+              const dpr = Math.min(2, window.devicePixelRatio || 1);
+              if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+                canvas.width = Math.floor(w * dpr);
+                canvas.height = Math.floor(h * dpr);
               }
+              const ctx = canvas.getContext('2d');
+              if (ctx) {
+                ctx.save();
+                ctx.scale(dpr, dpr);
+                project2DTransform = drawHallScene(ctx, w, h, sceneFrame);
+                ctx.restore();
+              }
+            }
+
+            // Sync lightweight React UI states every ~150ms
+            if (ts - lastUiSyncTs > 150) {
+              lastUiSyncTs = ts;
+              setInGameRoom(p.x >= DIVIDER_X);
+              let foundNearby: HallInteractable | null = null;
+              if (p.state === 'free') {
+                for (const obj of HALL_INTERACTABLES) {
+                  if (Math.hypot(p.x - obj.x, p.y - obj.y) < obj.radius) {
+                    foundNearby = obj;
+                    break;
+                  }
+                }
+              }
+              setNearby((prev) => (prev?.id === foundNearby?.id ? prev : foundNearby));
+
+              // Project real live camera bubbles over characters
+              const nextBubbles: CameraBubbleOverlay[] = [];
+              for (const part of snap.callStage.participants) {
+                if (!part.camera || part.hiddenCamera || !part.cameraLive || !part.cameraStream) {
+                  continue;
+                }
+                const key = part.self ? snap.selfAccountId : part.accountId || part.id;
+                const ch = renderChars.find((c) => c.id === key);
+                if (!ch) continue;
+                let sx = 0;
+                let sy = 0;
+                if (hybrid) {
+                  const pt = hybrid.projectWorldToScreen(ch.x, ch.y, 2.55, w, h);
+                  if (!pt) continue;
+                  sx = pt.x;
+                  sy = pt.y;
+                } else if (project2DTransform) {
+                  const headWorldY = ch.y - (82 * ch.avatar.height + 34);
+                  sx =
+                    (ch.x - cameraXRef.current) * project2DTransform.viewScale +
+                    project2DTransform.viewOffsetX;
+                  sy = headWorldY * project2DTransform.viewScale + project2DTransform.viewOffsetY;
+                } else {
+                  continue;
+                }
+                nextBubbles.push({
+                  id: part.id,
+                  left: sx,
+                  top: sy,
+                  speaking: part.speaking,
+                  stream: part.cameraStream,
+                });
+              }
+              setCameraBubbles(nextBubbles);
             }
           }
         }
@@ -1044,7 +1210,11 @@ export function HallEventView({
     };
 
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      hybridEngineRef.current?.dispose();
+      hybridEngineRef.current = null;
+    };
   }, [
     assignEntitySeat,
     releaseEntitySeat,
@@ -1066,7 +1236,35 @@ export function HallEventView({
     };
   };
 
+  const handleCanvasPointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!freeCameraRef.current || !hybridEngineRef.current) return;
+    orbitDragRef.current = { dragging: true, x: event.clientX, y: event.clientY };
+  };
+
+  const handleCanvasPointerUp = () => {
+    orbitDragRef.current.dragging = false;
+  };
+
+  const handleCanvasWheel = (event: React.WheelEvent<HTMLCanvasElement>) => {
+    if (!freeCameraRef.current || !hybridEngineRef.current) return;
+    hybridEngineRef.current.setOrbitZoom(event.deltaY);
+  };
+
   const handleCanvasMouseMove = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    if (freeCameraRef.current && orbitDragRef.current.dragging && hybridEngineRef.current) {
+      hybridEngineRef.current.setOrbitDelta(
+        event.clientX - orbitDragRef.current.x,
+        event.clientY - orbitDragRef.current.y,
+      );
+      orbitDragRef.current.x = event.clientX;
+      orbitDragRef.current.y = event.clientY;
+      return;
+    }
+    if (hybridEngineRef.current) {
+      const hit = hybridEngineRef.current.pick(event.clientX, event.clientY);
+      hoverTvRef.current = hit?.tvId ?? null;
+      return;
+    }
     const pt = screenToWorld(event.clientX, event.clientY);
     if (!pt) return;
     let found: number | null = null;
@@ -1080,22 +1278,42 @@ export function HallEventView({
   };
 
   const handleCanvasClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
-    const pt = screenToWorld(event.clientX, event.clientY);
-    if (!pt) return;
+    if (freeCameraRef.current) return;
 
-    // 1. Clicked on one of the 3 TVs?
-    for (const tv of HALL_TV_SLOTS) {
-      if (Math.abs(pt.x - tv.x) <= tv.w / 2 + 6 && Math.abs(pt.y - tv.y) <= tv.h / 2 + 6) {
-        openTvSlot(tv.id);
+    let pt: { x: number; y: number } | null = null;
+    if (hybridEngineRef.current) {
+      const hit = hybridEngineRef.current.pick(event.clientX, event.clientY);
+      if (!hit) return;
+      if (hit.tvId !== undefined) {
+        openTvSlot(hit.tvId);
         return;
       }
-    }
+      if (hit.interactableId) {
+        const obj = HALL_INTERACTABLES.find((o) => o.id === hit.interactableId);
+        if (obj) {
+          activateInteractable(obj);
+          return;
+        }
+      }
+      pt = { x: hit.worldX, y: hit.worldY };
+    } else {
+      pt = screenToWorld(event.clientX, event.clientY);
+      if (!pt) return;
 
-    // 2. Clicked directly on an interactive station or multiplayer game table?
-    for (const obj of HALL_INTERACTABLES) {
-      if (Math.hypot(pt.x - obj.x, pt.y - obj.y) < 64) {
-        activateInteractable(obj);
-        return;
+      // 1. Clicked on one of the 3 TVs?
+      for (const tv of HALL_TV_SLOTS) {
+        if (Math.abs(pt.x - tv.x) <= tv.w / 2 + 6 && Math.abs(pt.y - tv.y) <= tv.h / 2 + 6) {
+          openTvSlot(tv.id);
+          return;
+        }
+      }
+
+      // 2. Clicked directly on an interactive station or multiplayer game table?
+      for (const obj of HALL_INTERACTABLES) {
+        if (Math.hypot(pt.x - obj.x, pt.y - obj.y) < 64) {
+          activateInteractable(obj);
+          return;
+        }
       }
     }
 
@@ -1105,7 +1323,8 @@ export function HallEventView({
     if (p.state === 'seated') {
       const z = getMainZoneBounds(tableRef.current.currentW);
       if (!(pt.x > z.left && pt.x < z.right && pt.y > z.top && pt.y < z.bottom)) {
-        standUpSelf(true);
+        // Walking away from the table keeps the user in the call; only the "Levantar" button disconnects.
+        standUpSelf(false);
         p.targetPoint = { x: pt.x, y: pt.y };
         clickRippleRef.current = { x: pt.x, y: pt.y, t: 0 };
       }
@@ -1125,16 +1344,29 @@ export function HallEventView({
     broadcastHallState(true);
   };
 
-  const speakingCount = callStage.participants.filter((p) => p.speaking && !p.muted).length;
+  const walkToTable = () => {
+    const p = playerRef.current;
+    walkingInCallRef.current = false;
+    p.targetPoint = { x: MAIN_TABLE_DEFAULTS.cx, y: MAIN_TABLE_DEFAULTS.cy + 115 };
+  };
+
+  const speakingCount = callStage.participants.filter(
+    (p) => p.speaking && !p.muted && !p.deafened,
+  ).length;
   const onlineMembers = (community.presence?.members ?? []).filter((m) => m.online);
+  const tablePreviewNames = voicePresenceRoster
+    .filter((m) => m.id !== selfAccountId)
+    .map((m) => m.name);
 
   return (
     <section
       className={styles.root}
       aria-label="Salão Medieval 2027"
       data-hall-event-root="true"
+      data-hall-engine={engineMode}
       data-hall-room={inGameRoom ? 'games' : 'main'}
       data-hall-seated={String(selfSeatedUi)}
+      data-hall-in-call={String(callStage.joined)}
       data-hall-table-tier={String(hudTableTier)}
       data-hall-table-occupants={String(hudOccupants)}
       data-hall-speaking-count={String(speakingCount)}
@@ -1144,6 +1376,10 @@ export function HallEventView({
         ref={canvasRef}
         className={styles.canvas}
         data-hall-canvas
+        onPointerDown={handleCanvasPointerDown}
+        onPointerUp={handleCanvasPointerUp}
+        onPointerLeave={handleCanvasPointerUp}
+        onWheel={handleCanvasWheel}
         onMouseMove={handleCanvasMouseMove}
         onClick={handleCanvasClick}
       />
@@ -1180,20 +1416,38 @@ export function HallEventView({
             </div>
             <div className={styles.statusSubline}>
               {callStage.joined
-                ? `Conectado na Mesa Geral (${hudOccupants}/${hudTableTier} lugares) · Voz aberta`
-                : 'Sente-se à mesa p/ entrar na voz · Atravesse p/ Jogos'}
+                ? `Em call na Mesa Geral (${hudOccupants}/${hudTableTier} lugares) · Use "Levantar" p/ sair`
+                : tablePreviewNames.length > 0
+                  ? `Na mesa agora: ${tablePreviewNames.slice(0, 3).join(', ')}${tablePreviewNames.length > 3 ? ` +${tablePreviewNames.length - 3}` : ''}`
+                  : 'Sente-se à mesa p/ entrar na voz · Atravesse p/ Jogos'}
             </div>
           </div>
         </div>
 
         <div className={styles.statusRow}>
-          {callStage.joined && (
+          {callStage.joined ? (
             <div className={styles.zonePill} data-hall-voice-pill>
               <span className={styles.zoneDot} />
               <span>
-                Na Mesa · {callStage.roomName || 'Geral'} ({hudOccupants}/{hudTableTier})
+                Em Call · {callStage.roomName || 'Geral'} ({hudOccupants}/{hudTableTier})
               </span>
             </div>
+          ) : (
+            tablePreviewNames.length > 0 && (
+              <button
+                type="button"
+                className={styles.zonePill}
+                data-hall-table-preview
+                onClick={walkToTable}
+                title="Clique para caminhar até a mesa e entrar na call"
+              >
+                <span className={styles.zoneDot} />
+                <span>
+                  Na Mesa ({tablePreviewNames.length}): {tablePreviewNames.slice(0, 2).join(', ')}
+                  {tablePreviewNames.length > 2 ? ` +${tablePreviewNames.length - 2}` : ''}
+                </span>
+              </button>
+            )
           )}
           <button
             type="button"
@@ -1203,6 +1457,17 @@ export function HallEventView({
           >
             {inGameRoom ? '← Voltar ao Salão Principal' : 'Ir p/ Sala de Jogos →'}
           </button>
+          {engineMode === 'hybrid-3d' && (
+            <button
+              type="button"
+              className={styles.roomSwitchBtn}
+              data-hall-camera-toggle
+              onClick={() => setFreeCamera((prev) => !prev)}
+              title="Alternar entre câmera fixa 2.5D e câmera livre 360°"
+            >
+              {freeCamera ? 'Câmera: 360° Livre' : 'Câmera: 2.5D HD'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -1239,6 +1504,15 @@ export function HallEventView({
           onClick={() => setDrawer((prev) => (prev === 'members' ? null : 'members'))}
         >
           <Icon name="members" size={15} /> {onlineMembers.length}
+        </button>
+        <button
+          type="button"
+          className={styles.topBtn}
+          data-hall-open-tour
+          title="Ver tour guiado das novidades"
+          onClick={() => setTourOpen(true)}
+        >
+          ? Tour
         </button>
         <button
           type="button"
@@ -1382,9 +1656,11 @@ export function HallEventView({
             ) : (
               <div className={styles.membersList}>
                 {onlineMembers.map((member) => {
-                  const inVoice = callStage.participants.some(
-                    (part) => (part.accountId || part.id) === member.id,
-                  );
+                  const inVoice =
+                    member.inVoice ||
+                    callStage.participants.some(
+                      (part) => (part.accountId || part.id) === member.id,
+                    );
                   return (
                     <div key={member.id} className={styles.memberCard}>
                       <div>
@@ -1425,6 +1701,14 @@ export function HallEventView({
         userName={selfName}
         onChange={handleAvatarChange}
         onClose={() => setAvatarModalOpen(false)}
+      />
+
+      {/* POST-UPDATE SPOTLIGHT GUIDED TOUR */}
+      <HallGuidedTour
+        open={tourOpen}
+        canvasRef={canvasRef}
+        cameraXRef={cameraXRef}
+        onClose={() => setTourOpen(false)}
       />
     </section>
   );

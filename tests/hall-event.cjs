@@ -277,11 +277,8 @@ test('dimensional cinematic gates once on first PC desktop open and supports for
 });
 
 test('dimensional cinematic timeline progresses classic-hold -> suction -> emerge -> settle -> done and honors reduced motion', async () => {
-  const {
-    evaluateCinematicFrame,
-    HALL_CINEMATIC_DURATION_MS,
-    HALL_CINEMATIC_REDUCED_DURATION_MS,
-  } = await import(pathToFileURL(path.resolve('src/lib/hall-event/intro-cinematic.ts')).href);
+  const { evaluateCinematicFrame, HALL_CINEMATIC_DURATION_MS, HALL_CINEMATIC_REDUCED_DURATION_MS } =
+    await import(pathToFileURL(path.resolve('src/lib/hall-event/intro-cinematic.ts')).href);
 
   // Phase 1: Classic layout visible and intact before suction
   const p1 = evaluateCinematicFrame(120, false);
@@ -296,7 +293,10 @@ test('dimensional cinematic timeline progresses classic-hold -> suction -> emerg
   assert.equal(p2.showClassic, true);
   assert.equal(p2.showHall, false);
   assert.ok(p2.classicScale < 0.85, `Expected classicScale < 0.85, got ${p2.classicScale}`);
-  assert.ok(p2.classicRotateDeg < -60, `Expected negative spiral rotation, got ${p2.classicRotateDeg}`);
+  assert.ok(
+    p2.classicRotateDeg < -60,
+    `Expected negative spiral rotation, got ${p2.classicRotateDeg}`,
+  );
   assert.ok(p2.vortexAlpha > 0.9);
 
   // Phase 3: Classic gone, Medieval Hall emerges from center with title flash
@@ -326,3 +326,80 @@ test('dimensional cinematic timeline progresses classic-hold -> suction -> emerg
   assert.equal(redDone.phase, 'done');
 });
 
+test('expanded avatar catalog accepts new hairstyles, outfits, glasses, headgear and back items', async () => {
+  const {
+    sanitizeHallAvatar,
+    HAIR_STYLES,
+    OUTFIT_STYLES,
+    GLASSES_STYLES,
+    HEADGEAR_STYLES,
+    BACK_ITEM_STYLES,
+  } = await loadModel();
+
+  assert.ok(HAIR_STYLES.length >= 20);
+  assert.ok(OUTFIT_STYLES.length >= 9);
+  assert.ok(GLASSES_STYLES.length >= 6);
+  assert.ok(HEADGEAR_STYLES.length >= 10);
+  assert.ok(BACK_ITEM_STYLES.length >= 8);
+
+  const custom = sanitizeHallAvatar({
+    hairStyle: 'black-power',
+    outfit: 'hoodie',
+    glasses: 'visor',
+    headgear: 'headset',
+    backItem: 'backpack',
+  });
+  assert.equal(custom.hairStyle, 'black-power');
+  assert.equal(custom.outfit, 'hoodie');
+  assert.equal(custom.glasses, 'visor');
+  assert.equal(custom.headgear, 'headset');
+  assert.equal(custom.backItem, 'backpack');
+
+  const royal = sanitizeHallAvatar({
+    hairStyle: 'curly-long',
+    outfit: 'royal',
+    glasses: 'monocle',
+    headgear: 'wizard',
+    backItem: 'wings',
+  });
+  assert.equal(royal.hairStyle, 'curly-long');
+  assert.equal(royal.outfit, 'royal');
+  assert.equal(royal.glasses, 'monocle');
+  assert.equal(royal.headgear, 'wizard');
+  assert.equal(royal.backItem, 'wings');
+});
+
+test('guided spotlight tour persists seen state and clamps card placement inside viewport', async () => {
+  const tour = await import(pathToFileURL(path.resolve('src/lib/hall-event/tour.ts')).href);
+  const {
+    HALL_TOUR_STEPS,
+    HALL_TOUR_STORAGE_KEY,
+    readHallTourSeen,
+    markHallTourSeen,
+    computeTourCardPlacement,
+  } = tour;
+
+  assert.ok(HALL_TOUR_STEPS.length >= 5);
+  assert.equal(HALL_TOUR_STEPS[0].id, 'settings');
+
+  const store = new Map();
+  const fakeStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+  };
+  assert.equal(readHallTourSeen(fakeStorage), false);
+  markHallTourSeen(fakeStorage);
+  assert.equal(store.get(HALL_TOUR_STORAGE_KEY), '1');
+  assert.equal(readHallTourSeen(fakeStorage), true);
+
+  // Target near top-right corner should stay safely clamped inside viewport
+  const placed = computeTourCardPlacement(
+    { left: 1120, top: 12, width: 120, height: 34 },
+    1280,
+    720,
+    'bottom',
+  );
+  assert.ok(placed.left >= 16 && placed.left + 340 <= 1280 - 16);
+  assert.ok(placed.top >= 16 && placed.top + 178 <= 720 - 16);
+  assert.equal(placed.arrowSide, 'top');
+});

@@ -55,6 +55,7 @@ test(
             localStorage.setItem('tronoSfxEnabled', '0');
             localStorage.setItem('tronoMusicEnabled', '0');
             localStorage.setItem('mnReleaseNotesSeenV1', '99.99.99');
+            localStorage.setItem('mnHallEvent2027TourSeenV1', '1');
             // Intentionally DO NOT set mnHallEvent2027CinematicSeenV1 so first-open cinematic triggers!
           },
           { base: fixture.base, data: authData },
@@ -68,67 +69,72 @@ test(
       page.on('pageerror', (e) => errors.push(e.message));
 
       // 1. First launch after PC update: classic layout sucked into dimensional vortex -> 2027 Hall emerges
-      await t.test('plays full dimensional suction cinematic once on first desktop launch', async () => {
-        await page.goto(origin, { waitUntil: 'domcontentloaded' });
-        await page.waitForFunction(() => window.TronoAuth?.ready);
-        await page.evaluate(() => window.TronoAuth.ready);
+      await t.test(
+        'plays full dimensional suction cinematic once on first desktop launch',
+        async () => {
+          await page.goto(origin, { waitUntil: 'domcontentloaded' });
+          await page.waitForFunction(() => window.TronoAuth?.ready);
+          await page.evaluate(() => window.TronoAuth.ready);
 
-        // The portal starts after the welcome splash.
-        // The welcome overlay automatically fades and stops accepting clicks during exit.
-        await expect(page.locator('[data-welcome-intro]')).toBeHidden({ timeout: 8000 });
+          // The portal starts after the welcome splash.
+          // The welcome overlay automatically fades and stops accepting clicks during exit.
+          await expect(page.locator('[data-welcome-intro]')).toBeHidden({ timeout: 8000 });
 
-        const cinematic = page.locator('[data-hall-cinematic="true"]');
-        await expect(cinematic).toBeVisible({ timeout: 5000 });
+          const cinematic = page.locator('[data-hall-cinematic="true"]');
+          await expect(cinematic).toBeVisible({ timeout: 5000 });
 
-        // Capture Phase 1: classic layout visible with rift igniting
-        await page.waitForTimeout(260);
-        await page.screenshot({ path: path.join(ARTIFACT_DIR, '01-classic-before-suction.png') });
+          // Capture Phase 1: classic layout visible with rift igniting
+          await page.waitForTimeout(260);
+          await page.screenshot({ path: path.join(ARTIFACT_DIR, '01-classic-before-suction.png') });
 
-        // Capture Phase 2: suction phase (real classic layout twisting & shrinking into vortex!)
-        await expect
-          .poll(() => cinematic.getAttribute('data-hall-cinematic-phase'), { timeout: 5000 })
-          .toBe('suction');
-        await page.waitForTimeout(750);
-        await page.screenshot({ path: path.join(ARTIFACT_DIR, '02-suction-into-vortex.png') });
+          // Capture Phase 2: suction phase (real classic layout twisting & shrinking into vortex!)
+          await expect
+            .poll(() => cinematic.getAttribute('data-hall-cinematic-phase'), { timeout: 5000 })
+            .toBe('suction');
+          await page.waitForTimeout(750);
+          await page.screenshot({ path: path.join(ARTIFACT_DIR, '02-suction-into-vortex.png') });
 
-        // Verify classic layout actually has non-identity transform while being sucked in!
-        const suctionTransform = await page.evaluate(() => {
-          const app = document.querySelector('#chatOnlyScreen')?.closest('[data-entry]');
-          return app ? getComputedStyle(app).transform : 'none';
-        });
-        assert.notEqual(
-          suctionTransform,
-          'none',
-          'Real classic layout must receive GPU transform during dimensional suction',
-        );
+          // Verify classic layout actually has non-identity transform while being sucked in!
+          const suctionTransform = await page.evaluate(() => {
+            const app = document.querySelector('#chatOnlyScreen')?.closest('[data-entry]');
+            return app ? getComputedStyle(app).transform : 'none';
+          });
+          assert.notEqual(
+            suctionTransform,
+            'none',
+            'Real classic layout must receive GPU transform during dimensional suction',
+          );
 
-        // Capture Phase 3: Medieval Hall 2027 emerging from the vortex
-        await expect
-          .poll(() => cinematic.getAttribute('data-hall-cinematic-phase'), { timeout: 5000 })
-          .toBe('emerge');
-        await page.waitForTimeout(420);
-        await page.screenshot({ path: path.join(ARTIFACT_DIR, '03-hall-emerging-2027.png') });
+          // Capture Phase 3: Medieval Hall 2027 emerging from the vortex
+          await expect
+            .poll(() => cinematic.getAttribute('data-hall-cinematic-phase'), { timeout: 5000 })
+            .toBe('emerge');
+          await page.waitForTimeout(420);
+          await page.screenshot({ path: path.join(ARTIFACT_DIR, '03-hall-emerging-2027.png') });
 
-        // Wait for clean completion
-        await expect(cinematic).toBeHidden({ timeout: 6000 });
-        await expect(page.locator('[data-hall-event-root="true"]')).toBeVisible();
-        await expect(page.locator('#chatOnlyScreen')).toBeHidden();
-        await page.waitForTimeout(250);
-        await page.screenshot({ path: path.join(ARTIFACT_DIR, '04-hall-settled-interactive.png') });
+          // Wait for clean completion
+          await expect(cinematic).toBeHidden({ timeout: 6000 });
+          await expect(page.locator('[data-hall-event-root="true"]')).toBeVisible();
+          await expect(page.locator('#chatOnlyScreen')).toBeHidden();
+          await page.waitForTimeout(250);
+          await page.screenshot({
+            path: path.join(ARTIFACT_DIR, '04-hall-settled-interactive.png'),
+          });
 
-        // Verify seen flag persisted and zero lingering inline transforms
-        const stateAfter = await page.evaluate(() => {
-          const hallStage = document.querySelector('[data-hall-event-root]')?.parentElement;
-          return {
-            seen: localStorage.getItem('mnHallEvent2027CinematicSeenV1'),
-            hallTransform: hallStage ? hallStage.style.transform : '',
-            hallOpacity: hallStage ? hallStage.style.opacity : '',
-          };
-        });
-        assert.equal(stateAfter.seen, '1');
-        assert.equal(stateAfter.hallTransform, '');
-        assert.equal(stateAfter.hallOpacity, '');
-      });
+          // Verify seen flag persisted and zero lingering inline transforms
+          const stateAfter = await page.evaluate(() => {
+            const hallStage = document.querySelector('[data-hall-event-root]')?.parentElement;
+            return {
+              seen: localStorage.getItem('mnHallEvent2027CinematicSeenV1'),
+              hallTransform: hallStage ? hallStage.style.transform : '',
+              hallOpacity: hallStage ? hallStage.style.opacity : '',
+            };
+          });
+          assert.equal(stateAfter.seen, '1');
+          assert.equal(stateAfter.hallTransform, '');
+          assert.equal(stateAfter.hallOpacity, '');
+        },
+      );
 
       // 2. Subsequent reload does NOT auto-play the cinematic again
       await t.test('does not auto-play on subsequent reopen once seen', async () => {
@@ -143,15 +149,18 @@ test(
       });
 
       // 3. Manual replay button (✦ Portal) + Pular skip button
-      await t.test('supports manual replay via Portal button and clean immediate skip', async () => {
-        await page.locator('[data-hall-replay-cinematic]').click();
-        const cinematic = page.locator('[data-hall-cinematic="true"]');
-        await expect(cinematic).toBeVisible({ timeout: 3000 });
-        await page.locator('[data-hall-cinematic-skip]').click();
-        await expect(cinematic).toBeHidden({ timeout: 2000 });
-        await expect(page.locator('[data-hall-event-root="true"]')).toBeVisible();
-        await expect(page.locator('#chatOnlyScreen')).toBeHidden();
-      });
+      await t.test(
+        'supports manual replay via Portal button and clean immediate skip',
+        async () => {
+          await page.locator('[data-hall-replay-cinematic]').click();
+          const cinematic = page.locator('[data-hall-cinematic="true"]');
+          await expect(cinematic).toBeVisible({ timeout: 3000 });
+          await page.locator('[data-hall-cinematic-skip]').click();
+          await expect(cinematic).toBeHidden({ timeout: 2000 });
+          await expect(page.locator('[data-hall-event-root="true"]')).toBeVisible();
+          await expect(page.locator('#chatOnlyScreen')).toBeHidden();
+        },
+      );
 
       await context.close();
 
@@ -167,9 +176,12 @@ test(
         await expect(rmPage.locator('[data-welcome-intro]')).toBeHidden({ timeout: 8000 });
         // Should finish quickly and mark seen
         await expect
-          .poll(() => rmPage.evaluate(() => localStorage.getItem('mnHallEvent2027CinematicSeenV1')), {
-            timeout: 5000,
-          })
+          .poll(
+            () => rmPage.evaluate(() => localStorage.getItem('mnHallEvent2027CinematicSeenV1')),
+            {
+              timeout: 5000,
+            },
+          )
           .toBe('1');
         await expect(rmPage.locator('[data-hall-cinematic="true"]')).toBeHidden({ timeout: 3000 });
         await expect(rmPage.locator('[data-hall-event-root="true"]')).toBeVisible();

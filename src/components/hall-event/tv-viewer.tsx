@@ -8,11 +8,31 @@ import { BorrowedVideo } from '../voice/borrowed-video';
 import type { ApplicationServices } from '../application/services';
 import styles from './hall-event.module.css';
 
-interface TvBoxGeometry {
+export interface TvBoxGeometry {
   left: number;
   top: number;
   width: number;
   height: number;
+}
+
+const TV_SAFE_TOP = 42;
+const TV_SAFE_BOTTOM = 78;
+const TV_SAFE_SIDE = 12;
+
+export function clampTvBoxGeometry(
+  box: TvBoxGeometry,
+  viewportW: number,
+  viewportH: number,
+): TvBoxGeometry {
+  const vw = Math.max(360, viewportW);
+  const vh = Math.max(320, viewportH);
+  const maxW = Math.max(320, vw - TV_SAFE_SIDE * 2);
+  const maxH = Math.max(200, vh - TV_SAFE_TOP - TV_SAFE_BOTTOM);
+  const width = Math.max(320, Math.min(maxW, Math.round(box.width)));
+  const height = Math.max(200, Math.min(maxH, Math.round(box.height)));
+  const left = Math.max(TV_SAFE_SIDE, Math.min(vw - width - TV_SAFE_SIDE, Math.round(box.left)));
+  const top = Math.max(TV_SAFE_TOP, Math.min(vh - height - TV_SAFE_BOTTOM, Math.round(box.top)));
+  return { left, top, width, height };
 }
 
 export function HallTvViewer({
@@ -32,11 +52,12 @@ export function HallTvViewer({
   const [mode, setMode] = useState<'table' | 'fullscreen'>('table');
   const [stats, setStats] = useState<ViewerFpsSnapshot | null>(null);
   const [box, setBox] = useState<TvBoxGeometry>(() => {
-    const w = 540;
-    const h = 320;
-    const left =
-      typeof window !== 'undefined' ? Math.max(16, Math.round((window.innerWidth - w) / 2)) : 320;
-    return { left, top: 56, width: w, height: h };
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1260;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
+    const w = Math.min(620, Math.max(360, Math.round(vw * 0.48)));
+    const h = Math.round((w * 9) / 16) + 74;
+    const left = Math.round((vw - w) / 2);
+    return clampTvBoxGeometry({ left, top: 56, width: w, height: h }, vw, vh);
   });
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const dragRef = useRef<
@@ -52,33 +73,38 @@ export function HallTvViewer({
       if (drag.kind === 'drag') {
         const nextL = drag.origL + (event.clientX - drag.startX);
         const nextT = drag.origT + (event.clientY - drag.startY);
-        setBox((prev) => ({
-          ...prev,
-          left: Math.max(12, Math.min(window.innerWidth - prev.width - 12, nextL)),
-          top: Math.max(12, Math.min(window.innerHeight - prev.height - 76, nextT)),
-        }));
+        setBox((prev) =>
+          clampTvBoxGeometry(
+            { ...prev, left: nextL, top: nextT },
+            window.innerWidth,
+            window.innerHeight,
+          ),
+        );
       } else {
-        const maxW = window.innerWidth - 24;
-        const maxH = window.innerHeight - 96;
-        const nextW = Math.max(320, Math.min(maxW, drag.origW + (event.clientX - drag.startX)));
-        const nextH = Math.max(200, Math.min(maxH, drag.origH + (event.clientY - drag.startY)));
-        setBox((prev) => ({
-          ...prev,
-          width: nextW,
-          height: nextH,
-          left: Math.max(12, Math.min(window.innerWidth - nextW - 12, prev.left)),
-          top: Math.max(12, Math.min(window.innerHeight - nextH - 76, prev.top)),
-        }));
+        const nextW = drag.origW + (event.clientX - drag.startX);
+        const nextH = drag.origH + (event.clientY - drag.startY);
+        setBox((prev) =>
+          clampTvBoxGeometry(
+            { ...prev, width: nextW, height: nextH },
+            window.innerWidth,
+            window.innerHeight,
+          ),
+        );
       }
     };
     const onUp = () => {
       dragRef.current = null;
     };
+    const onWindowResize = () => {
+      setBox((prev) => clampTvBoxGeometry(prev, window.innerWidth, window.innerHeight));
+    };
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
+    window.addEventListener('resize', onWindowResize);
     return () => {
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('resize', onWindowResize);
     };
   }, []);
 
@@ -112,10 +138,10 @@ export function HallTvViewer({
           height: `${box.height}px`,
         }
       : {
-          left: '12px',
-          top: '12px',
-          right: '12px',
-          bottom: '74px',
+          left: `${TV_SAFE_SIDE}px`,
+          top: `${TV_SAFE_TOP}px`,
+          right: `${TV_SAFE_SIDE}px`,
+          bottom: `${TV_SAFE_BOTTOM}px`,
         };
 
   return (

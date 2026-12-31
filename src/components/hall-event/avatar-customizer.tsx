@@ -45,6 +45,7 @@ export function HallAvatarCustomizer({
   const faceRef = useRef<HTMLCanvasElement | null>(null);
   const bodyRef = useRef<HTMLCanvasElement | null>(null);
   const [walking, setWalking] = useState(true);
+  const [facingBack, setFacingBack] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -64,7 +65,7 @@ export function HallAvatarCustomizer({
           fctx.save();
           fctx.translate(100, 92);
           fctx.scale(3.05, 3.05);
-          drawHumanizedHead(fctx, 0, 0, value, { facingX: 0, speaking: false, facingBack: false });
+          drawHumanizedHead(fctx, 0, 0, value, { facingX: 0, speaking: false, facingBack });
           fctx.restore();
         }
       }
@@ -82,6 +83,7 @@ export function HallAvatarCustomizer({
             walking,
             walkPhase: phase,
             facingX: 0,
+            facingBack,
           });
         }
       }
@@ -89,7 +91,7 @@ export function HallAvatarCustomizer({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [open, value, walking]);
+  }, [open, value, walking, facingBack]);
 
   if (!open) return null;
 
@@ -132,7 +134,7 @@ export function HallAvatarCustomizer({
           <div>
             <h2 className={styles.modalTitle}>Criador de Personagem · Memes &amp; Nerds</h2>
             <p className={styles.modalSub}>
-              100% privado · Cortes com degradê, rosto, olhos, barba, altura e porte físico
+              100% privado · 20 cortes (frente e costas), rosto, barba, óculos, trajes e acessórios
             </p>
           </div>
           <button
@@ -151,16 +153,26 @@ export function HallAvatarCustomizer({
             <canvas ref={bodyRef} width={200} height={175} className={styles.previewCanvas} />
             <strong style={{ fontSize: 13 }}>{userName}</strong>
             <span style={{ fontSize: 11, color: '#86efac' }}>
-              {heightLabel(value.height)} · {buildLabel(value.build)}
+              {heightLabel(value.height)} · {buildLabel(value.build)} ·{' '}
+              {facingBack ? 'Costas' : 'Frente'}
             </span>
             <div style={{ display: 'flex', gap: 6, width: '100%' }}>
               <button
                 type="button"
                 className={styles.optionBtn}
                 style={{ flex: 1, textAlign: 'center' }}
+                data-avatar-turn-toggle
+                onClick={() => setFacingBack((b) => !b)}
+              >
+                {facingBack ? '↻ Ver Frente' : '↻ Ver Costas'}
+              </button>
+              <button
+                type="button"
+                className={styles.optionBtn}
+                style={{ flex: 1, textAlign: 'center' }}
                 onClick={() => setWalking((w) => !w)}
               >
-                {walking ? 'Pausar passo' : 'Andar'}
+                {walking ? 'Pausar' : 'Andar'}
               </button>
               <button
                 type="button"

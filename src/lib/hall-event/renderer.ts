@@ -29,6 +29,8 @@ export interface RenderableCharacter {
   readonly chairPull: number;
   readonly speaking: boolean;
   readonly muted: boolean;
+  readonly deafened?: boolean;
+  readonly afk?: boolean;
   readonly walking: boolean;
   readonly walkPhase: number;
   readonly blinkClosed: boolean;
@@ -1103,6 +1105,31 @@ export function drawHumanizedHead(
       c.moveTo(-1.2 + lx, -1);
       c.lineTo(1.2 + lx, -1);
       c.stroke();
+    } else if (cfg.glasses === 'visor') {
+      c.fillStyle = 'rgba(34, 211, 238, 0.78)';
+      c.strokeStyle = '#0891b2';
+      c.lineWidth = 1.3;
+      roundRectPath(c, -9 + lx, -3.4, 18, 5.4, 2.2);
+      c.fill();
+      c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,0.75)';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(-6 + lx, -1.5);
+      c.lineTo(4 + lx, -1.5);
+      c.stroke();
+    } else if (cfg.glasses === 'monocle') {
+      c.strokeStyle = '#e5c158';
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.arc(4.6 + lx, -0.5, 3.6, 0, Math.PI * 2);
+      c.stroke();
+      c.strokeStyle = 'rgba(229, 193, 88, 0.75)';
+      c.lineWidth = 0.9;
+      c.beginPath();
+      c.moveTo(8.1 + lx, 1.2);
+      c.quadraticCurveTo(9.5 + lx, 6.5, 7.5 + lx, 10);
+      c.stroke();
     }
   }
 
@@ -1122,6 +1149,119 @@ export function drawHumanizedHead(
     c.beginPath();
     c.arc(0, -hh - 20, 3, 0, Math.PI * 2);
     c.fill();
+  } else if (cfg.headgear === 'crown') {
+    c.fillStyle = '#e5b93c';
+    c.strokeStyle = '#4a3208';
+    c.lineWidth = 1.25;
+    c.beginPath();
+    c.moveTo(-9.5, -hh - 1);
+    c.lineTo(-10.5, -hh - 10);
+    c.lineTo(-4.8, -hh - 5.2);
+    c.lineTo(0, -hh - 13);
+    c.lineTo(4.8, -hh - 5.2);
+    c.lineTo(10.5, -hh - 10);
+    c.lineTo(9.5, -hh - 1);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.fillStyle = '#dc2626';
+    c.beginPath();
+    c.arc(0, -hh - 4.2, 1.8, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#38bdf8';
+    c.beginPath();
+    c.arc(-5.5, -hh - 3.6, 1.3, 0, Math.PI * 2);
+    c.arc(5.5, -hh - 3.6, 1.3, 0, Math.PI * 2);
+    c.fill();
+  } else if (cfg.headgear === 'headset') {
+    c.strokeStyle = '#1f2937';
+    c.lineWidth = 2.6;
+    c.beginPath();
+    c.arc(0, -3.5, hw + 2.8, Math.PI * 1.02, Math.PI * -0.02);
+    c.stroke();
+    c.strokeStyle = '#4ade80';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.arc(0, -3.5, hw + 2.8, Math.PI * 1.15, Math.PI * -0.15);
+    c.stroke();
+    // Earcups
+    for (const side of [-1, 1]) {
+      c.fillStyle = '#111827';
+      c.strokeStyle = '#4ade80';
+      c.lineWidth = 1.1;
+      roundRectPath(c, side < 0 ? -hw - 4.8 : hw + 0.6, -4.5, 4.2, 9.5, 2);
+      c.fill();
+      c.stroke();
+    }
+    if (!facingBack) {
+      c.strokeStyle = '#374151';
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.moveTo(-hw - 2.5, 3);
+      c.quadraticCurveTo(-hw + 1, 7.5, -3.5, 6.8);
+      c.stroke();
+    }
+  } else if (cfg.headgear === 'cap') {
+    c.fillStyle = cfg.cloak;
+    c.strokeStyle = '#0e120f';
+    c.lineWidth = 1.3;
+    c.beginPath();
+    c.ellipse(0, -hh + 2.5, hw + 1.5, 7.5, 0, Math.PI, Math.PI * 2);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    if (!facingBack) {
+      c.fillStyle = shadeHex(cfg.cloak, -22);
+      c.beginPath();
+      c.ellipse(1.5, -hh + 3.2, hw + 3.5, 3.2, 0, 0, Math.PI);
+      c.fill();
+      c.stroke();
+    } else {
+      c.fillStyle = '#111827';
+      roundRectPath(c, -4.5, -hh + 0.5, 9, 3, 1.5);
+      c.fill();
+    }
+  } else if (cfg.headgear === 'beanie') {
+    c.fillStyle = cfg.cloak;
+    c.strokeStyle = '#0e120f';
+    c.lineWidth = 1.3;
+    c.beginPath();
+    c.ellipse(0, -hh + 2, hw + 1.8, 9.5, 0, Math.PI, Math.PI * 2);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.fillStyle = shadeHex(cfg.cloak, 16);
+    roundRectPath(c, -hw - 2, -hh + 0.5, (hw + 2) * 2, 4.8, 2.2);
+    c.fill();
+    c.stroke();
+  } else if (cfg.headgear === 'wizard') {
+    c.fillStyle = shadeHex(cfg.cloak, -8);
+    c.strokeStyle = '#e5c158';
+    c.lineWidth = 1.25;
+    c.beginPath();
+    c.ellipse(0, -hh + 1.5, hw + 7, 3.6, 0, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    c.beginPath();
+    c.moveTo(-hw + 1, -hh + 1);
+    c.lineTo(2, -hh - 21);
+    c.lineTo(hw - 1, -hh + 1);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.fillStyle = '#e5c158';
+    c.fillRect(-hw + 3, -hh - 2, (hw - 3) * 2, 2.8);
+  } else if (cfg.headgear === 'halo') {
+    c.strokeStyle = '#fde047';
+    c.lineWidth = 2.4;
+    c.beginPath();
+    c.ellipse(0, -hh - 8.5, 9.5, 3.2, 0, 0, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = 'rgba(254, 240, 138, 0.45)';
+    c.lineWidth = 4.5;
+    c.beginPath();
+    c.ellipse(0, -hh - 8.5, 9.5, 3.2, 0, 0, Math.PI * 2);
+    c.stroke();
   } else if (cfg.headgear === 'hood') {
     c.fillStyle = cfg.cloak;
     c.strokeStyle = '#0c100d';
@@ -1152,6 +1292,7 @@ function drawDetailedHaircut(
   const style = cfg.hairStyle;
   const col = cfg.hairColor;
   const hi = shadeHex(col, 28);
+  const dark = shadeHex(col, -18);
 
   if (style === 'bald') {
     c.fillStyle = 'rgba(255,255,255,0.18)';
@@ -1161,37 +1302,181 @@ function drawDetailedHaircut(
     return;
   }
 
+  // Consistent back-view hair geometry for EVERY style (so Afro, Black Power, Dreads, Braids, Curls never vanish!)
   if (facingBack) {
+    c.save();
     c.fillStyle = col;
     c.strokeStyle = '#0e120f';
-    c.lineWidth = 1.4;
-    if (style === 'fade-low' || style === 'fade-quiff' || style === 'curly-fade') {
-      const fg = c.createLinearGradient(0, -hh, 0, hh - 2);
+    c.lineWidth = 1.35;
+
+    if (style === 'afro' || style === 'black-power') {
+      const puffScale = style === 'black-power' ? 1.28 : 1.08;
+      const puffR = style === 'black-power' ? 7.2 : 6.0;
+      const liftY = style === 'black-power' ? -5.5 : -2.8;
+      // Full voluminous crown ring from behind
+      c.fillStyle = col;
+      c.beginPath();
+      c.ellipse(0, liftY, (hw + 3.2) * puffScale, (hh + 2.5) * puffScale, 0, 0, Math.PI * 2);
+      c.fill();
+      for (let a = 0; a < Math.PI * 2; a += 0.42) {
+        c.beginPath();
+        c.arc(
+          Math.cos(a) * (hw + 2.2) * puffScale,
+          Math.sin(a) * (hh + 1.4) * puffScale + liftY,
+          puffR,
+          0,
+          Math.PI * 2,
+        );
+        c.fill();
+      }
+      // Subtle highlight curls on back crown
+      c.strokeStyle = hi;
+      c.lineWidth = 1.1;
+      for (const [cx, cy, r] of [
+        [-4, liftY - 6, 3.2],
+        [4, liftY - 4, 2.8],
+        [0, liftY + 2, 3.0],
+      ] as const) {
+        c.beginPath();
+        c.arc(cx, cy, r, 3.4, 5.9);
+        c.stroke();
+      }
+      c.restore();
+      return;
+    }
+
+    if (
+      style === 'fade-low' ||
+      style === 'fade-quiff' ||
+      style === 'undercut' ||
+      style === 'curly-fade' ||
+      style === 'mohawk'
+    ) {
+      const fg = c.createLinearGradient(0, -hh, 0, hh - 1);
       fg.addColorStop(0, col);
-      fg.addColorStop(0.55, col);
-      fg.addColorStop(0.85, cfg.skin);
+      fg.addColorStop(0.52, col);
+      fg.addColorStop(0.86, cfg.skin);
       c.fillStyle = fg;
       c.beginPath();
-      c.ellipse(0, -1, hw + 0.5, hh, 0, 0, Math.PI * 2);
+      c.ellipse(0, -1, hw + 0.6, hh, 0, 0, Math.PI * 2);
       c.fill();
       c.stroke();
-    } else {
-      c.beginPath();
-      c.ellipse(0, -1, hw + 1.2, hh + 0.8, 0, 0, Math.PI * 2);
-      c.fill();
-      c.stroke();
-      if (style === 'long-straight' || style === 'long-wavy') {
-        roundRectPath(c, -hw - 2, -2, (hw + 2) * 2, hh + 15, 6);
-        c.fill();
-        c.stroke();
-      }
-      if (style === 'manbun') {
+
+      if (style === 'fade-quiff' || style === 'undercut') {
+        c.fillStyle = col;
         c.beginPath();
-        c.arc(0, -hh - 2, 5.2, 0, Math.PI * 2);
+        c.ellipse(style === 'undercut' ? 2.5 : 0, -hh - 2.5, hw * 0.78, 5.2, 0, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+      } else if (style === 'curly-fade') {
+        c.fillStyle = col;
+        const backCurls: readonly [number, number, number][] = [
+          [-7, -10.5, 4.4],
+          [-2.5, -13.2, 4.8],
+          [2.5, -13.2, 4.8],
+          [7, -10.5, 4.4],
+          [0, -9.2, 4.5],
+        ];
+        for (const [bx, by, br] of backCurls) {
+          c.beginPath();
+          c.arc(bx, by, br, 0, Math.PI * 2);
+          c.fill();
+        }
+      } else if (style === 'mohawk') {
+        c.fillStyle = col;
+        roundRectPath(c, -4.4, -hh - 8.5, 8.8, hh + 12, 4);
         c.fill();
         c.stroke();
       }
+      c.restore();
+      return;
     }
+
+    if (style === 'dreads' || style === 'box-braids' || style === 'twists') {
+      c.beginPath();
+      c.ellipse(0, -2, hw + 1.5, hh + 1.2, 0, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      const dropH = style === 'box-braids' ? hh + 19 : style === 'dreads' ? hh + 13 : hh + 6;
+      const count = style === 'box-braids' ? 7 : 6;
+      for (let i = 0; i < count; i++) {
+        const lx = -hw - 0.5 + (i / (count - 1)) * ((hw + 0.5) * 2) - 2.1;
+        c.fillStyle = i % 2 === 0 ? col : dark;
+        roundRectPath(c, lx, -hh + 1, 4.2, dropH, 2);
+        c.fill();
+        c.stroke();
+        if (style === 'box-braids') {
+          c.fillStyle = '#e5c158';
+          c.fillRect(lx + 0.6, -hh + dropH - 3.5, 3, 2);
+        }
+      }
+      c.restore();
+      return;
+    }
+
+    // Standard full back coverage (long, wavy, bob, ponytail, manbun, messy, side-part, buzz)
+    c.beginPath();
+    c.ellipse(0, -1, hw + 1.4, hh + 1.1, 0, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+
+    if (style === 'long-straight' || style === 'long-wavy' || style === 'curly-long') {
+      roundRectPath(c, -hw - 2.2, -2, (hw + 2.2) * 2, hh + 16, 6);
+      c.fill();
+      c.stroke();
+      if (style === 'curly-long') {
+        for (const [cx, cy] of [
+          [-hw - 1.5, 4],
+          [-hw - 2, 12],
+          [hw + 1.5, 4],
+          [hw + 2, 12],
+          [-4, hh + 11],
+          [4, hh + 11],
+        ] as const) {
+          c.beginPath();
+          c.arc(cx, cy, 4.4, 0, Math.PI * 2);
+          c.fill();
+        }
+      } else if (style === 'long-wavy') {
+        c.strokeStyle = hi;
+        c.lineWidth = 1.1;
+        for (const sx of [-6, 0, 6]) {
+          c.beginPath();
+          c.moveTo(sx, 0);
+          c.quadraticCurveTo(sx + 2.5, 8, sx - 1, 16);
+          c.stroke();
+        }
+      }
+    } else if (style === 'bob-cut') {
+      roundRectPath(c, -hw - 2.4, -2, (hw + 2.4) * 2, hh + 6, 7);
+      c.fill();
+      c.stroke();
+    } else if (style === 'ponytail') {
+      // Hair tie + flowing ponytail down the back
+      c.fillStyle = '#e5c158';
+      roundRectPath(c, -3.5, -hh + 3, 7, 3.2, 1.5);
+      c.fill();
+      c.fillStyle = col;
+      c.beginPath();
+      c.moveTo(-3.5, -hh + 5.5);
+      c.quadraticCurveTo(-7.5, 2, -4.5, hh + 13);
+      c.quadraticCurveTo(0, hh + 16, 4.5, hh + 13);
+      c.quadraticCurveTo(7.5, 2, 3.5, -hh + 5.5);
+      c.closePath();
+      c.fill();
+      c.stroke();
+    } else if (style === 'manbun') {
+      c.beginPath();
+      c.arc(0, -hh - 2.5, 5.4, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+    } else if (style === 'messy-med') {
+      c.beginPath();
+      c.ellipse(0, -hh + 1, hw + 2.8, 7.5, 0, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+    }
+    c.restore();
     return;
   }
 
@@ -1228,14 +1513,19 @@ function drawDetailedHaircut(
     c.moveTo(-5, -hh + 1);
     c.quadraticCurveTo(0, -hh - 1, 5, -hh + 1);
     c.stroke();
-  } else if (style === 'fade-quiff') {
-    drawSideFade(0.35);
+  } else if (style === 'fade-quiff' || style === 'undercut') {
+    drawSideFade(style === 'undercut' ? 0.2 : 0.35);
     c.fillStyle = col;
     c.beginPath();
     c.moveTo(-hw + 2.2, -7.2);
-    c.quadraticCurveTo(-hw + 1, -hh - 5, -2, -hh - 7.5);
-    c.quadraticCurveTo(5, -hh - 9.5, hw - 0.5, -hh - 3);
-    c.quadraticCurveTo(hw, -8, hw - 2.2, -7.2);
+    c.quadraticCurveTo(-hw + 1, -hh - 5, style === 'undercut' ? 1 : -2, -hh - 7.5);
+    c.quadraticCurveTo(
+      style === 'undercut' ? 8 : 5,
+      -hh - 9.5,
+      hw + (style === 'undercut' ? 1.5 : -0.5),
+      -hh - 3,
+    );
+    c.quadraticCurveTo(hw + 1, -8, hw - 2.2, -7.2);
     c.quadraticCurveTo(2, -10.5, -hw + 2.2, -7.2);
     c.closePath();
     c.fill();
@@ -1317,16 +1607,123 @@ function drawDetailedHaircut(
     c.beginPath();
     c.arc(4, -12, 2.0, 3.3, 5.8);
     c.stroke();
-  } else if (style === 'afro') {
+  } else if (style === 'curly-long') {
     c.fillStyle = col;
-    for (let a = Math.PI * 0.92; a <= Math.PI * 2.08; a += 0.34) {
+    const curls: readonly [number, number, number][] = [
+      [-hw - 1.5, -6, 4.6],
+      [-hw - 2, 1, 4.8],
+      [-hw - 1.5, 8, 4.6],
+      [hw + 1.5, -6, 4.6],
+      [hw + 2, 1, 4.8],
+      [hw + 1.5, 8, 4.6],
+      [-6, -hh - 1.5, 4.8],
+      [0, -hh - 3, 5.2],
+      [6, -hh - 1.5, 4.8],
+    ];
+    for (const [bx, by, br] of curls) {
       c.beginPath();
-      c.arc(Math.cos(a) * (hw + 2.5), Math.sin(a) * (hh + 1.5) - 3, 6.2, 0, Math.PI * 2);
+      c.arc(bx, by, br, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.strokeStyle = hi;
+    c.lineWidth = 1;
+    c.beginPath();
+    c.arc(-1, -hh - 2, 2.4, 3.3, 5.8);
+    c.stroke();
+  } else if (style === 'afro' || style === 'black-power') {
+    const scale = style === 'black-power' ? 1.28 : 1.05;
+    const r = style === 'black-power' ? 7.2 : 6.2;
+    const yOff = style === 'black-power' ? -5.8 : -3;
+    c.fillStyle = col;
+    for (let a = Math.PI * 0.9; a <= Math.PI * 2.1; a += 0.3) {
+      c.beginPath();
+      c.arc(
+        Math.cos(a) * (hw + 2.5) * scale,
+        Math.sin(a) * (hh + 1.8) * scale + yOff,
+        r,
+        0,
+        Math.PI * 2,
+      );
       c.fill();
     }
     c.beginPath();
-    c.ellipse(0, -hh + 1, hw + 2, 7.5, 0, 0, Math.PI * 2);
+    c.ellipse(
+      0,
+      -hh + (style === 'black-power' ? -3 : 1),
+      (hw + 2.4) * scale,
+      8 * scale,
+      0,
+      0,
+      Math.PI * 2,
+    );
     c.fill();
+    c.strokeStyle = hi;
+    c.lineWidth = 1.05;
+    c.beginPath();
+    c.arc(-4.5, -hh + yOff - 1, 2.6, 3.4, 5.8);
+    c.stroke();
+    c.beginPath();
+    c.arc(4.5, -hh + yOff, 2.4, 3.4, 5.8);
+    c.stroke();
+  } else if (style === 'twists') {
+    drawSideFade(0.42);
+    c.fillStyle = col;
+    for (let i = -3; i <= 3; i++) {
+      c.beginPath();
+      c.ellipse(i * 3.1, -hh - 2.5 + Math.abs(i) * 0.8, 2.6, 5.8, i * 0.14, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+    }
+  } else if (style === 'mohawk') {
+    drawSideFade(0.25);
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(-4.5, -7);
+    c.lineTo(-5.5, -hh - 8.5);
+    c.lineTo(0, -hh - 11);
+    c.lineTo(5.5, -hh - 8.5);
+    c.lineTo(4.5, -7);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.strokeStyle = hi;
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.moveTo(0, -hh - 9);
+    c.lineTo(0, -9);
+    c.stroke();
+  } else if (style === 'bob-cut') {
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(-hw - 2.5, 5);
+    c.quadraticCurveTo(-hw - 3, -hh - 3.5, 0, -hh - 4);
+    c.quadraticCurveTo(hw + 3, -hh - 3.5, hw + 2.5, 5);
+    c.lineTo(hw - 0.5, 4);
+    c.lineTo(hw - 1, -4.5);
+    c.quadraticCurveTo(0, -9, -hw + 1, -4.5);
+    c.lineTo(-hw + 0.5, 4);
+    c.closePath();
+    c.fill();
+    c.stroke();
+  } else if (style === 'ponytail') {
+    // High ponytail visible peeking behind head + sleek front crown
+    c.fillStyle = col;
+    c.beginPath();
+    c.ellipse(0, -hh - 4.5, 6.2, 4.5, 0, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    c.fillStyle = '#e5c158';
+    roundRectPath(c, -4, -hh - 2.5, 8, 2.4, 1);
+    c.fill();
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(-hw + 0.5, -5);
+    c.quadraticCurveTo(-hw, -hh - 3, 0, -hh - 3.5);
+    c.quadraticCurveTo(hw, -hh - 3, hw - 0.5, -5);
+    c.quadraticCurveTo(0, -9.2, -hw + 0.5, -5);
+    c.closePath();
+    c.fill();
+    c.stroke();
   } else if (style === 'long-straight' || style === 'long-wavy') {
     c.fillStyle = col;
     c.beginPath();
@@ -1354,12 +1751,18 @@ function drawDetailedHaircut(
     c.closePath();
     c.fill();
     c.stroke();
-  } else if (style === 'dreads') {
+  } else if (style === 'dreads' || style === 'box-braids') {
+    const len = style === 'box-braids' ? 14 : 9.5;
     c.fillStyle = col;
     for (let i = -3; i <= 3; i++) {
-      roundRectPath(c, i * 3.8 - 2, -hh - 3.5, 4, 8.5, 2);
+      roundRectPath(c, i * 3.8 - 2, -hh - 3.5, 4, len, 2);
       c.fill();
       c.stroke();
+      if (style === 'box-braids') {
+        c.fillStyle = '#e5c158';
+        c.fillRect(i * 3.8 - 1.3, -hh - 3.5 + len - 2.6, 2.6, 1.8);
+        c.fillStyle = col;
+      }
     }
   }
   c.restore();
@@ -1475,6 +1878,37 @@ export function drawHumanizedCharacter(
       c.closePath();
       c.fill();
       c.stroke();
+    } else if (cfg.backItem === 'backpack') {
+      c.fillStyle = '#5c3a21';
+      c.strokeStyle = '#141414';
+      c.lineWidth = 1.4;
+      const bw = torsoW * 0.78;
+      roundRectPath(c, -bw / 2, shoulderY + 4, bw, torsoH * 0.74, 5);
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#7c502e';
+      roundRectPath(c, -bw / 2 + 2, shoulderY + 5, bw - 4, torsoH * 0.28, 3);
+      c.fill();
+      c.fillStyle = '#e5c158';
+      c.fillRect(-2.5, shoulderY + torsoH * 0.3, 5, 3);
+    } else if (cfg.backItem === 'wings') {
+      c.fillStyle = 'rgba(226, 232, 240, 0.9)';
+      c.strokeStyle = '#94a3b8';
+      c.lineWidth = 1.3;
+      for (const side of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(side * 4, shoulderY + 8);
+        c.quadraticCurveTo(
+          side * (torsoW * 0.95 + 10),
+          shoulderY - 12,
+          side * (torsoW * 0.8 + 14),
+          shoulderY + 12,
+        );
+        c.quadraticCurveTo(side * (torsoW * 0.7 + 6), shoulderY + 24, side * 4, shoulderY + 18);
+        c.closePath();
+        c.fill();
+        c.stroke();
+      }
     }
   };
   if (!facingBack) drawBackGear();
@@ -1570,6 +2004,63 @@ export function drawHumanizedCharacter(
     c.lineTo(0, shoulderY + 13);
     c.lineTo(torsoW * 0.35, shoulderY + 2);
     c.stroke();
+  } else if (cfg.outfit === 'hoodie') {
+    if (!facingBack) {
+      // Kangaroo pocket + drawstrings
+      c.fillStyle = shadeHex(cfg.cloak, -16);
+      c.strokeStyle = '#101412';
+      c.lineWidth = 1.1;
+      roundRectPath(c, -torsoW * 0.32, hipY - 12, torsoW * 0.64, 9, 3);
+      c.fill();
+      c.stroke();
+      c.strokeStyle = '#f1f5f9';
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.moveTo(-2.8, shoulderY + 2);
+      c.lineTo(-2.8, shoulderY + 10);
+      c.moveTo(2.8, shoulderY + 2);
+      c.lineTo(2.8, shoulderY + 10);
+      c.stroke();
+    } else {
+      // Folded hood resting on upper back
+      c.fillStyle = shadeHex(cfg.cloak, -14);
+      c.strokeStyle = '#0e120f';
+      c.lineWidth = 1.3;
+      roundRectPath(c, -torsoW * 0.36, shoulderY + 1, torsoW * 0.72, 10, 5);
+      c.fill();
+      c.stroke();
+    }
+  } else if (cfg.outfit === 'street') {
+    // Varsity collar stripes + chest badge
+    c.strokeStyle = '#f8fafc';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(-torsoW * 0.3, shoulderY + 1.5);
+    c.lineTo(torsoW * 0.3, shoulderY + 1.5);
+    c.stroke();
+    if (!facingBack) {
+      c.fillStyle = '#fde047';
+      roundRectPath(c, torsoW * 0.1, shoulderY + 6, 5.5, 6, 1.5);
+      c.fill();
+    }
+  } else if (cfg.outfit === 'royal') {
+    // Gold shoulder pauldrons & royal sash
+    c.fillStyle = '#e5c158';
+    c.strokeStyle = '#5c410d';
+    c.lineWidth = 1.1;
+    c.beginPath();
+    c.ellipse(-torsoW * 0.44, shoulderY + 4, 5.2, 3.4, -0.2, 0, Math.PI * 2);
+    c.ellipse(torsoW * 0.44, shoulderY + 4, 5.2, 3.4, 0.2, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    if (!facingBack) {
+      c.strokeStyle = '#facc15';
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(-torsoW * 0.36, shoulderY + 4);
+      c.lineTo(torsoW * 0.34, hipY - 4);
+      c.stroke();
+    }
   }
   c.fillStyle = '#362010';
   c.fillRect(-waistW * 0.5 - bellyOut * 0.26, hipY - 5, waistW + bellyOut * 0.52, 4.2);
@@ -2065,13 +2556,107 @@ function drawChair25D(
   ctx.restore();
 }
 
+function drawMutedMicBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+  ctx.save();
+  ctx.fillStyle = '#dc2626';
+  ctx.strokeStyle = '#090f0b';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Microphone capsule
+  ctx.fillStyle = '#ffffff';
+  roundRectPath(ctx, cx - 2.1, cy - 4.4, 4.2, 5.6, 2);
+  ctx.fill();
+  // Stand arc
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.arc(cx, cy - 0.6, 3.6, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx, cy + 3);
+  ctx.lineTo(cx, cy + 4.8);
+  ctx.stroke();
+  // Diagonal slash
+  ctx.strokeStyle = '#fee2e2';
+  ctx.lineWidth = 1.7;
+  ctx.beginPath();
+  ctx.moveTo(cx - 5, cy - 4.5);
+  ctx.lineTo(cx + 5, cy + 4.5);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawDeafenedBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+  ctx.save();
+  ctx.fillStyle = '#d97706';
+  ctx.strokeStyle = '#090f0b';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Headphones arch + earcups
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(cx, cy + 0.5, 4.2, Math.PI, 0);
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  roundRectPath(ctx, cx - 5.2, cy + 0.2, 2.2, 3.8, 1);
+  ctx.fill();
+  roundRectPath(ctx, cx + 3, cy + 0.2, 2.2, 3.8, 1);
+  ctx.fill();
+  // Diagonal slash
+  ctx.strokeStyle = '#fef3c7';
+  ctx.lineWidth = 1.7;
+  ctx.beginPath();
+  ctx.moveTo(cx - 5, cy - 4.5);
+  ctx.lineTo(cx + 5, cy + 4.5);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawFloatingZzz(
+  ctx: CanvasRenderingContext2D,
+  baseX: number,
+  baseY: number,
+  time: number,
+): void {
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < 3; i++) {
+    const phase = (time * 0.55 + i * 0.33) % 1;
+    const zx = baseX + 10 + i * 6 + Math.sin(time * 2.2 + i) * 3;
+    const zy = baseY - phase * 24 - i * 4;
+    const alpha = Math.sin(phase * Math.PI) * 0.92;
+    const size = 9 + i * 2.2;
+    ctx.font = `800 ${size.toFixed(0)}px Inter, system-ui, sans-serif`;
+    ctx.fillStyle = `rgba(196, 181, 253, ${alpha.toFixed(2)})`;
+    ctx.strokeStyle = `rgba(15, 23, 42, ${(alpha * 0.85).toFixed(2)})`;
+    ctx.lineWidth = 2.4;
+    const glyph = i === 0 ? 'z' : 'Z';
+    ctx.strokeText(glyph, zx, zy);
+    ctx.fillText(glyph, zx, zy);
+  }
+  ctx.restore();
+}
+
 function drawCharacterInScene(
   ctx: CanvasRenderingContext2D,
   ch: RenderableCharacter,
   perSide: number,
   time: number,
 ): void {
-  const isSpeaking = ch.speaking && !ch.muted;
+  const isDeafened = Boolean(ch.deafened);
+  const isAfk = Boolean(ch.afk);
+  const isSleepingPose = isDeafened || isAfk;
+  const isSpeaking = ch.speaking && !ch.muted && !isDeafened;
   const isBackSeat = ch.seatIdx !== null && ch.seatIdx < perSide;
   const facingBack = ch.seated ? !isBackSeat : ch.facingY < -0.55;
 
@@ -2098,24 +2683,43 @@ function drawCharacterInScene(
     ctx.fill();
   }
 
-  drawHumanizedCharacter(ctx, 0, ch.seated ? 5 : 0, ch.avatar, 1.0, {
+  // Gentle head-drop droop when deafened or AFK
+  const sleepDropY = isSleepingPose && !ch.walking ? 3.5 : 0;
+  drawHumanizedCharacter(ctx, 0, (ch.seated ? 5 : 0) + sleepDropY, ch.avatar, 1.0, {
     facingX: ch.facingX,
     speaking: isSpeaking,
     walking: ch.walking,
     walkPhase: ch.walkPhase,
     seated: ch.seated,
     facingBack,
-    blinkClosed: ch.blinkClosed,
+    blinkClosed: ch.blinkClosed || isSleepingPose,
     time,
   });
 
-  const headTopY = -(82 * ch.avatar.height + 16);
+  const headTopY = -(82 * ch.avatar.height + 16) + sleepDropY;
+
+  if (isSleepingPose) {
+    drawFloatingZzz(ctx, 8, headTopY + 12, time);
+  }
+
   const label = ch.isSelf ? `${ch.name} (Você)` : ch.name;
   ctx.font = '600 11px Inter, system-ui, sans-serif';
   const eqExtra = isSpeaking ? 16 : 0;
   const lw = ctx.measureText(label).width + 18 + eqExtra;
-  ctx.fillStyle = isSpeaking ? 'rgba(13, 39, 24, 0.96)' : 'rgba(8, 13, 10, 0.92)';
-  ctx.strokeStyle = isSpeaking ? '#4ade80' : ch.isSelf ? '#e5c465' : '#3a5443';
+  ctx.fillStyle = isSpeaking
+    ? 'rgba(13, 39, 24, 0.96)'
+    : isSleepingPose
+      ? 'rgba(20, 18, 34, 0.92)'
+      : 'rgba(8, 13, 10, 0.92)';
+  ctx.strokeStyle = isSpeaking
+    ? '#4ade80'
+    : isDeafened
+      ? '#f59e0b'
+      : isAfk
+        ? '#a78bfa'
+        : ch.isSelf
+          ? '#e5c465'
+          : '#3a5443';
   ctx.lineWidth = 1.4;
   roundRectPath(ctx, -lw / 2, headTopY - 10, lw, 20, 10);
   ctx.fill();
@@ -2130,19 +2734,19 @@ function drawCharacterInScene(
       ctx.fill();
     }
   }
-  ctx.fillStyle = isSpeaking ? '#ecfdf5' : '#edf4ee';
+  ctx.fillStyle = isSpeaking ? '#ecfdf5' : isSleepingPose ? '#ddd6fe' : '#edf4ee';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, eqExtra / 2, headTopY + 0.5);
 
+  // Clear iconography badges for mic muted and/or audio deafened
+  let badgeX = lw / 2 + 11;
   if (ch.muted) {
-    ctx.fillStyle = '#dc2626';
-    ctx.beginPath();
-    ctx.arc(lw / 2 + 9, headTopY, 6.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 8px Inter, system-ui, sans-serif';
-    ctx.fillText('M', lw / 2 + 9, headTopY + 0.5);
+    drawMutedMicBadge(ctx, badgeX, headTopY);
+    badgeX += 18;
+  }
+  if (isDeafened) {
+    drawDeafenedBadge(ctx, badgeX, headTopY);
   }
 
   if (ch.bubble) {

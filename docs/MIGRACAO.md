@@ -1,5 +1,14 @@
 # Reconstrução do frontend e Infraestrutura MeN Games
 
+Atualização **v3.2.4** (`codex/roadmap-salao-medieval` → `main` — Refinamento Salão Medieval HD-2D):
+(1) **Permanência na call ao caminhar** — andar pelo Salão ou atravessar para a Sala de Jogos levanta apenas visualmente da cadeira mantendo a call conectada; sair da call exige clicar explicitamente em **Levantar** (`hall-event-view.tsx`);
+(2) **Enquadramento da transmissão na TV** — `clampTvBoxGeometry`, margens seguras abaixo da barra superior do desktop (`top >= 42px`), reação a `resize` da janela e `object-fit: contain` centralizado sem cortes em modo na mesa, tela cheia e PiP (`tv-viewer.tsx`, `hall-event.module.css`);
+(3) **Presença na mesa pré-entrada + iconografia de voz/AFK** — quem já está na mesa aparece sentado mesmo antes do usuário entrar na call (com resumo clicável no HUD), badges vetoriais distintos de microfone cortado e fone ensurdecido, e pose de cabeça baixa + `ZZZ` animado para ensurdecido/AFK (`hall-event-view.tsx`, `renderer.ts`);
+(4) **Áudio cinematográfico moderno do portal** — substituição da síntese 8-bit por sub-bass, whoosh filtrado em bandpass, reverb de convolução e pad etéreo (`dimensional-cinematic.tsx`);
+(5) **Tour interativo guiado estilo spotlight** — recorte luminoso com escurecimento do entorno, seta apontando para cada estação/controle e botão **Pular tour** persistido em `mnHallEvent2027TourSeenV1` (`tour.ts`, `hall-tour.tsx`, `hall-event-view.tsx`);
+(6) **Personalização expandida + consistência de costas nos avatares** — renderização traseira (`facingBack`) consistente para todos os 20 cortes de cabelo (incluindo Afro, Black Power Alto, Undercut, Cacheado Longo, Twists, Dreads, Box Braids, Moicano, Chanel e Rabo de Cavalo), 9 trajes, 6 óculos/visores, 10 acessórios de cabeça, 8 itens de costas e botão **Ver Costas / Ver Frente** no customizador (`model.ts`, `renderer.ts`, `avatar-customizer.tsx`);
+(7) **Motor Híbrido HD-2D (Three.js PBR + Avatares 2.5D HD)** — cenário 3D PBR com modelos CC0 do Poly Haven em `public/hall-3d/` (mesa, cadeiras esculpidas, lanternas, escudos, piso de madeira e parede de tijolos com Normal/Roughness + iluminação HDRI `RoomEnvironment`), avatares 2.5D HD em planos billboard com sombra real, alternância de câmera `2.5D HD / 360° Livre`, congelamento a 0 FPS em segundo plano e fallback automático para Canvas 2D quando WebGL não estiver disponível (`hybrid-scene.ts`, `hall-event-view.tsx`).
+
 Atualização **v3.0.9** (`codex/release-3.0.9`): (1) **RNNoise anti-robotização e foco de voz** —
 pré-filtro Butterworth High-Pass de 80 Hz e proteção Int16 no worklet (`public/vendor/rnnoise/worklet.js`),
 alinhamento de fase de 2 quadros (960 amostras / 20 ms de lookahead sem latência extra) para Gate de

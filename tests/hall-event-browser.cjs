@@ -80,6 +80,7 @@ test(
             localStorage.setItem('mnWelcomeIntroSeenV1', '1');
             localStorage.setItem('mnReleaseNotesSeenV1', '99.99.99');
             localStorage.setItem('mnHallEvent2027CinematicSeenV1', '1');
+            localStorage.setItem('mnHallEvent2027TourSeenV1', '1');
             if (classicMode) localStorage.setItem('mnHallEvent2027Mode', 'classic');
 
             window.__pcs = [];
@@ -197,45 +198,55 @@ test(
       await p.screenshot({ path: path.join(ARTIFACT_DIR, '01-salao-inicial.png') });
 
       // 2. Humanized Avatar Customizer
-      await t.test('humanized avatar customizer updates and persists fades/build', async () => {
-        await p.locator('[data-hall-open-avatar]').click();
-        const modal = p.locator('[data-hall-avatar-modal]');
-        await expect(modal).toBeVisible();
-        await modal.getByRole('button', { name: 'Degradê + Topete', exact: true }).click();
-        await modal.getByRole('button', { name: 'Barba: Cheia', exact: true }).click();
-        await p.waitForTimeout(200);
-        await p.screenshot({ path: path.join(ARTIFACT_DIR, '02-avatar-customizer.png') });
-        await modal.getByRole('button', { name: 'Salvar e Voltar ao Salão' }).click();
-        await expect(modal).toBeHidden();
-        const stored = await p.evaluate(() => {
-          const id = window.TronoAuth.user.id;
-          return JSON.parse(localStorage.getItem('mnHallAvatar2027:' + id) || 'null');
-        });
-        assert.equal(stored.hairStyle, 'fade-quiff');
-        assert.equal(stored.beard, 'full');
-      });
+      await t.test(
+        'humanized avatar customizer updates and persists fades/build and back-view toggle',
+        async () => {
+          await p.locator('[data-hall-open-avatar]').click();
+          const modal = p.locator('[data-hall-avatar-modal]');
+          await expect(modal).toBeVisible();
+          await modal.getByRole('button', { name: 'Black Power Alto', exact: true }).click();
+          await modal.locator('[data-avatar-turn-toggle]').click();
+          await expect(modal.locator('[data-avatar-turn-toggle]')).toContainText('Ver Frente');
+          await modal.locator('[data-avatar-turn-toggle]').click();
+          await modal.getByRole('button', { name: 'Degradê + Topete', exact: true }).click();
+          await modal.getByRole('button', { name: 'Barba: Cheia', exact: true }).click();
+          await p.waitForTimeout(200);
+          await p.screenshot({ path: path.join(ARTIFACT_DIR, '02-avatar-customizer.png') });
+          await modal.getByRole('button', { name: 'Salvar e Voltar ao Salão' }).click();
+          await expect(modal).toBeHidden();
+          const stored = await p.evaluate(() => {
+            const id = window.TronoAuth.user.id;
+            return JSON.parse(localStorage.getItem('mnHallAvatar2027:' + id) || 'null');
+          });
+          assert.equal(stored.hairStyle, 'fade-quiff');
+          assert.equal(stored.beard, 'full');
+        },
+      );
 
       // 3. Walk into Main Table -> pull chair -> sit -> connect real open-mic voice
-      await t.test('walking into main wooden table sits avatar and connects real voice call', async () => {
-        // Player spawns at (650, 650); clicking on carpet at (650, 565) walks into the table zone
-        await clickHallWorld(p, 650, 565, 0);
-        await expect
-          .poll(() => p.evaluate(() => window.TronoSocial.voiceJoined), { timeout: 15000 })
-          .toBe(true);
-        await expect
-          .poll(() => p.locator('[data-hall-event-root]').getAttribute('data-hall-seated'), {
-            timeout: 15000,
-          })
-          .toBe('true');
-        assert.equal(
-          await p.locator('[data-hall-event-root]').getAttribute('data-hall-table-tier'),
-          '4',
-        );
-        assert.equal(
-          await p.locator('[data-hall-event-root]').getAttribute('data-hall-table-occupants'),
-          '1',
-        );
-      });
+      await t.test(
+        'walking into main wooden table sits avatar and connects real voice call',
+        async () => {
+          // Player spawns at (650, 650); clicking on carpet at (650, 565) walks into the table zone
+          await clickHallWorld(p, 650, 565, 0);
+          await expect
+            .poll(() => p.evaluate(() => window.TronoSocial.voiceJoined), { timeout: 15000 })
+            .toBe(true);
+          await expect
+            .poll(() => p.locator('[data-hall-event-root]').getAttribute('data-hall-seated'), {
+              timeout: 15000,
+            })
+            .toBe('true');
+          assert.equal(
+            await p.locator('[data-hall-event-root]').getAttribute('data-hall-table-tier'),
+            '4',
+          );
+          assert.equal(
+            await p.locator('[data-hall-event-root]').getAttribute('data-hall-table-occupants'),
+            '1',
+          );
+        },
+      );
 
       // 4. Real Audio Bot joins call (open-mic, NO PTT!)
       const bot2 = await spawnClient({ index: 2, nickname: 'Bot Cavaleiro', toneHz: 550 });
@@ -260,10 +271,11 @@ test(
             )
             .toBe('2');
 
-          const liveTracks = await p.evaluate(() =>
-            window.__pcs
-              .flatMap((pc) => pc.getReceivers())
-              .filter((r) => r.track.kind === 'audio' && r.track.readyState === 'live').length,
+          const liveTracks = await p.evaluate(
+            () =>
+              window.__pcs
+                .flatMap((pc) => pc.getReceivers())
+                .filter((r) => r.track.kind === 'audio' && r.track.readyState === 'live').length,
           );
           assert(liveTracks >= 1, 'Must have at least 1 live remote WebRTC audio track');
 
@@ -413,9 +425,15 @@ test(
 
           await p.screenshot({ path: path.join(ARTIFACT_DIR, '06-tv-redimensionada.png') });
 
-          // Fullscreen mode
+          // Fullscreen mode (must stay safely below desktop titlebar and above dock, zero cropping)
           await p.locator('[data-hall-tv-mode-toggle]').click();
-          await expect(p.locator('[data-hall-tv-viewer="fullscreen"]')).toBeVisible();
+          const fsViewer = p.locator('[data-hall-tv-viewer="fullscreen"]');
+          await expect(fsViewer).toBeVisible();
+          const fsBox = await fsViewer.boundingBox();
+          assert(
+            fsBox && fsBox.y >= 40 && fsBox.x >= 10 && fsBox.y + fsBox.height <= 800,
+            `Fullscreen TV must stay inside safe viewport bounds: ${JSON.stringify(fsBox)}`,
+          );
           await p.screenshot({ path: path.join(ARTIFACT_DIR, '07-tv-tela-cheia.png') });
 
           // Close TV viewer and stop Bot screen share
@@ -432,28 +450,31 @@ test(
       );
 
       // 7. Bancada de Configurações & Mural #Geral Chat
-      await t.test('settings workbench and #Geral chat drawer open real app modals/chat', async () => {
-        await p.locator('[data-hall-open-settings]').click();
-        const settingsDialog = p.locator('dialog[open]');
-        await expect(settingsDialog).toBeVisible();
-        await p.keyboard.press('Escape');
-        await expect(settingsDialog).toBeHidden();
-
-        await p.locator('[data-hall-open-chat]').click();
-        const chatDrawer = p.locator('[data-hall-drawer="chat"]');
-        await expect(chatDrawer).toBeVisible();
-        const composer = chatDrawer.locator('textarea, input[type="text"]').first();
-        await expect(composer).toBeVisible();
-        await composer.fill('Feliz 2027 no Salão Medieval!');
-        await composer.press('Enter');
-        await expect(chatDrawer.getByText('Feliz 2027 no Salão Medieval!')).toBeVisible();
-        await chatDrawer.locator('button[aria-label="Fechar painel"]').click();
-        await expect(chatDrawer).toBeHidden();
-      });
-
-      // 8. Sala de Jogos Multiplayer (porta -> caminhar até mesa -> apertar E sem sentar!)
       await t.test(
-        'walking through archway enters Multiplayer Games Room and pressing E near a game opens it without sitting',
+        'settings workbench and #Geral chat drawer open real app modals/chat',
+        async () => {
+          await p.locator('[data-hall-open-settings]').click();
+          const settingsDialog = p.locator('dialog[open]');
+          await expect(settingsDialog).toBeVisible();
+          await p.keyboard.press('Escape');
+          await expect(settingsDialog).toBeHidden();
+
+          await p.locator('[data-hall-open-chat]').click();
+          const chatDrawer = p.locator('[data-hall-drawer="chat"]');
+          await expect(chatDrawer).toBeVisible();
+          const composer = chatDrawer.locator('textarea, input[type="text"]').first();
+          await expect(composer).toBeVisible();
+          await composer.fill('Feliz 2027 no Salão Medieval!');
+          await composer.press('Enter');
+          await expect(chatDrawer.getByText('Feliz 2027 no Salão Medieval!')).toBeVisible();
+          await chatDrawer.locator('button[aria-label="Fechar painel"]').click();
+          await expect(chatDrawer).toBeHidden();
+        },
+      );
+
+      // 8. Sala de Jogos Multiplayer (porta -> mantém call ativa! Só botão Levantar sai da call!)
+      await t.test(
+        'walking through archway enters Multiplayer Games Room keeping call active, E opens game, and only Levantar leaves call',
         async () => {
           await p.locator('[data-hall-switch-room]').click();
           await expect
@@ -461,6 +482,12 @@ test(
               timeout: 15000,
             })
             .toBe('games');
+          // Walking away to Games Room MUST keep the user connected in the voice call!
+          assert.equal(
+            await p.locator('[data-hall-event-root]').getAttribute('data-hall-in-call'),
+            'true',
+            'Walking to Games Room must NOT disconnect from the voice call',
+          );
           await p.waitForTimeout(800);
           await p.screenshot({ path: path.join(ARTIFACT_DIR, '08-sala-de-jogos-multiplayer.png') });
 
@@ -477,18 +504,41 @@ test(
           // Return from game brings user seamlessly back into the Hall
           await p.getByRole('button', { name: /Biblioteca de jogos/i }).click();
           await expect(p.locator('[data-hall-event-root="true"]')).toBeVisible();
+
+          // Now explicitly click "Levantar" -> ONLY this disconnects from the voice call!
+          await p.locator('[data-hall-stand-up]').click();
+          await expect
+            .poll(() => p.locator('[data-hall-event-root]').getAttribute('data-hall-in-call'), {
+              timeout: 12000,
+            })
+            .toBe('false');
         },
       );
 
-      // 9. Reversible Classic Layout toggle & return
-      await t.test('classic toggle restores original Discord layout untouched and returns to Hall', async () => {
-        await p.locator('[data-hall-switch-classic]').click();
-        await expect(p.locator('[data-hall-event-root]')).toBeHidden();
-        await expect(p.locator('#chatOnlyScreen')).toBeVisible();
-        await expect(p.locator('[data-return-hall-event="true"]')).toBeVisible();
-        await p.locator('[data-return-hall-event="true"]').click();
-        await expect(p.locator('[data-hall-event-root="true"]')).toBeVisible();
+      // 9. Guided Spotlight Tour
+      await t.test('guided spotlight tour highlights targets with skip support', async () => {
+        await p.locator('[data-hall-open-tour]').click();
+        const tour = p.locator('[data-hall-tour="true"]');
+        await expect(tour).toBeVisible();
+        assert.equal(await tour.getAttribute('data-hall-tour-step'), 'settings');
+        await p.locator('[data-hall-tour-next]').click();
+        assert.equal(await tour.getAttribute('data-hall-tour-step'), 'table');
+        await p.locator('[data-hall-tour-skip]').click();
+        await expect(tour).toBeHidden();
       });
+
+      // 10. Reversible Classic Layout toggle & return
+      await t.test(
+        'classic toggle restores original Discord layout untouched and returns to Hall',
+        async () => {
+          await p.locator('[data-hall-switch-classic]').click();
+          await expect(p.locator('[data-hall-event-root]')).toBeHidden();
+          await expect(p.locator('#chatOnlyScreen')).toBeVisible();
+          await expect(p.locator('[data-return-hall-event="true"]')).toBeVisible();
+          await p.locator('[data-return-hall-event="true"]').click();
+          await expect(p.locator('[data-hall-event-root="true"]')).toBeVisible();
+        },
+      );
 
       assert.deepEqual(errors, [], 'Zero uncaught page errors expected');
     } finally {

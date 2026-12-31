@@ -174,15 +174,23 @@ export const BROW_STYLES = Object.freeze([
 export const HAIR_STYLES = Object.freeze([
   { id: 'fade-low', label: 'Degradê Baixo' },
   { id: 'fade-quiff', label: 'Degradê + Topete' },
+  { id: 'undercut', label: 'Undercut Lateral' },
   { id: 'side-part', label: 'Social Repartido' },
   { id: 'buzz', label: 'Buzz / Militar' },
   { id: 'messy-med', label: 'Médio Bagunçado' },
   { id: 'curly-fade', label: 'Cacheado Fade' },
+  { id: 'curly-long', label: 'Cacheado Longo' },
   { id: 'afro', label: 'Afro Volumoso' },
+  { id: 'black-power', label: 'Black Power Alto' },
+  { id: 'twists', label: 'Twists / Nagô' },
+  { id: 'dreads', label: 'Dreads' },
+  { id: 'box-braids', label: 'Box Braids' },
+  { id: 'mohawk', label: 'Moicano Fade' },
+  { id: 'bob-cut', label: 'Chanel / Bob' },
+  { id: 'ponytail', label: 'Rabo de Cavalo' },
   { id: 'long-straight', label: 'Longo Liso' },
   { id: 'long-wavy', label: 'Longo Ondulado' },
-  { id: 'manbun', label: 'Coque / Rabo' },
-  { id: 'dreads', label: 'Tranças / Dreads' },
+  { id: 'manbun', label: 'Coque / Samurai' },
   { id: 'bald', label: 'Careca' },
 ] as const);
 
@@ -200,12 +208,17 @@ export const GLASSES_STYLES = Object.freeze([
   { id: 'rect', label: 'Retang.' },
   { id: 'round', label: 'Redondo' },
   { id: 'shades', label: 'Escuros' },
+  { id: 'visor', label: 'Visor Cyber' },
+  { id: 'monocle', label: 'Monóculo' },
 ] as const);
 
 export const OUTFIT_STYLES = Object.freeze([
   { id: 'tunic', label: 'Túnica' },
   { id: 'armor', label: 'Armadura' },
   { id: 'jacket', label: 'Jaqueta' },
+  { id: 'hoodie', label: 'Moletom' },
+  { id: 'street', label: 'Varsity' },
+  { id: 'royal', label: 'Traje Real' },
   { id: 'mage', label: 'Manto' },
   { id: 'ranger', label: 'Patrulheiro' },
   { id: 'noble', label: 'Gibão' },
@@ -218,11 +231,19 @@ export const BACK_ITEM_STYLES = Object.freeze([
   { id: 'quiver', label: 'Aljava' },
   { id: 'cape', label: 'Capa' },
   { id: 'lute', label: 'Alaúde' },
+  { id: 'backpack', label: 'Mochila' },
+  { id: 'wings', label: 'Asas' },
 ] as const);
 
 export const HEADGEAR_STYLES = Object.freeze([
   { id: 'none', label: 'Sem chapéu' },
   { id: 'party27', label: '🎉 2027' },
+  { id: 'crown', label: 'Coroa' },
+  { id: 'headset', label: 'Headset' },
+  { id: 'cap', label: 'Boné' },
+  { id: 'beanie', label: 'Gorro' },
+  { id: 'wizard', label: 'Mago' },
+  { id: 'halo', label: 'Auréola' },
   { id: 'hood', label: 'Capuz' },
   { id: 'bandana', label: 'Bandana' },
 ] as const);
@@ -245,6 +266,8 @@ export const CLOAK_PALETTE = Object.freeze([
   '#24646b',
   '#2b3033',
   '#7a2852',
+  '#b89235',
+  '#d8e0dc',
 ] as const);
 
 export const PANTS_PALETTE = Object.freeze([
@@ -271,9 +294,11 @@ export const HAIR_COLOR_PALETTE = Object.freeze([
   '#171412',
   '#472d1b',
   '#8f5222',
+  '#b8451e',
   '#8f2929',
   '#d4b159',
   '#d8dce3',
+  '#1d7a8a',
   '#233b54',
   '#572f66',
 ] as const);
