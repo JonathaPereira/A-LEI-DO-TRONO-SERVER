@@ -54,31 +54,78 @@ jobs:
           npm run build
           node scripts/test.cjs --suite core --exclude-games --filter 'android-|mobile-|auth|channel-|channels|chat-|community-|direct-attachments|file|messenger|notifications|profile-|registered-accounts|server-(?:auth|community|files|realtime|social)|sessions|settings|sfu-|social-|socket-|voice-'
           node scripts/test.cjs --suite browser --filter 'mobile-browser|notifications-browser|voice-recovery-browser' --retries 1
-      - name: Prepare optional Firebase and permanent signing
-        id: prepare
+      - name: Prepare optional Firebase
+        id: firebase
         env:
           FIREBASE_ANDROID_CONFIG_JSON: ${{ secrets.FIREBASE_ANDROID_CONFIG_JSON }}
+        run: |
+          python3 - <<'PY'
+          import os, json
+          from pathlib import Path
+          firebase = os.environ.get('FIREBASE_ANDROID_CONFIG_JSON', '')
+          if firebase:
+              try:
+                  config = json.loads(firebase)
+              except ValueError:
+                  raise SystemExit('::error::Invalid FIREBASE_ANDROID_CONFIG_JSON')
+              if not any(c.get('client_info',{}).get('android_client_info',{}).get('package_name') == 'br.com.mntrono.app' for c in config.get('client',[])):
+                  raise SystemExit('::error::Firebase config must belong to br.com.mntrono.app')
+              Path('android/app/google-services.json').write_text(firebase)
+          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+              out.write('firebase=' + str(bool(firebase)).lower() + '\n')
+          PY
+      - name: Prepare actual WebView fixture
+        run: |
+          TRONO_ANDROID_TEST_BACKEND=http://127.0.0.1:10000 npm run android:sync
+          node tests/android-fixture.cjs > /tmp/trono-android-fixture.log 2>&1 &
+          for i in $(seq 1 30); do
+            if grep -q 'Android fixture ready' /tmp/trono-android-fixture.log; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/trono-android-fixture.log
+          exit 1
+      - name: Enable emulator KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Validate native Android microphone, background call and notifications
+        id: device
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -no-boot-anim -no-metrics -camera-back none -camera-front none
+          script: |
+            adb reverse tcp:10000 tcp:10000
+            chmod +x android/gradlew
+            android/gradlew -p android :app:connectedDebugAndroidTest --no-daemon --console=plain
+      - name: Verify permanent signing before packaging
+        id: prepare
+        env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           python3 - <<'PY'
-          import os, json, base64
+          import os, base64
           from pathlib import Path
-          firebase = os.environ.get('FIREBASE_ANDROID_CONFIG_JSON', '')
           signed = all(os.environ.get(k) for k in ['KEYSTORE','STORE_PASSWORD','KEY_ALIAS','KEY_PASSWORD'])
-          if firebase:
-              config = json.loads(firebase)
-              if not any(c.get('client_info',{}).get('android_client_info',{}).get('package_name') == 'br.com.mntrono.app' for c in config.get('client',[])):
-                  raise SystemExit('Firebase config must belong to br.com.mntrono.app')
-              Path('android/app/google-services.json').write_text(firebase)
           if signed:
               key = Path(os.environ['RUNNER_TEMP']) / 'trono-android.jks'
-              key.write_bytes(base64.b64decode(''.join(os.environ['KEYSTORE'].split()), validate=True))
+              try:
+                  key.write_bytes(base64.b64decode(''.join(os.environ['KEYSTORE'].split()), validate=True))
+              except ValueError:
+                  raise SystemExit('::error::Invalid ANDROID_KEYSTORE_BASE64')
           with open(os.environ['GITHUB_OUTPUT'],'a') as out:
               out.write('signed=' + str(signed).lower() + '\n')
-              out.write('firebase=' + str(bool(firebase)).lower() + '\n')
           PY
           if [ -f "$RUNNER_TEMP/trono-android.jks" ]; then
             cat > "$RUNNER_TEMP/VerifyKeystore.java" <<'JAVA'
@@ -114,7 +161,7 @@ jobs:
                 }
               }
               if (ks == null) {
-                System.err.println("KEYSTORE_LOAD_FAILED: " + lastLoadErr.getClass().getSimpleName() + ": " + lastLoadErr.getMessage());
+                System.err.println("::error::KEYSTORE_LOAD_FAILED");
                 System.exit(1);
               }
               List<String> aliases = Collections.list(ks.aliases());
@@ -136,7 +183,7 @@ jobs:
                 matchKind = "sole-key-entry";
               }
               if (matchedAlias == null) {
-                System.err.println("KEY_ALIAS_NOT_FOUND: totalAliases=" + aliases.size() + " keyEntries=" + keyAliases.size());
+                System.err.println("::error::KEY_ALIAS_NOT_FOUND");
                 System.exit(1);
               }
               LinkedHashSet<String> keyCandidates = new LinkedHashSet<>();
@@ -155,7 +202,7 @@ jobs:
                 }
               }
               if (key == null) {
-                System.err.println("KEY_READ_FAILED: match=" + matchKind + " err=" + (lastKeyErr == null ? "null" : lastKeyErr.getClass().getSimpleName() + ": " + lastKeyErr.getMessage()));
+                System.err.println("::error::KEY_READ_FAILED");
                 System.exit(1);
               }
               java.security.cert.Certificate cert = ks.getCertificate(matchedAlias);
@@ -165,7 +212,7 @@ jobs:
               System.out.println("::add-mask::" + usedKeyPass);
               System.out.println("Keystore verified: type=" + ks.getType() + " keyEntries=" + keyAliases.size() + " aliasMatch=" + matchKind + " certOk=" + (cert != null) + " chainLen=" + (chain == null ? 0 : chain.length));
               if (cert == null) {
-                System.err.println("KEY_CERT_MISSING");
+                System.err.println("::error::KEY_CERT_MISSING");
                 System.exit(1);
               }
               String out = "TRONO_ANDROID_KEYSTORE_PATH=" + path + "\n"
@@ -178,38 +225,6 @@ jobs:
           JAVA
             java "$RUNNER_TEMP/VerifyKeystore.java" "$RUNNER_TEMP/trono-android.jks" "$GITHUB_ENV"
           fi
-      - name: Prepare actual WebView fixture
-        run: |
-          TRONO_ANDROID_TEST_BACKEND=http://127.0.0.1:10000 npm run android:sync
-          node tests/android-fixture.cjs > /tmp/trono-android-fixture.log 2>&1 &
-          for i in $(seq 1 30); do
-            if grep -q 'Android fixture ready' /tmp/trono-android-fixture.log; then exit 0; fi
-            sleep 1
-          done
-          cat /tmp/trono-android-fixture.log
-          exit 1
-      - name: Enable emulator KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Validate native Android microphone, background call and notifications
-        id: device
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          cores: 4
-          ram-size: 4096M
-          disk-size: 4096M
-          disable-animations: true
-          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -no-boot-anim -no-metrics -camera-back none -camera-front none
-          script: |
-            adb reverse tcp:10000 tcp:10000
-            chmod +x android/gradlew
-            android/gradlew -p android :app:connectedDebugAndroidTest --no-daemon --console=plain
       - name: Package production backend without test fixture
         id: package
         env:
@@ -239,7 +254,7 @@ jobs:
           APK_NAME: ${{ steps.package.outputs.name }}
           APP_VERSION: ${{ steps.package.outputs.version }}
           SIGNED: ${{ steps.prepare.outputs.signed }}
-          FIREBASE_CONFIGURED: ${{ steps.prepare.outputs.firebase }}
+          FIREBASE_CONFIGURED: ${{ steps.firebase.outputs.firebase }}
         with:
           script: |
             const fs=require('node:fs');
@@ -277,7 +292,7 @@ jobs:
           APK_NAME: ${{ steps.package.outputs.name }}
           SHA256: ${{ steps.package.outputs.sha256 }}
           SIGNED: ${{ steps.prepare.outputs.signed }}
-          FIREBASE_CONFIGURED: ${{ steps.prepare.outputs.firebase }}
+          FIREBASE_CONFIGURED: ${{ steps.firebase.outputs.firebase }}
         with:
           script: |
             const report={checkedAt:new Date().toISOString(),source:context.sha,runId:context.runId,runUrl:`https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,shared:process.env.SHARED,device:process.env.DEVICE,package:process.env.PACKAGE,published:process.env.PUBLISHED,apkUrl:process.env.APK_URL,releaseUrl:process.env.RELEASE_URL,apkName:process.env.APK_NAME,sha256:process.env.SHA256,signed:process.env.SIGNED==='true',firebaseConfigured:process.env.FIREBASE_CONFIGURED==='true',mainPreserved:context.ref!=='refs/heads/main'};
