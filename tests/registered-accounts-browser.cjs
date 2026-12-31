@@ -83,6 +83,8 @@ test(
             await context.addInitScript(
               ({ base, initial, native }) => {
                 window.TRONO_BACKEND_URL = base;
+                // The creator directory is opened through the classic profile.
+                localStorage.setItem('mnHallEvent2027Mode', 'classic');
                 sessionStorage.setItem('mn-auth-session-v1', JSON.stringify(initial));
                 localStorage.setItem('tronoSfxEnabled', '0');
                 localStorage.setItem('tronoMusicEnabled', '0');

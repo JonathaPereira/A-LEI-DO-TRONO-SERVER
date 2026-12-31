@@ -51,6 +51,8 @@ test(
       await page.route('https://a-lei-do-trono-server.onrender.com/**', (route) => route.abort());
       await page.addInitScript((base) => {
         window.TRONO_BACKEND_URL = base;
+        // This journey uses the classic sidebar and library after each login.
+        localStorage.setItem('mnHallEvent2027Mode', 'classic');
         localStorage.setItem('tronoMusicEnabled', '0');
         localStorage.setItem('tronoSfxEnabled', '0');
       }, fixture.base);
