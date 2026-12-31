@@ -35,8 +35,10 @@ test('select-tests scopes core and browser tests cleanly and excludes games for 
   assert.ok(plan.coreTests.includes('tests/appearance-preferences.cjs'));
   assert.ok(plan.coreTests.every((file) => !isGameTest(file)));
   assert.equal(plan.browserMode, 'filtered');
-  assert.ok(plan.browserTests.includes('tests/christmas-theme-browser.js'));
-  assert.ok(plan.browserTests.includes('tests/appearance-preferences-browser.cjs'));
+  assert.deepEqual(plan.browserTests, [
+    'tests/application-shell-browser.cjs',
+    'tests/mobile-browser.cjs',
+  ]);
   assert.ok(plan.browserTests.every((file) => !isGameTest(file)));
   assert.equal(plan.desktopMode, 'skip');
 
@@ -57,8 +59,38 @@ test('select-tests scopes core and browser tests cleanly and excludes games for 
   );
   assert.equal(dryBrowser.status, 0, dryBrowser.stderr);
   const matched = dryBrowser.stdout.trim().split(/\r?\n/);
-  assert.ok(matched.includes('tests/christmas-theme-browser.js'));
-  assert.ok(!matched.includes('tests/similo-browser.cjs'));
+  assert.deepEqual(matched.sort(), [
+    'tests/application-shell-browser.cjs',
+    'tests/mobile-browser.cjs',
+  ]);
+});
+
+test('select-tests isolates screen-share and hall-event edits on demand without games or unrelated suites', () => {
+  const screenPlan = planForChangedFiles({
+    files: ['src/lib/voice/screen-capture.ts', 'src/components/call/stream-controls.tsx'],
+  });
+  assert.equal(screenPlan.mode, 'selective');
+  assert.equal(screenPlan.includeGames, false);
+  assert.deepEqual(screenPlan.browserTests, ['tests/stream-controls-browser.cjs']);
+  assert.equal(screenPlan.desktopMode, 'skip');
+  assert.ok(screenPlan.coreTests.includes('tests/screen-capture.cjs'));
+  assert.ok(!screenPlan.coreTests.includes('tests/soundboard.cjs'));
+
+  const hallPlan = planForChangedFiles({
+    files: ['src/lib/hall-event/hybrid-scene.ts', 'public/hall-3d/wooden-table.gltf'],
+  });
+  assert.equal(hallPlan.mode, 'selective');
+  assert.equal(hallPlan.includeGames, false);
+  assert.deepEqual(hallPlan.coreTests, ['tests/hall-event.cjs']);
+  assert.deepEqual(hallPlan.browserTests, [
+    'tests/hall-cinematic-browser.cjs',
+    'tests/hall-event-browser.cjs',
+  ]);
+  assert.equal(hallPlan.desktopMode, 'skip');
+
+  const release = require('./release.json');
+  assert.ok(release.browser.every((file) => !isGameTest(file)));
+  assert.ok(release.desktop.every((file) => !isGameTest(file)));
 });
 
 test('select-tests activates affected voice tests without triggering games', () => {
