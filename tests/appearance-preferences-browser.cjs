@@ -84,6 +84,7 @@ test(
                 if (!sessionStorage.getItem('appearance-fixture-seeded')) {
                   sessionStorage.setItem('appearance-fixture-seeded', '1');
                   sessionStorage.setItem('mn-auth-session-v1', JSON.stringify(accounts[0]));
+                  localStorage.setItem('mnHallEvent2027Mode', 'classic');
                   for (const [index, account] of accounts.entries()) {
                     localStorage.setItem('mnTheme:' + account.user.id, index ? 'green' : 'purple');
                     localStorage.setItem('mnPanelLayout:' + account.user.id, legacyLayout);
