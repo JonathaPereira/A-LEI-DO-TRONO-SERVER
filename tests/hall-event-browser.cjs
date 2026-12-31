@@ -10,7 +10,7 @@ const { startFixture } = require('./auth-fixture');
 const ARTIFACT_DIR = path.resolve('artifacts/hall-event-2027');
 
 test(
-  'New Year 2027 Medieval Hall: full E2E with real audio/screen bot, adaptive 4->6 table, TV drag/resize, games room and classic toggle',
+  'New Year 2027 Medieval Hall: full E2E with real audio/screen bot, adaptive 4->6 table, TV drag/resize, games library and classic toggle',
   { timeout: 180000 },
   async (t) => {
     const server = await new Promise((resolve) => {
@@ -204,6 +204,9 @@ test(
           await p.locator('[data-hall-open-avatar]').click();
           const modal = p.locator('[data-hall-avatar-modal]');
           await expect(modal).toBeVisible();
+          await modal.getByRole('button', { name: 'Cabelo e óculos' }).click();
+          await modal.getByRole('button', { name: 'Óculos: Redondo' }).click();
+          await modal.getByLabel('Cor da armação').fill('#7c34ee');
           await modal.getByRole('button', { name: 'Black Power Alto', exact: true }).click();
           await modal.locator('[data-avatar-turn-toggle]').click();
           await expect(modal.locator('[data-avatar-turn-toggle]')).toContainText('Ver Frente');
@@ -219,6 +222,7 @@ test(
             return JSON.parse(localStorage.getItem('mnHallAvatar2027:' + id) || 'null');
           });
           assert.equal(stored.hairStyle, 'fade-quiff');
+          assert.equal(stored.glassesColor, '#7c34ee');
           assert.equal(stored.beard, 'full');
         },
       );
@@ -474,37 +478,32 @@ test(
 
       // 8. Sala de Jogos Multiplayer (porta -> mantém call ativa! Só botão Levantar sai da call!)
       await t.test(
-        'walking through archway enters Multiplayer Games Room keeping call active, E opens game, and only Levantar leaves call',
+        'both clients see each other walk, and opening games keeps the voice connection',
         async () => {
-          await p.locator('[data-hall-switch-room]').click();
-          await expect
-            .poll(() => p.locator('[data-hall-event-root]').getAttribute('data-hall-room'), {
-              timeout: 15000,
-            })
-            .toBe('games');
-          // Walking away to Games Room MUST keep the user connected in the voice call!
-          assert.equal(
-            await p.locator('[data-hall-event-root]').getAttribute('data-hall-in-call'),
-            'true',
-            'Walking to Games Room must NOT disconnect from the voice call',
-          );
-          await p.waitForTimeout(800);
-          await p.screenshot({ path: path.join(ARTIFACT_DIR, '08-sala-de-jogos-multiplayer.png') });
-
-          // Walk near "A Lei do Trono" multiplayer table at world (1475, 340), cameraX = WORLD_W - VIEW_W = 1040
-          // Clicking at (1475, 420) walks within proximity radius (98px) without direct-clicking the table (64px)
-          await clickHallWorld(p, 1475, 420, 1040);
-          await expect(p.locator('[data-hall-interact-prompt="game-throne"]')).toBeVisible({
-            timeout: 12000,
-          });
-          await p.keyboard.press('KeyE');
-          // Real game screen opens, Hall temporarily yields to the game screen
-          await expect(p.locator('[data-hall-event-root]')).toBeHidden({ timeout: 10000 });
-          await expect(p.getByRole('button', { name: /Biblioteca de jogos/i })).toBeVisible();
-          // Return from game brings user seamlessly back into the Hall
-          await p.getByRole('button', { name: /Biblioteca de jogos/i }).click();
-          await expect(p.locator('[data-hall-event-root="true"]')).toBeVisible();
-
+          for (const [walker, observer, x] of [
+            [p, bot2.page, 210],
+            [bot2.page, p, 1080],
+          ]) {
+            await clickHallWorld(walker, x, 645);
+            await expect(observer.locator('[data-hall-canvas]')).toHaveAttribute(
+              'data-walking-peers',
+              '1',
+              { timeout: 8000 },
+            );
+            await expect(observer.locator('[data-hall-canvas]')).toHaveAttribute(
+              'data-walking-peers',
+              '0',
+              { timeout: 8000 },
+            );
+            for (const page of [walker, observer])
+              assert.equal(await page.evaluate(() => window.TronoSocial.voiceJoined), true);
+          }
+          await p.locator('[data-hall-games]').click();
+          const dialog = p.getByRole('dialog', { name: 'Biblioteca de jogos' });
+          await expect(dialog.locator('[data-game]').first()).toBeVisible();
+          await dialog.getByRole('button', { name: 'Voltar ao Salão' }).click();
+          await expect(dialog).toBeHidden();
+          assert.equal(await p.evaluate(() => window.TronoSocial.voiceJoined), true);
           // Now explicitly click "Levantar" -> ONLY this disconnects from the voice call!
           await p.locator('[data-hall-stand-up]').click();
           await expect
@@ -523,6 +522,11 @@ test(
         assert.equal(await tour.getAttribute('data-hall-tour-step'), 'settings');
         await p.locator('[data-hall-tour-next]').click();
         assert.equal(await tour.getAttribute('data-hall-tour-step'), 'table');
+        await p.locator('[data-hall-tour-next]').click();
+        await expect(tour).toHaveAttribute('data-hall-tour-step', 'tvs');
+        const tv = await p.locator('[data-hall-tour-spotlight]').boundingBox();
+        const canvas = await p.locator('[data-hall-canvas]').boundingBox();
+        assert.ok(tv.y + tv.height / 2 < canvas.y + canvas.height * 0.42);
         await p.locator('[data-hall-tour-skip]').click();
         await expect(tour).toBeHidden();
       });

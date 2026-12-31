@@ -1,5 +1,20 @@
 # Reconstrução do frontend e Infraestrutura MeN Games
 
+## Salão em Three.js · alterações locais sobre a 3.2.4
+
+A cena de comunicação tem duas mesas adaptáveis na mesma chamada. O botão Jogos abre o
+catálogo existente. O estado de voz e a pose recebida pelo WebSocket são independentes.
+O botão Levantar encerra a participação na chamada. A movimentação mantém o áudio.
+
+O cenário em `hybrid-scene.ts` e a prévia do editor usam o mesmo personagem articulado
+de `avatar-3d.ts`. O espelho usa uma segunda câmera que renderiza os personagens próximos.
+O tour projeta as TVs e as mesas pela câmera ativa. A janela usa o relógio local, com dia
+das 06h às 16h59 e fogos à noite. O modo de compatibilidade permanece disponível.
+
+Para distribuir, atualizar também o servidor que importa `model.ts` para preservar as novas
+cores na presença. Conferir no app Windows com aceleração gráfica, duas contas em voz,
+movimento pelo salão, reflexos simultâneos e o tour após redimensionar a janela.
+
 Atualização **v3.2.4** (`codex/roadmap-salao-medieval` → `main` — Refinamento Salão Medieval HD-2D):
 (1) **Permanência na call ao caminhar** — andar pelo Salão ou atravessar para a Sala de Jogos levanta apenas visualmente da cadeira mantendo a call conectada; sair da call exige clicar explicitamente em **Levantar** (`hall-event-view.tsx`);
 (2) **Enquadramento da transmissão na TV** — `clampTvBoxGeometry`, margens seguras abaixo da barra superior do desktop (`top >= 42px`), reação a `resize` da janela e `object-fit: contain` centralizado sem cortes em modo na mesa, tela cheia e PiP (`tv-viewer.tsx`, `hall-event.module.css`);

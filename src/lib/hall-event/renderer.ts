@@ -1,7 +1,6 @@
 import {
-  DIVIDER_X,
-  DOOR_BOT,
-  DOOR_TOP,
+  hallTables,
+  hallDaylight,
   HALL_TV_SLOTS,
   MAIN_TABLE_DEFAULTS,
   TABLE_TIER_SPEC,
@@ -104,7 +103,7 @@ export function shadeHex(hex: string, delta: number): string {
 }
 
 /** Pre-renders the entire static 2-room castle architecture once for <0.2ms blits per frame. */
-export function buildTwoRoomStaticCache(): HTMLCanvasElement {
+export function buildHallStaticCache(): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = WORLD_W;
   c.height = WORLD_H;
@@ -120,16 +119,8 @@ export function buildTwoRoomStaticCache(): HTMLCanvasElement {
     return (seed - 1) / 2147483646;
   };
 
-  // Room 1 Stone Flagstones
-  drawStoneFloor(g, 36, WALL_Y, DIVIDER_X - 44, WORLD_H - WALL_Y - 24, rand);
-  // Room 2 Warm Oak Floor (Sala de Jogos Multiplayer)
-  drawWoodFloor(g, DIVIDER_X + 8, WALL_Y, WORLD_W - DIVIDER_X - 44, WORLD_H - WALL_Y - 24, rand);
-
-  // Back Vertical Stone Walls
-  drawStoneWall(g, 36, 18, DIVIDER_X - 44, WALL_Y - 18, rand, '#252e27');
-  drawStoneWall(g, DIVIDER_X + 8, 18, WORLD_W - DIVIDER_X - 44, WALL_Y - 18, rand, '#282522');
-
-  // Outer & Dividing Walls + Open Walkable Archway
+  drawStoneFloor(g, 36, WALL_Y, WORLD_W - 72, WORLD_H - WALL_Y - 24, rand);
+  drawStoneWall(g, 36, 18, WORLD_W - 72, WALL_Y - 18, rand, '#252e27');
   g.fillStyle = '#1b221d';
   g.strokeStyle = '#0d110e';
   g.lineWidth = 3;
@@ -137,39 +128,6 @@ export function buildTwoRoomStaticCache(): HTMLCanvasElement {
   g.strokeRect(16, 18, 22, WORLD_H - 40);
   g.fillRect(WORLD_W - 38, 18, 22, WORLD_H - 40);
   g.strokeRect(WORLD_W - 38, 18, 22, WORLD_H - 40);
-  g.fillRect(DIVIDER_X - 10, 18, 20, DOOR_TOP - 18);
-  g.strokeRect(DIVIDER_X - 10, 18, 20, DOOR_TOP - 18);
-  g.fillRect(DIVIDER_X - 10, DOOR_BOT, 20, WORLD_H - 22 - DOOR_BOT);
-  g.strokeRect(DIVIDER_X - 10, DOOR_BOT, 20, WORLD_H - 22 - DOOR_BOT);
-
-  // Archway carpet & stone pillars
-  g.fillStyle = 'rgba(24, 72, 42, 0.72)';
-  g.fillRect(DIVIDER_X - 28, DOOR_TOP + 12, 56, DOOR_BOT - DOOR_TOP - 24);
-  g.strokeStyle = '#d4af37';
-  g.lineWidth = 2;
-  g.strokeRect(DIVIDER_X - 24, DOOR_TOP + 16, 48, DOOR_BOT - DOOR_TOP - 32);
-  g.fillStyle = '#38433b';
-  g.strokeStyle = '#121714';
-  roundRectPath(g, DIVIDER_X - 16, DOOR_TOP - 14, 32, 22, 4);
-  g.fill();
-  g.stroke();
-  roundRectPath(g, DIVIDER_X - 16, DOOR_BOT - 8, 32, 22, 4);
-  g.fill();
-  g.stroke();
-
-  g.fillStyle = '#142419';
-  g.strokeStyle = '#d4af37';
-  g.lineWidth = 1.5;
-  roundRectPath(g, DIVIDER_X - 144, DOOR_TOP - 44, 132, 24, 8);
-  g.fill();
-  g.stroke();
-  g.fillStyle = '#f8e6b3';
-  g.font = '700 10.5px Inter, system-ui, sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText('SALA DE JOGOS →', DIVIDER_X - 78, DOOR_TOP - 32);
-
-  // Room 1 Props (Zero overlaps!)
   drawNoticeboard(g, 185, 118);
   drawMemesNerdsWallBanner(g, 485, 112);
   drawMemesNerdsWallBanner(g, 815, 112);
@@ -181,56 +139,6 @@ export function buildTwoRoomStaticCache(): HTMLCanvasElement {
   drawStandingMirror(g, 1085, 255);
   drawWeaponRack(g, 138, 608);
   drawOakBarrels(g, 1128, 605);
-
-  // Room 2 Props (Multiplayer-only Game Tables + Memes & Nerds Banners)
-  drawRoom2HeaderBanner(g, 1765, 76);
-  drawMemesNerdsWallBanner(g, 1465, 112);
-  drawMemesNerdsWallBanner(g, 2065, 112);
-  drawBookshelf(g, 1355, 146);
-  drawBookshelf(g, 2175, 146);
-
-  drawMultiplayerGameTable(
-    g,
-    1475,
-    340,
-    'A Lei do Trono',
-    'CARTAS · MULTIPLAYER',
-    '#19472b',
-    '#e5c158',
-    'cards',
-  );
-  drawMultiplayerGameTable(
-    g,
-    1765,
-    340,
-    'Love Letter',
-    '2–6 JOGADORES',
-    '#631e24',
-    '#f2d683',
-    'letters',
-  );
-  drawMultiplayerGameTable(
-    g,
-    2055,
-    340,
-    'Similo',
-    'CO-OP · 2–8 JOG.',
-    '#1e375e',
-    '#93c5fd',
-    'grid',
-  );
-  drawMultiplayerGameTable(g, 1475, 545, 'Azul', '2–4 JOGADORES', '#1a4654', '#67e8f9', 'tiles');
-  drawMultiplayerGameTable(g, 1765, 545, 'Splendor', '2–4 JOGADORES', '#3b2459', '#d8b4fe', 'gems');
-  drawMultiplayerGameTable(
-    g,
-    2055,
-    545,
-    'Ticket to Ride',
-    '2–5 JOGADORES',
-    '#593718',
-    '#fcd34d',
-    'map',
-  );
 
   return c;
 }
@@ -259,31 +167,6 @@ function drawStoneFloor(
       g.fill();
     }
   }
-}
-
-function drawWoodFloor(
-  g: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  rand: () => number,
-): void {
-  g.fillStyle = '#24170e';
-  g.fillRect(x, y, w, h);
-  for (let r = 0; r * 22 < h; r++) {
-    const sy = y + r * 22;
-    const v = Math.floor(rand() * 10);
-    g.fillStyle = `rgb(${44 + v}, ${29 + Math.floor(v * 0.7)}, ${18 + Math.floor(v * 0.5)})`;
-    g.fillRect(x, sy + 1, w, 20);
-  }
-  g.fillStyle = 'rgba(22, 62, 38, 0.42)';
-  roundRectPath(g, x + 60, y + 54, w - 120, h - 102, 18);
-  g.fill();
-  g.strokeStyle = 'rgba(218, 182, 74, 0.35)';
-  g.lineWidth = 2;
-  roundRectPath(g, x + 70, y + 64, w - 140, h - 122, 14);
-  g.stroke();
 }
 
 function drawStoneWall(
@@ -715,119 +598,6 @@ function drawOakBarrels(g: CanvasRenderingContext2D, x: number, y: number): void
   }
 }
 
-function drawRoom2HeaderBanner(g: CanvasRenderingContext2D, bx: number, by: number): void {
-  g.save();
-  g.fillStyle = '#13281b';
-  g.strokeStyle = '#e5c158';
-  g.lineWidth = 2.2;
-  roundRectPath(g, bx - 190, by - 22, 380, 44, 8);
-  g.fill();
-  g.stroke();
-  g.fillStyle = '#fae8b2';
-  g.font = '800 15.5px Georgia, serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText('SALA DE JOGOS MULTIPLAYER · M&N', bx, by);
-  g.restore();
-}
-
-function drawBookshelf(g: CanvasRenderingContext2D, x: number, y: number): void {
-  g.fillStyle = '#533219';
-  g.strokeStyle = '#1c0f07';
-  g.lineWidth = 2;
-  roundRectPath(g, x - 34, y - 48, 68, 86, 4);
-  g.fill();
-  g.stroke();
-  const cols = ['#8c2b2b', '#1e633c', '#234a85', '#b58424', '#692e80'];
-  for (let r = 0; r < 2; r++) {
-    g.fillStyle = '#24140a';
-    g.fillRect(x - 28, y - 38 + r * 34, 56, 24);
-    for (let b = 0; b < 6; b++) {
-      g.fillStyle = cols[(r * 3 + b) % cols.length]!;
-      g.fillRect(x - 26 + b * 9, y - 35 + r * 34, 7, 20);
-    }
-  }
-}
-
-function drawMultiplayerGameTable(
-  g: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  title: string,
-  subtitle: string,
-  clothCol: string,
-  trimCol: string,
-  style: 'cards' | 'letters' | 'grid' | 'tiles' | 'gems' | 'map',
-): void {
-  g.save();
-  g.fillStyle = 'rgba(0,0,0,0.48)';
-  roundRectPath(g, x - 76, y - 32, 156, 86, 14);
-  g.fill();
-  g.fillStyle = '#38200f';
-  roundRectPath(g, x - 76, y - 22, 152, 68, 12);
-  g.fill();
-  g.fillStyle = '#5e381d';
-  g.strokeStyle = trimCol;
-  g.lineWidth = 2.2;
-  roundRectPath(g, x - 76, y - 32, 152, 64, 12);
-  g.fill();
-  g.stroke();
-  g.fillStyle = clothCol;
-  roundRectPath(g, x - 66, y - 24, 132, 48, 8);
-  g.fill();
-
-  if (style === 'cards' || style === 'letters') {
-    for (let i = -2; i <= 2; i++) {
-      g.fillStyle = '#f5e8c7';
-      g.fillRect(x + i * 17 - 5, y - 8, 10, 15);
-    }
-  } else if (style === 'grid') {
-    for (let r = 0; r < 2; r++) {
-      for (let c = 0; c < 4; c++) {
-        g.fillStyle = '#dbeafe';
-        g.fillRect(x - 36 + c * 20, y - 14 + r * 16, 14, 12);
-      }
-    }
-  } else if (style === 'tiles') {
-    ['#38bdf8', '#facc15', '#ef4444', '#111827', '#e2e8f0'].forEach((col, i) => {
-      g.fillStyle = col;
-      g.fillRect(x - 42 + i * 18, y - 8, 13, 13);
-    });
-  } else if (style === 'gems') {
-    ['#ef4444', '#3b82f6', '#22c55e', '#facc15', '#e5e7eb'].forEach((col, i) => {
-      g.fillStyle = col;
-      g.beginPath();
-      g.arc(x - 34 + i * 17, y, 5.5, 0, Math.PI * 2);
-      g.fill();
-    });
-  } else {
-    g.strokeStyle = '#fcd34d';
-    g.lineWidth = 2.2;
-    g.beginPath();
-    g.moveTo(x - 44, y + 7);
-    g.lineTo(x - 10, y - 11);
-    g.lineTo(x + 22, y + 9);
-    g.lineTo(x + 46, y - 7);
-    g.stroke();
-  }
-
-  g.fillStyle = 'rgba(8, 14, 10, 0.94)';
-  g.strokeStyle = trimCol;
-  g.lineWidth = 1.3;
-  roundRectPath(g, x - 78, y + 46, 156, 32, 8);
-  g.fill();
-  g.stroke();
-  g.fillStyle = '#f8efd6';
-  g.font = '700 10.5px Inter, system-ui, sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(title, x, y + 57);
-  g.fillStyle = '#86efac';
-  g.font = '600 8.5px Inter, system-ui, sans-serif';
-  g.fillText(`${subtitle} · [E]`, x, y + 70);
-  g.restore();
-}
-
 /** Draws a humanized face & hair with degradê/fade shading, iris color, eyebrows and beard. */
 export function drawHumanizedHead(
   c: CanvasRenderingContext2D,
@@ -1070,7 +840,7 @@ export function drawHumanizedHead(
   if (!facingBack && cfg.glasses !== 'none') {
     const lx = facingX * 1.4;
     if (cfg.glasses === 'rect') {
-      c.strokeStyle = '#d4af37';
+      c.strokeStyle = cfg.glassesColor;
       c.lineWidth = 1.25;
       c.strokeRect(-8 + lx, -2.8, 6.6, 4.6);
       c.strokeRect(1.4 + lx, -2.8, 6.6, 4.6);
@@ -1079,7 +849,7 @@ export function drawHumanizedHead(
       c.lineTo(1.4 + lx, -0.8);
       c.stroke();
     } else if (cfg.glasses === 'round') {
-      c.strokeStyle = '#e5c158';
+      c.strokeStyle = cfg.glassesColor;
       c.lineWidth = 1.25;
       c.beginPath();
       c.arc(-4.6 + lx, -0.5, 3.3, 0, Math.PI * 2);
@@ -1093,7 +863,7 @@ export function drawHumanizedHead(
       c.stroke();
     } else if (cfg.glasses === 'shades') {
       c.fillStyle = '#111827';
-      c.strokeStyle = '#d4af37';
+      c.strokeStyle = cfg.glassesColor;
       c.lineWidth = 1.1;
       roundRectPath(c, -8.4 + lx, -3, 7.2, 5.2, 1.5);
       c.fill();
@@ -1107,7 +877,7 @@ export function drawHumanizedHead(
       c.stroke();
     } else if (cfg.glasses === 'visor') {
       c.fillStyle = 'rgba(34, 211, 238, 0.78)';
-      c.strokeStyle = '#0891b2';
+      c.strokeStyle = cfg.glassesColor;
       c.lineWidth = 1.3;
       roundRectPath(c, -9 + lx, -3.4, 18, 5.4, 2.2);
       c.fill();
@@ -1119,7 +889,7 @@ export function drawHumanizedHead(
       c.lineTo(4 + lx, -1.5);
       c.stroke();
     } else if (cfg.glasses === 'monocle') {
-      c.strokeStyle = '#e5c158';
+      c.strokeStyle = cfg.glassesColor;
       c.lineWidth = 1.4;
       c.beginPath();
       c.arc(4.6 + lx, -0.5, 3.6, 0, Math.PI * 2);
@@ -1135,7 +905,7 @@ export function drawHumanizedHead(
 
   // Optional headgear
   if (cfg.headgear === 'party27') {
-    c.fillStyle = '#195432';
+    c.fillStyle = cfg.headgearColor;
     c.strokeStyle = '#f3d473';
     c.lineWidth = 1.4;
     c.beginPath();
@@ -1145,12 +915,12 @@ export function drawHumanizedHead(
     c.closePath();
     c.fill();
     c.stroke();
-    c.fillStyle = '#fde047';
+    c.fillStyle = cfg.headgearColor;
     c.beginPath();
     c.arc(0, -hh - 20, 3, 0, Math.PI * 2);
     c.fill();
   } else if (cfg.headgear === 'crown') {
-    c.fillStyle = '#e5b93c';
+    c.fillStyle = cfg.headgearColor;
     c.strokeStyle = '#4a3208';
     c.lineWidth = 1.25;
     c.beginPath();
@@ -1179,7 +949,7 @@ export function drawHumanizedHead(
     c.beginPath();
     c.arc(0, -3.5, hw + 2.8, Math.PI * 1.02, Math.PI * -0.02);
     c.stroke();
-    c.strokeStyle = '#4ade80';
+    c.strokeStyle = cfg.headgearColor;
     c.lineWidth = 1;
     c.beginPath();
     c.arc(0, -3.5, hw + 2.8, Math.PI * 1.15, Math.PI * -0.15);
@@ -1187,7 +957,7 @@ export function drawHumanizedHead(
     // Earcups
     for (const side of [-1, 1]) {
       c.fillStyle = '#111827';
-      c.strokeStyle = '#4ade80';
+      c.strokeStyle = cfg.headgearColor;
       c.lineWidth = 1.1;
       roundRectPath(c, side < 0 ? -hw - 4.8 : hw + 0.6, -4.5, 4.2, 9.5, 2);
       c.fill();
@@ -1202,7 +972,7 @@ export function drawHumanizedHead(
       c.stroke();
     }
   } else if (cfg.headgear === 'cap') {
-    c.fillStyle = cfg.cloak;
+    c.fillStyle = cfg.headgearColor;
     c.strokeStyle = '#0e120f';
     c.lineWidth = 1.3;
     c.beginPath();
@@ -1211,7 +981,7 @@ export function drawHumanizedHead(
     c.fill();
     c.stroke();
     if (!facingBack) {
-      c.fillStyle = shadeHex(cfg.cloak, -22);
+      c.fillStyle = shadeHex(cfg.headgearColor, -22);
       c.beginPath();
       c.ellipse(1.5, -hh + 3.2, hw + 3.5, 3.2, 0, 0, Math.PI);
       c.fill();
@@ -1222,7 +992,7 @@ export function drawHumanizedHead(
       c.fill();
     }
   } else if (cfg.headgear === 'beanie') {
-    c.fillStyle = cfg.cloak;
+    c.fillStyle = cfg.headgearColor;
     c.strokeStyle = '#0e120f';
     c.lineWidth = 1.3;
     c.beginPath();
@@ -1230,12 +1000,12 @@ export function drawHumanizedHead(
     c.closePath();
     c.fill();
     c.stroke();
-    c.fillStyle = shadeHex(cfg.cloak, 16);
+    c.fillStyle = shadeHex(cfg.headgearColor, 16);
     roundRectPath(c, -hw - 2, -hh + 0.5, (hw + 2) * 2, 4.8, 2.2);
     c.fill();
     c.stroke();
   } else if (cfg.headgear === 'wizard') {
-    c.fillStyle = shadeHex(cfg.cloak, -8);
+    c.fillStyle = shadeHex(cfg.headgearColor, -8);
     c.strokeStyle = '#e5c158';
     c.lineWidth = 1.25;
     c.beginPath();
@@ -1252,7 +1022,7 @@ export function drawHumanizedHead(
     c.fillStyle = '#e5c158';
     c.fillRect(-hw + 3, -hh - 2, (hw - 3) * 2, 2.8);
   } else if (cfg.headgear === 'halo') {
-    c.strokeStyle = '#fde047';
+    c.strokeStyle = cfg.headgearColor;
     c.lineWidth = 2.4;
     c.beginPath();
     c.ellipse(0, -hh - 8.5, 9.5, 3.2, 0, 0, Math.PI * 2);
@@ -1263,7 +1033,7 @@ export function drawHumanizedHead(
     c.ellipse(0, -hh - 8.5, 9.5, 3.2, 0, 0, Math.PI * 2);
     c.stroke();
   } else if (cfg.headgear === 'hood') {
-    c.fillStyle = cfg.cloak;
+    c.fillStyle = cfg.headgearColor;
     c.strokeStyle = '#0c100d';
     c.lineWidth = 1.6;
     c.beginPath();
@@ -1271,7 +1041,7 @@ export function drawHumanizedHead(
     c.fill();
     c.stroke();
   } else if (cfg.headgear === 'bandana') {
-    c.fillStyle = cfg.cloak;
+    c.fillStyle = cfg.headgearColor;
     c.strokeStyle = '#e2c26b';
     c.lineWidth = 1.1;
     roundRectPath(c, -hw - 0.8, -9.8, (hw + 0.8) * 2, 4.4, 2);
@@ -1798,11 +1568,11 @@ export function drawHumanizedCharacter(
   const hScale = cfg.height;
   const build = cfg.build;
   const walkCycle = walking ? Math.sin(walkPhase) : 0;
-  const bounce = walking ? Math.abs(walkCycle) * -3.2 : speaking ? Math.sin(time * 14) * -1.2 : 0;
+  const bounce = walking ? walkCycle * walkCycle * -1.8 : speaking ? Math.sin(time * 14) * -1.2 : 0;
 
   const legH = (seated ? 13 : 26) * hScale;
-  const torsoH = 26 * hScale;
-  const torsoW = 22 * build;
+  const torsoH = 29 * hScale;
+  const torsoW = 23 * build;
   const waistW = 19.5 * build;
   const bellyOut = build > 1.1 ? (build - 1.1) * 14 : 0;
   const armW = Math.max(4.4, 5.4 * (0.65 + build * 0.35));
@@ -1820,7 +1590,7 @@ export function drawHumanizedCharacter(
       c.save();
       c.translate(0, shoulderY + 12);
       c.rotate(0.54);
-      c.fillStyle = '#d4dee8';
+      c.fillStyle = cfg.backColor;
       c.strokeStyle = '#121714';
       c.lineWidth = 1.4;
       c.fillRect(-2.2, -26, 4.4, 48);
@@ -1831,7 +1601,7 @@ export function drawHumanizedCharacter(
       c.fillRect(-1.8, -29, 3.6, 8);
       c.restore();
     } else if (cfg.backItem === 'shield') {
-      c.fillStyle = '#5a361b';
+      c.fillStyle = cfg.backColor;
       c.strokeStyle = '#d4af37';
       c.lineWidth = 1.8;
       c.beginPath();
@@ -1842,7 +1612,7 @@ export function drawHumanizedCharacter(
       c.save();
       c.translate(facingBack ? 4 : torsoW * 0.36, shoulderY + 8);
       c.rotate(-0.35);
-      c.fillStyle = '#6e4021';
+      c.fillStyle = cfg.backColor;
       c.strokeStyle = '#141414';
       c.lineWidth = 1.4;
       roundRectPath(c, -4, -14, 8, 24, 3);
@@ -1856,7 +1626,7 @@ export function drawHumanizedCharacter(
       c.save();
       c.translate(facingBack ? 0 : -torsoW * 0.36, shoulderY + 14);
       c.rotate(-0.42);
-      c.fillStyle = '#9e6232';
+      c.fillStyle = cfg.backColor;
       c.strokeStyle = '#141414';
       c.lineWidth = 1.4;
       c.beginPath();
@@ -1867,7 +1637,7 @@ export function drawHumanizedCharacter(
       c.fillRect(-1.8, -20, 3.6, 18);
       c.restore();
     } else if (cfg.backItem === 'cape') {
-      c.fillStyle = shadeHex(cfg.cloak, -18);
+      c.fillStyle = shadeHex(cfg.backColor, -18);
       c.strokeStyle = '#101412';
       c.lineWidth = 1.5;
       c.beginPath();
@@ -1879,7 +1649,7 @@ export function drawHumanizedCharacter(
       c.fill();
       c.stroke();
     } else if (cfg.backItem === 'backpack') {
-      c.fillStyle = '#5c3a21';
+      c.fillStyle = cfg.backColor;
       c.strokeStyle = '#141414';
       c.lineWidth = 1.4;
       const bw = torsoW * 0.78;
@@ -1942,8 +1712,12 @@ export function drawHumanizedCharacter(
     c.stroke();
   }
 
-  // Torso
-  c.fillStyle = cfg.cloak;
+  // Soft directional light keeps the silhouette legible from behind.
+  const cloth = c.createLinearGradient(-torsoW / 2, 0, torsoW / 2, 0);
+  cloth.addColorStop(0, shadeHex(cfg.cloak, -26));
+  cloth.addColorStop(0.36, shadeHex(cfg.cloak, 19));
+  cloth.addColorStop(1, shadeHex(cfg.cloak, -32));
+  c.fillStyle = cloth;
   c.strokeStyle = '#0e120f';
   c.lineWidth = 1.7;
   c.beginPath();
@@ -2150,7 +1924,12 @@ export function drawHallScene(
   drawSpinningGear(ctx, 108, 417, 9, 6, frame.time * 1.3, '#8fb89f', '#21382a');
 
   // 3. Gothic windows + fireworks + crackling fireplace flames
-  drawGothicWindows(ctx, frame.fireworks);
+  drawGothicWindows(ctx, frame);
+  ctx.save();
+  ctx.translate(1066, 215);
+  ctx.scale(38 / 256, 76 / 360);
+  drawReflections(ctx, frame);
+  ctx.restore();
   drawFireplaceFlames(ctx, frame.time, frame.embers);
 
   // 4. 3 Interactive TVs above main table
@@ -2171,7 +1950,14 @@ export function drawHallScene(
   const queue: { y: number; draw(): void }[] = [
     {
       y: MAIN_TABLE_DEFAULTS.cy + 14,
-      draw: () => draw3DTable(ctx, frame.tableWidth, frame.tableExpandFlash),
+      draw: () => {
+        for (const table of hallTables(frame.tableWidth)) {
+          ctx.save();
+          ctx.translate(table.x - MAIN_TABLE_DEFAULTS.cx, 0);
+          draw3DTable(ctx, table.width, frame.tableExpandFlash);
+          ctx.restore();
+        }
+      },
     },
   ];
 
@@ -2201,49 +1987,94 @@ export function drawHallScene(
   return transform;
 }
 
-function drawGothicWindows(
-  ctx: CanvasRenderingContext2D,
-  fireworks: readonly HallParticle[],
-): void {
-  for (const wx of [360, 940]) {
-    ctx.save();
-    ctx.fillStyle = '#070f22';
-    ctx.strokeStyle = '#3c473f';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(wx - 34, 152);
-    ctx.lineTo(wx - 34, 84);
-    ctx.quadraticCurveTo(wx - 34, 46, wx, 38);
-    ctx.quadraticCurveTo(wx + 34, 46, wx + 34, 84);
-    ctx.lineTo(wx + 34, 152);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.save();
-    ctx.clip();
-    ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    ctx.fillRect(wx - 16, 62, 2, 2);
-    ctx.fillRect(wx + 12, 76, 2, 2);
-    for (const fw of fireworks) {
-      ctx.fillStyle = fw.color || '#fde047';
-      ctx.globalAlpha = Math.max(0, fw.life);
-      ctx.beginPath();
-      ctx.arc(fw.x, fw.y, 2.4, 0, Math.PI * 2);
-      ctx.fill();
+export function paintView(
+  c: CanvasRenderingContext2D,
+  frame: HallSceneFrame,
+  wx: number,
+  day: boolean,
+) {
+  const sky = c.createLinearGradient(0, 0, 0, 360);
+  sky.addColorStop(0, day ? '#258cd5' : '#080d30');
+  sky.addColorStop(1, day ? '#fff2be' : '#714580');
+  c.fillStyle = sky;
+  c.fillRect(0, 0, 256, 360);
+  c.fillStyle = day ? '#ffedab' : '#e1ebff';
+  c.beginPath();
+  c.arc(178, 72, day ? 31 : 21, 0, 2 * Math.PI);
+  c.fill();
+  if (!day) {
+    for (let i = 0; i < 50; i++) c.fillRect((i * 71) % 255, (i * i * 11) % 223, 2, 2);
+    for (const f of frame.fireworks) {
+      if (Math.abs(f.x - wx) > 65) continue;
+      c.save();
+      c.globalAlpha = Math.max(0, f.life);
+      c.strokeStyle = f.color || '#fff';
+      c.lineWidth = 4;
+      c.beginPath();
+      c.moveTo(118 + (f.x - wx) * 3, 165 + (f.y - 92) * 3);
+      c.lineTo(118 + (f.x - wx) * 3.7, 165 + (f.y - 92) * 3.7);
+      c.stroke();
+      c.restore();
     }
-    ctx.restore();
-
-    ctx.strokeStyle = '#252e27';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(wx, 40);
-    ctx.lineTo(wx, 152);
-    ctx.moveTo(wx - 34, 98);
-    ctx.lineTo(wx + 34, 98);
-    ctx.stroke();
+  }
+  for (let i = 0; i < 2; i++) {
+    c.fillStyle = day ? ['#5192a2', '#235855'][i]! : ['#343460', '#161932'][i]!;
+    c.beginPath();
+    c.moveTo(0, 360);
+    for (let x = 0; x <= 256; x += 16)
+      c.lineTo(x, 224 + i * 48 + 28 * Math.sin(x * 0.034 + 2 * i) + 8 * Math.cos(x * 0.12));
+    c.lineTo(256, 360);
+    c.fill();
+  }
+  c.fillStyle = '#251b1b';
+  c.fillRect(122, 0, 12, 360);
+  c.fillRect(0, 148, 256, 10);
+  c.strokeStyle = '#bd9047';
+  c.lineWidth = 14;
+  c.strokeRect(0, 0, 256, 360);
+}
+function drawGothicWindows(ctx: CanvasRenderingContext2D, frame: HallSceneFrame) {
+  const day = hallDaylight(new Date().getHours());
+  for (const x of [360, 940]) {
+    ctx.save();
+    ctx.translate(x - 34, 38);
+    ctx.scale(68 / 256, 114 / 360);
+    roundRectPath(ctx, 0, 0, 256, 360, 68);
+    ctx.clip();
+    paintView(ctx, frame, x, day);
     ctx.restore();
   }
+}
+export function drawReflections(c: CanvasRenderingContext2D, frame: HallSceneFrame) {
+  c.save();
+  const tint = c.createLinearGradient(0, 0, 256, 360);
+  tint.addColorStop(0, '#c4e0df');
+  tint.addColorStop(0.46, '#416678');
+  tint.addColorStop(1, '#233e49');
+  c.fillStyle = tint;
+  c.fillRect(0, 0, 256, 360);
+  const nearby = frame.characters
+    .filter((ch) => Math.abs(ch.x - 1085) < 150 && ch.y < 420)
+    .sort((a, b) => b.y - a.y);
+  for (const ch of nearby) {
+    c.save();
+    c.translate(128 + (ch.x - 1085) * 0.94, 310 - (ch.y - 255) * 0.32);
+    c.scale(-1, 1);
+    drawHumanizedCharacter(c, 0, 0, ch.avatar, 2.75 - (ch.y - 230) * 0.006, {
+      walking: ch.walking,
+      walkPhase: ch.walkPhase,
+      facingBack: ch.facingY > 0.45,
+      facingX: -ch.facingX,
+      speaking: ch.speaking,
+      time: frame.time,
+    });
+    c.restore();
+  }
+  c.rotate(0.35);
+  c.fillStyle = '#ffffff24';
+  c.fillRect(85, -90, 29, 500);
+  c.fillRect(122, -90, 9, 500);
+  c.restore();
 }
 
 function drawFireplaceFlames(
@@ -2395,7 +2226,7 @@ function drawTableZoneCarpet(
   ctx.stroke();
   ctx.setLineDash([]);
 
-  const txt = `Mesa Principal · Geral · ${occupants}/${tier} lugares`;
+  const txt = `Mesas · Geral · ${occupants}/${tier} lugares`;
   ctx.font = '600 11px Inter, system-ui, sans-serif';
   const tw = ctx.measureText(txt).width + 22;
   ctx.fillStyle = selfSeated ? '#0e2818' : '#0a140e';
@@ -2508,6 +2339,7 @@ function drawChair25D(
 ): void {
   ctx.save();
   ctx.translate(x, y);
+  ctx.scale(0.94, isBack ? 0.78 : 0.48);
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.beginPath();
   ctx.ellipse(0, 12, 20, 7, 0, 0, Math.PI * 2);
@@ -2696,7 +2528,7 @@ function drawCharacterInScene(
     time,
   });
 
-  const headTopY = -(82 * ch.avatar.height + 16) + sleepDropY;
+  const headTopY = ch.seated && facingBack ? 38 : -(82 * ch.avatar.height + 23) + sleepDropY;
 
   if (isSleepingPose) {
     drawFloatingZzz(ctx, 8, headTopY + 12, time);

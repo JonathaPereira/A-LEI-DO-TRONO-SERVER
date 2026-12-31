@@ -19,6 +19,7 @@ import {
   type HallAvatarConfig,
 } from '../../lib/hall-event/model';
 import { drawHumanizedCharacter, drawHumanizedHead } from '../../lib/hall-event/renderer';
+import { previewCourtier } from '../../lib/hall-event/avatar-3d';
 import styles from './hall-event.module.css';
 
 function heightLabel(h: number): string {
@@ -31,25 +32,55 @@ function buildLabel(b: number): string {
 
 export function HallAvatarCustomizer({
   open,
+  useThree,
   value,
   userName,
   onChange,
   onClose,
 }: {
   open: boolean;
+  useThree: boolean;
   value: HallAvatarConfig;
   userName: string;
   onChange(next: HallAvatarConfig): void;
   onClose(): void;
 }) {
+  const view = useRef<HTMLCanvasElement | null>(null);
+  const preview = useRef<ReturnType<typeof previewCourtier> | null>(null);
+  useEffect(() => {
+    if (!open || !useThree || !view.current) return;
+    const stage = previewCourtier(view.current);
+    preview.current = stage;
+    return () => {
+      stage.dispose();
+      preview.current = null;
+    };
+  }, [open, useThree]);
+  useEffect(() => {
+    preview.current?.update(value);
+  }, [open, useThree, value]);
   const faceRef = useRef<HTMLCanvasElement | null>(null);
   const bodyRef = useRef<HTMLCanvasElement | null>(null);
+  const bodyScroll = useRef<HTMLDivElement>(null);
+  const [category, setCategory] = useState(0);
   const [walking, setWalking] = useState(true);
   const [facingBack, setFacingBack] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     let raf = 0;
+    if (useThree) {
+      let lastFrame = -1;
+      const draw = (now: number) => {
+        if (now - lastFrame > 33 || lastFrame < 0) {
+          preview.current?.render(now / 1000, walking, facingBack);
+          lastFrame = now;
+        }
+        if (walking) raf = requestAnimationFrame(draw);
+      };
+      raf = requestAnimationFrame(draw);
+      return () => cancelAnimationFrame(raf);
+    }
     let phase = 0;
     let last = performance.now();
     const tick = (ts: number) => {
@@ -91,7 +122,7 @@ export function HallAvatarCustomizer({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [open, value, walking, facingBack]);
+  }, [open, useThree, value, walking, facingBack]);
 
   if (!open) return null;
 
@@ -134,7 +165,7 @@ export function HallAvatarCustomizer({
           <div>
             <h2 className={styles.modalTitle}>Criador de Personagem · Memes &amp; Nerds</h2>
             <p className={styles.modalSub}>
-              100% privado · 20 cortes (frente e costas), rosto, barba, óculos, trajes e acessórios
+              Veja de frente e de costas. Seus amigos acompanham as mudanças no Salão.
             </p>
           </div>
           <button
@@ -147,10 +178,23 @@ export function HallAvatarCustomizer({
           </button>
         </header>
 
-        <div className={styles.modalBody}>
+        <div ref={bodyScroll} className={styles.modalBody}>
           <div className={styles.previewCol}>
-            <canvas ref={faceRef} width={200} height={145} className={styles.previewCanvas} />
-            <canvas ref={bodyRef} width={200} height={175} className={styles.previewCanvas} />
+            {useThree ? (
+              <canvas
+                aria-label="Personagem em 3D"
+                ref={view}
+                width={400}
+                height={640}
+                style={{ width: 200, height: 320 }}
+                className={styles.previewCanvas}
+              />
+            ) : (
+              <>
+                <canvas ref={faceRef} width={200} height={145} className={styles.previewCanvas} />
+                <canvas ref={bodyRef} width={200} height={175} className={styles.previewCanvas} />
+              </>
+            )}
             <strong style={{ fontSize: 13 }}>{userName}</strong>
             <span style={{ fontSize: 11, color: '#86efac' }}>
               {heightLabel(value.height)} · {buildLabel(value.build)} ·{' '}
@@ -160,7 +204,7 @@ export function HallAvatarCustomizer({
               <button
                 type="button"
                 className={styles.optionBtn}
-                style={{ flex: 1, textAlign: 'center' }}
+                style={{ flex: '1 1 30px', textAlign: 'center' }}
                 data-avatar-turn-toggle
                 onClick={() => setFacingBack((b) => !b)}
               >
@@ -186,7 +230,23 @@ export function HallAvatarCustomizer({
           </div>
 
           <div className={styles.avatarOptionsCol}>
-            <section className={styles.sectionBox}>
+            <nav className={styles.categories} aria-label="Personalização">
+              {['Corpo e rosto', 'Cabelo e óculos', 'Traje e acessórios'].map((label, i) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={category === i}
+                  className={styles.optionBtn}
+                  onClick={() => {
+                    setCategory(i);
+                    bodyScroll.current?.scrollTo(0, 0);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </nav>
+            <section hidden={category !== 0} className={styles.sectionBox}>
               <div className={styles.sectionTitle}>1. Corpo &amp; Rosto</div>
               <div className={styles.sliderGrid}>
                 <label>
@@ -282,7 +342,7 @@ export function HallAvatarCustomizer({
               </div>
             </section>
 
-            <section className={styles.sectionBox}>
+            <section hidden={category !== 1} className={styles.sectionBox}>
               <div className={styles.sectionTitle}>
                 2. Cabelo (Cortes &amp; Degradê) &amp; Barba
               </div>
@@ -335,9 +395,19 @@ export function HallAvatarCustomizer({
                   </button>
                 ))}
               </div>
+              {value.glasses !== 'none' && (
+                <label className={styles.tint}>
+                  Cor da armação
+                  <input
+                    type="color"
+                    value={value.glassesColor}
+                    onChange={(e) => patch({ glassesColor: e.target.value })}
+                  />
+                </label>
+              )}
             </section>
 
-            <section className={styles.sectionBox}>
+            <section hidden={category !== 2} className={styles.sectionBox}>
               <div className={styles.sectionTitle}>3. Traje &amp; Equipamento</div>
               <div className={styles.optionGrid3}>
                 {OUTFIT_STYLES.map((it) => (
@@ -363,6 +433,16 @@ export function HallAvatarCustomizer({
                   </button>
                 ))}
               </div>
+              {value.backItem !== 'none' && (
+                <label className={styles.tint}>
+                  Cor do acessório nas costas
+                  <input
+                    type="color"
+                    value={value.backColor}
+                    onChange={(e) => patch({ backColor: e.target.value })}
+                  />
+                </label>
+              )}
               <div className={styles.optionGrid}>
                 {HEADGEAR_STYLES.map((it) => (
                   <button
@@ -375,6 +455,16 @@ export function HallAvatarCustomizer({
                   </button>
                 ))}
               </div>
+              {value.headgear !== 'none' && (
+                <label className={styles.tint}>
+                  Cor do equipamento de cabeça
+                  <input
+                    type="color"
+                    value={value.headgearColor}
+                    onChange={(e) => patch({ headgearColor: e.target.value })}
+                  />
+                </label>
+              )}
               <div className={styles.sliderGrid}>
                 <div>
                   <div className={styles.sliderLabel}>

@@ -12,13 +12,9 @@ export const HALL_AVATAR_STORAGE_PREFIX = 'mnHallAvatar2027:';
 
 export const VIEW_W = 1260;
 export const VIEW_H = 720;
-export const WORLD_W = 2300;
+export const WORLD_W = VIEW_W;
 export const WORLD_H = 720;
 export const WALL_Y = 188;
-export const DIVIDER_X = 1250;
-export const DOOR_TOP = 365;
-export const DOOR_BOT = 510;
-
 export const MAIN_TABLE_DEFAULTS = Object.freeze({
   cx: 650,
   cy: 465,
@@ -46,9 +42,7 @@ export const HALL_TV_SLOTS = Object.freeze([
 
 export interface HallInteractable {
   readonly id: string;
-  readonly kind: 'chat' | 'settings' | 'avatar' | 'game';
-  readonly gameDestination?:
-    'throne' | 'love-letter' | 'similo' | 'azul' | 'splendor' | 'ticket-to-ride';
+  readonly kind: 'chat' | 'settings' | 'avatar';
   readonly title: string;
   readonly subtitle: string;
   readonly x: number;
@@ -57,7 +51,7 @@ export interface HallInteractable {
   readonly actionText: string;
 }
 
-/** Room 1 stations + Room 2 multiplayer-only games (press E near table, no sitting required). */
+/** Shared stations in the communication hall. */
 export const HALL_INTERACTABLES: readonly HallInteractable[] = Object.freeze([
   {
     id: 'chat',
@@ -88,72 +82,6 @@ export const HALL_INTERACTABLES: readonly HallInteractable[] = Object.freeze([
     y: 255,
     radius: 88,
     actionText: 'Customizar Meu Personagem',
-  },
-  {
-    id: 'game-throne',
-    kind: 'game',
-    gameDestination: 'throne',
-    title: 'A Lei do Trono',
-    subtitle: 'CARTAS · MULTIPLAYER',
-    x: 1475,
-    y: 340,
-    radius: 98,
-    actionText: 'Abrir A Lei do Trono',
-  },
-  {
-    id: 'game-love-letter',
-    kind: 'game',
-    gameDestination: 'love-letter',
-    title: 'Love Letter',
-    subtitle: '2–6 JOGADORES',
-    x: 1765,
-    y: 340,
-    radius: 98,
-    actionText: 'Abrir Love Letter',
-  },
-  {
-    id: 'game-similo',
-    kind: 'game',
-    gameDestination: 'similo',
-    title: 'Similo',
-    subtitle: 'CO-OP · 2–8 JOG.',
-    x: 2055,
-    y: 340,
-    radius: 98,
-    actionText: 'Abrir Similo',
-  },
-  {
-    id: 'game-azul',
-    kind: 'game',
-    gameDestination: 'azul',
-    title: 'Azul',
-    subtitle: '2–4 JOGADORES',
-    x: 1475,
-    y: 545,
-    radius: 98,
-    actionText: 'Abrir Azul',
-  },
-  {
-    id: 'game-splendor',
-    kind: 'game',
-    gameDestination: 'splendor',
-    title: 'Splendor',
-    subtitle: '2–4 JOGADORES',
-    x: 1765,
-    y: 545,
-    radius: 98,
-    actionText: 'Abrir Splendor',
-  },
-  {
-    id: 'game-ticket-to-ride',
-    kind: 'game',
-    gameDestination: 'ticket-to-ride',
-    title: 'Ticket to Ride',
-    subtitle: '2–5 JOGADORES',
-    x: 2055,
-    y: 545,
-    radius: 98,
-    actionText: 'Abrir Ticket to Ride',
   },
 ]);
 
@@ -317,6 +245,9 @@ export interface HallAvatarConfig {
   readonly build: number;
   readonly faceShape: FaceShapeId;
   readonly brows: BrowStyleId;
+  readonly glassesColor: string;
+  readonly headgearColor: string;
+  readonly backColor: string;
   readonly eyeColor: string;
   readonly hairStyle: HairStyleId;
   readonly beard: BeardStyleId;
@@ -335,6 +266,9 @@ export const DEFAULT_HALL_AVATAR: HallAvatarConfig = Object.freeze({
   build: 1.02,
   faceShape: 'square',
   brows: 'medium',
+  glassesColor: '#e5c158',
+  headgearColor: '#439678',
+  backColor: '#92542e',
   eyeColor: '#5c3c24',
   hairStyle: 'fade-quiff',
   beard: 'trimmed',
@@ -392,6 +326,9 @@ export function sanitizeHallAvatar(raw: unknown): HallAvatarConfig {
     build: clampNum(input.build, 0.78, 1.36, DEFAULT_HALL_AVATAR.build),
     faceShape: pickId(input.faceShape, FACE_SHAPES, DEFAULT_HALL_AVATAR.faceShape),
     brows: pickId(input.brows, BROW_STYLES, DEFAULT_HALL_AVATAR.brows),
+    glassesColor: pickHex(input.glassesColor, DEFAULT_HALL_AVATAR.glassesColor),
+    headgearColor: pickHex(input.headgearColor, DEFAULT_HALL_AVATAR.headgearColor),
+    backColor: pickHex(input.backColor, DEFAULT_HALL_AVATAR.backColor),
     eyeColor: pickHex(input.eyeColor, DEFAULT_HALL_AVATAR.eyeColor),
     hairStyle: pickId(input.hairStyle, HAIR_STYLES, DEFAULT_HALL_AVATAR.hairStyle),
     beard: pickId(input.beard, BEARD_STYLES, DEFAULT_HALL_AVATAR.beard),
@@ -418,6 +355,7 @@ export function defaultAvatarForId(seedId: string): HallAvatarConfig {
   };
   const pick = <T>(arr: readonly T[]): T => arr[Math.floor(next() * arr.length)]!;
   return Object.freeze({
+    ...DEFAULT_HALL_AVATAR,
     height: Math.round((0.92 + next() * 0.18) * 100) / 100,
     build: Math.round((0.84 + next() * 0.42) * 100) / 100,
     faceShape: pick(FACE_SHAPES).id,
@@ -476,12 +414,31 @@ export interface SeatGeometry {
   readonly facingY: number;
 }
 
+export function hallDaylight(hour: number) {
+  return hour >= 6 && hour < 17;
+}
+
+// Both tables belong to one voice channel. Width interpolates between capacity tiers.
+export function hallTables(width: number) {
+  const growth = Math.max(0, Math.min(3, (width - 286) / 130));
+  return [
+    { x: 540, width: 212 + 92 * Math.min(1, growth) + 92 * Math.max(0, growth - 2) },
+    { x: 955, width: 152 + 94 * Math.max(0, Math.min(1, growth - 1)) },
+  ] as const;
+}
+
 export function getMainSeatGeometry(seatIdx: number, tier: TableTier): SeatGeometry {
   const spec = TABLE_TIER_SPEC[tier];
   const perSide = spec.perSide;
   const isBack = seatIdx < perSide;
   const col = isBack ? seatIdx : seatIdx - perSide;
-  const x = MAIN_TABLE_DEFAULTS.cx - ((perSide - 1) * spec.gap) / 2 + col * spec.gap;
+  const [large, small] = hallTables(spec.w);
+  const firstCount = Math.ceil(perSide / 2);
+  const left = col < firstCount;
+  const count = left ? firstCount : perSide - firstCount;
+  const x =
+    (left ? large : small).x +
+    ((left ? col : col - firstCount) - (count - 1) / 2) * (left ? 124 : 112);
   const halfD = MAIN_TABLE_DEFAULTS.topDepth / 2;
   if (isBack) {
     return {
@@ -521,8 +478,11 @@ export function getMainZoneBounds(tableWidth: number) {
 }
 
 export function isInsideMainTableZone(x: number, y: number, tableWidth: number): boolean {
-  const z = getMainZoneBounds(tableWidth);
-  return x > z.left && x < z.right && y > z.top && y < z.bottom;
+  return (
+    y > MAIN_TABLE_DEFAULTS.cy - 139 &&
+    y < MAIN_TABLE_DEFAULTS.cy + 155 &&
+    hallTables(tableWidth).some((t) => Math.abs(x - t.x) < t.width / 2 + 40)
+  );
 }
 
 export function remapSeatsForTier(
@@ -551,6 +511,14 @@ export function remapSeatsForTier(
   fronts.forEach((id, i) => {
     if (i < newPer) next[newPer + i] = id;
   });
+  for (const id of Object.values(seats)) {
+    if (Object.values(next).includes(id)) continue;
+    for (let i = 0; i < newTier; i++)
+      if (!next[i]) {
+        next[i] = id;
+        break;
+      }
+  }
   return next;
 }
 
@@ -564,30 +532,21 @@ export function clampHallPosition(
   let x = Math.max(60, Math.min(WORLD_W - 60, nextX));
   let y = Math.max(WALL_Y + 34, Math.min(WORLD_H - 36, nextY));
 
-  const hitsDivider =
-    (prevX < DIVIDER_X - 18 && x >= DIVIDER_X - 18) ||
-    (prevX > DIVIDER_X + 18 && x <= DIVIDER_X + 18);
-  if (hitsDivider && (y < DOOR_TOP + 16 || y > DOOR_BOT - 16)) {
-    x = prevX;
-  }
-
-  const halfTableW = tableWidth / 2 + 20;
-  if (
-    x > MAIN_TABLE_DEFAULTS.cx - halfTableW &&
-    x < MAIN_TABLE_DEFAULTS.cx + halfTableW &&
-    y > MAIN_TABLE_DEFAULTS.cy - 48 &&
-    y < MAIN_TABLE_DEFAULTS.cy + 78
-  ) {
+  for (const table of hallTables(tableWidth)) {
+    const halfTableW = table.width / 2 + 20;
     if (
-      Math.abs(prevX - MAIN_TABLE_DEFAULTS.cx) / halfTableW >
-      Math.abs(prevY - MAIN_TABLE_DEFAULTS.cy) / 60
+      x > table.x - halfTableW &&
+      x < table.x + halfTableW &&
+      y > MAIN_TABLE_DEFAULTS.cy - 48 &&
+      y < MAIN_TABLE_DEFAULTS.cy + 78
     ) {
-      x = prevX;
-    } else {
-      y = prevY;
+      if (Math.abs(prevX - table.x) / halfTableW > Math.abs(prevY - MAIN_TABLE_DEFAULTS.cy) / 60) {
+        x = prevX;
+      } else {
+        y = prevY;
+      }
     }
   }
-
   return { x, y };
 }
 

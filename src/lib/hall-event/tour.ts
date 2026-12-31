@@ -34,10 +34,10 @@ export const HALL_TOUR_STEPS: readonly HallTourStep[] = Object.freeze([
   },
   {
     id: 'table',
-    title: 'Mesa da Corte & Voz Aberta',
+    title: 'Duas mesas, uma chamada',
     description:
-      'Aproxime-se da mesa para sentar e entrar na call com voz aberta (sem push-to-talk). Depois de entrar, você pode andar pelo salão sem cair da call — só sai clicando no botão "Levantar".',
-    worldRect: { x: 455, y: 375, w: 390, h: 180 },
+      'Aproxime-se de uma das mesas para sentar e entrar na call com voz aberta (sem push-to-talk). Depois de entrar, você pode andar pelo salão sem cair da call — só sai clicando no botão "Levantar".',
+    worldRect: { x: 335, y: 350, w: 750, h: 230 },
     preferredSide: 'top',
   },
   {
@@ -52,7 +52,7 @@ export const HALL_TOUR_STEPS: readonly HallTourStep[] = Object.freeze([
     id: 'avatar',
     title: 'Personalize Seu Avatar',
     description:
-      'Clique em "Meu Avatar" (ou no espelho à direita) para escolher corte de cabelo, barba, rosto, altura, porte físico, roupas e acessórios — tudo 100% privado.',
+      'Clique em "Meu Avatar" (ou no espelho à direita) para escolher corte de cabelo, barba, rosto, altura, porte físico, roupas e acessórios — as mudanças aparecem para os amigos.',
     selector: '[data-hall-open-avatar]',
     preferredSide: 'bottom',
   },
@@ -65,11 +65,10 @@ export const HALL_TOUR_STEPS: readonly HallTourStep[] = Object.freeze([
     preferredSide: 'bottom',
   },
   {
-    id: 'games-room',
-    title: 'Sala de Jogos Multiplayer',
-    description:
-      'Clique aqui ou atravesse pela porta à direita para entrar na Sala de Jogos. Chegue perto de qualquer mesa e aperte E para jogar mantendo a call ativa!',
-    selector: '[data-hall-switch-room]',
+    id: 'games',
+    title: 'Biblioteca de jogos',
+    description: 'Abra a biblioteca direto pelo botão Jogos. Sua chamada continua ativa.',
+    selector: '[data-hall-games]',
     preferredSide: 'bottom',
   },
 ]);

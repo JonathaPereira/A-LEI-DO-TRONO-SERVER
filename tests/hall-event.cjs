@@ -35,37 +35,44 @@ test('adaptive table tiers expand 4 -> 6 -> 8 -> 10 and preserve seated rows cle
   assert.deepEqual(remappedTo4, { 0: 'a', 1: 'b', 2: 'c', 3: 'd' });
 });
 
-test('proximity zone and 2-room doorway collision allow crossing archway but block divider wall', async () => {
+test('one hall with two adaptive tables and a walkable aisle', async () => {
   const {
-    DIVIDER_X,
-    DOOR_TOP,
-    DOOR_BOT,
-    MAIN_TABLE_DEFAULTS,
+    hallTables,
+    getMainSeatGeometry,
     isInsideMainTableZone,
     clampHallPosition,
+    TABLE_TIER_SPEC,
+    WORLD_W,
+    VIEW_W,
   } = await loadModel();
+  assert.equal(WORLD_W, VIEW_W);
+  assert.ok(clampHallPosition(1100, 420, 1500, 420, 286).x < VIEW_W);
+  for (const tier of [4, 6, 8, 10]) {
+    const width = TABLE_TIER_SPEC[tier].w;
+    const [big, small] = hallTables(width);
+    assert.ok(big.width > small.width);
+    const aisle = (big.x + big.width / 2 + small.x - small.width / 2) / 2;
+    assert.equal(isInsideMainTableZone(aisle, 465, width), false);
+    for (let i = 0; i < tier; i++) {
+      const seat = getMainSeatGeometry(i, tier);
+      assert.ok(isInsideMainTableZone(seat.x, seat.approachY, width));
+    }
+  }
+});
 
-  // Center of table zone counts as inside
-  assert.equal(
-    isInsideMainTableZone(MAIN_TABLE_DEFAULTS.cx, MAIN_TABLE_DEFAULTS.cy + 85, 286),
-    true,
+test('local daylight boundaries and custom equipment survive presence validation', async () => {
+  const { hallDaylight, sanitizeHallStatePayload } = await loadModel();
+  assert.deepEqual(
+    [5, 6, 16, 17, 23].map((h) => hallDaylight(h)),
+    [false, true, true, false, false],
   );
-  // Entrance near bottom wall is outside
-  assert.equal(isInsideMainTableZone(650, 670, 286), false);
-
-  // Walking across divider INSIDE the doorway archway succeeds
-  const throughDoor = clampHallPosition(
-    DIVIDER_X - 30,
-    (DOOR_TOP + DOOR_BOT) / 2,
-    DIVIDER_X + 30,
-    (DOOR_TOP + DOOR_BOT) / 2,
-    286,
+  const avatar = { glassesColor: '#abcd12', headgearColor: '#112233', backColor: '#fed321' };
+  const clean = sanitizeHallStatePayload({ avatar }).avatar;
+  for (const key of Object.keys(avatar)) assert.equal(clean[key], avatar[key]);
+  assert.notEqual(
+    sanitizeHallStatePayload({ avatar: { glassesColor: 'bad' } }).avatar.glassesColor,
+    'bad',
   );
-  assert.ok(throughDoor.x > DIVIDER_X, 'should cross into Game Room through archway');
-
-  // Walking across divider ABOVE the archway is blocked by the stone wall
-  const blockedWall = clampHallPosition(DIVIDER_X - 30, 260, DIVIDER_X + 30, 260, 286);
-  assert.ok(blockedWall.x < DIVIDER_X, 'solid divider wall should block crossing outside archway');
 });
 
 test('hall avatar sanitizer clamps body height/build and rejects unknown options', async () => {
@@ -402,4 +409,43 @@ test('guided spotlight tour persists seen state and clamps card placement inside
   assert.ok(placed.left >= 16 && placed.left + 340 <= 1280 - 16);
   assert.ok(placed.top >= 16 && placed.top + 178 <= 720 - 16);
   assert.equal(placed.arrowSide, 'top');
+});
+
+test('Three.js courtier has articulated joints and supports every wearable from either side', async () => {
+  const { createCourtier } = await import(
+    pathToFileURL(path.resolve('src/lib/hall-event/avatar-3d.ts')).href
+  );
+  const m = await loadModel();
+  const pick = (arr, i) => arr[i % arr.length].id;
+  for (let i = 0; i < m.HAIR_STYLES.length; i++) {
+    const actor = createCourtier(
+      m.sanitizeHallAvatar({
+        hairStyle: pick(m.HAIR_STYLES, i),
+        headgear: pick(m.HEADGEAR_STYLES, i),
+        beard: pick(m.BEARD_STYLES, i),
+        glasses: pick(m.GLASSES_STYLES, i),
+        backItem: pick(m.BACK_ITEM_STYLES, i),
+        outfit: pick(m.OUTFIT_STYLES, i),
+      }),
+    );
+    const poses = () => {
+      actor.root.updateMatrixWorld(true);
+      const positions = [];
+      actor.root.traverse((node) => {
+        if (node.isMesh) {
+          assert.ok(node.layers.isEnabled(1), 'visible to the mirror camera');
+          assert.ok(node.matrixWorld.elements.every(Number.isFinite));
+          positions.push(node.matrixWorld.elements.slice());
+        }
+      });
+      return positions;
+    };
+    actor.pose(false, Math.PI / 2, false, false, false, 0);
+    const left = poses();
+    actor.pose(false, -Math.PI / 2, false, false, false, 1);
+    assert.notDeepEqual(left, poses());
+    actor.pose(true, null, false, false, false, 2);
+    assert.notDeepEqual(left, poses());
+    actor.dispose();
+  }
 });

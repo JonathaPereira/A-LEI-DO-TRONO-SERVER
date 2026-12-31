@@ -248,6 +248,7 @@
 }
 
 .bottomHint {
+  max-width: calc(50% - 280px);
   position: absolute;
   bottom: 14px;
   left: 12px;
@@ -259,6 +260,12 @@
   font-size: 11px;
   color: #96ac9c;
   pointer-events: none;
+}
+
+@media (max-width: 900px) {
+  .bottomHint {
+    display: none;
+  }
 }
 
 .interactPrompt {
@@ -745,6 +752,9 @@
   cursor: pointer;
 }
 
+.previewCol .optionBtn {
+  padding-inline: 4px;
+}
 .optionBtnActive {
   background: #1a3925;
   border-color: #e2c26b;
@@ -807,11 +817,6 @@
     0 0 0 9999px rgba(4, 8, 6, 0.78),
     0 0 28px rgba(245, 220, 139, 0.55);
   pointer-events: none;
-  transition:
-    left 0.28s ease,
-    top 0.28s ease,
-    width 0.28s ease,
-    height 0.28s ease;
 }
 
 .tourCard {
@@ -824,9 +829,6 @@
   border: 1.5px solid rgba(245, 220, 139, 0.72);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.88);
   color: #ebf2ed;
-  transition:
-    left 0.28s ease,
-    top 0.28s ease;
 }
 
 .tourArrow {
@@ -948,4 +950,60 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.gamesDialog {
+  color: #f7eed8;
+  background: #0b1713;
+  border: 1px solid #79623b;
+  border-radius: 18px;
+  width: min(1120px, 92vw);
+  max-height: 86vh;
+  padding: 20px;
+}
+.gamesDialog::backdrop {
+  background: #020805cc;
+}
+.sectionBox[hidden] {
+  display: none;
+}
+.categories {
+  position: sticky;
+  top: -18px;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  padding: 10px 0;
+  background: #0a130f;
+}
+.categories button {
+  flex: 1;
+  text-align: center;
+}
+.categories button[aria-pressed='true'] {
+  background: #234d37;
+  color: #f2dc9a;
+  border-color: #c4a465;
+}
+.tint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #15251c;
+  padding: 6px 12px;
+  color: #e9e0c6;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.tint input {
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  width: 58px;
+  height: 34px;
+}
+@media (max-width: 780px) {
+  .previewCol {
+    position: static;
+  }
 }

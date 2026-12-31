@@ -2,21 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  DIVIDER_X,
-  DOOR_BOT,
-  DOOR_TOP,
   HALL_INTERACTABLES,
+  hallDaylight,
+  hallTables,
   HALL_TV_SLOTS,
   MAIN_TABLE_DEFAULTS,
   TABLE_TIER_SPEC,
-  VIEW_W,
   WALL_Y,
   WORLD_H,
-  WORLD_W,
   clampHallPosition,
   defaultAvatarForId,
   getMainSeatGeometry,
-  getMainZoneBounds,
   isInsideMainTableZone,
   loadSavedHallAvatar,
   neededTableTier,
@@ -29,7 +25,7 @@ import {
   type TableTier,
 } from '../../lib/hall-event/model';
 import {
-  buildTwoRoomStaticCache,
+  buildHallStaticCache,
   computeHallTransform,
   drawHallScene,
   type HallParticle,
@@ -90,9 +86,11 @@ interface CameraBubbleOverlay {
 
 export function HallEventView({
   runtime,
+  catalog,
   onSwitchClassic,
 }: {
   runtime: ApplicationServices;
+  catalog: React.ReactNode;
   onSwitchClassic(): void;
 }) {
   const auth = useModel(runtime.TronoAuth);
@@ -115,6 +113,8 @@ export function HallEventView({
   }, [channels.channels]);
 
   const [avatar, setAvatar] = useState<HallAvatarConfig>(() => loadSavedHallAvatar(selfAccountId));
+  const gamesDialog = useRef<HTMLDialogElement>(null);
+  const [gamesOpen, setGamesOpen] = useState(false);
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [freeCamera, setFreeCamera] = useState(false);
@@ -122,7 +122,7 @@ export function HallEventView({
   const [drawer, setDrawer] = useState<'chat' | 'members' | null>(null);
   const [activeTvSlot, setActiveTvSlot] = useState<number | null>(null);
   const [nearby, setNearby] = useState<HallInteractable | null>(null);
-  const [inGameRoom, setInGameRoom] = useState(false);
+  const [poseRevision, setPoseRevision] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [hudTableTier, setHudTableTier] = useState<TableTier>(4);
   const [hudOccupants, setHudOccupants] = useState(0);
@@ -255,6 +255,7 @@ export function HallEventView({
     toastTimerRef.current = setTimeout(() => setToast(null), 3200);
   }, []);
 
+  const wasMoving = useRef(false);
   const broadcastHallState = useCallback(
     (force = false) => {
       const now = performance.now();
@@ -406,6 +407,7 @@ export function HallEventView({
       if (typeof m.accountId !== 'string' || m.accountId === latestRef.current.selfAccountId)
         return;
       const existing = remotesRef.current.get(m.clientId);
+      if (!existing || existing.seated !== (m.seated === true)) setPoseRevision((n) => n + 1);
       const avatarClean = sanitizeHallAvatar(m.avatar);
       if (existing) {
         existing.name = typeof m.name === 'string' ? m.name : existing.name;
@@ -439,6 +441,10 @@ export function HallEventView({
 
     const unsubscribe = runtime.TronoNetwork.onMessage((message) => {
       if (message.type === 'hall-snapshot' && Array.isArray(message.members)) {
+        const live = new Set(message.members.map((m) => m?.clientId));
+        for (const id of remotesRef.current.keys())
+          if (!live.has(id)) remotesRef.current.delete(id);
+        setPoseRevision((n) => n + 1);
         for (const m of message.members) applyMember(m);
       } else if (message.type === 'hall-update') {
         applyMember(message.member);
@@ -447,6 +453,7 @@ export function HallEventView({
         if (removed) {
           releaseEntitySeat(removed.accountId);
           remotesRef.current.delete(message.clientId);
+          setPoseRevision((n) => n + 1);
         }
       }
     });
@@ -497,6 +504,9 @@ export function HallEventView({
 
   // Reconcile seats for remote voice participants (both live callStage AND community voice presence before joining!)
   useEffect(() => {
+    const peers = new Map(
+      Array.from(remotesRef.current.values(), (peer) => [peer.accountId, peer]),
+    );
     const activeVoiceKeys = new Set<string>();
     const p = playerRef.current;
     if (p.seatIdx !== null || (callStage.joined && !walkingInCallRef.current)) {
@@ -506,15 +516,27 @@ export function HallEventView({
     for (const participant of callStage.participants) {
       if (participant.self) continue;
       const key = participant.accountId || participant.id;
+      if (peers.get(key)?.seated === false) continue;
       activeVoiceKeys.add(key);
-      assignEntitySeat(key, MAIN_TABLE_DEFAULTS.cx, MAIN_TABLE_DEFAULTS.cy + 110);
+      const remote = peers.get(key);
+      assignEntitySeat(
+        key,
+        remote?.targetX ?? MAIN_TABLE_DEFAULTS.cx,
+        remote?.targetY ?? MAIN_TABLE_DEFAULTS.cy + 110,
+      );
     }
 
     // Show who is already seated at the table even before the local user enters the voice room!
     for (const member of voicePresenceRoster) {
       if (member.id === selfAccountId) continue;
+      if (peers.get(member.id)?.seated === false) continue;
       activeVoiceKeys.add(member.id);
-      assignEntitySeat(member.id, MAIN_TABLE_DEFAULTS.cx, MAIN_TABLE_DEFAULTS.cy + 110);
+      const remote = peers.get(member.id);
+      assignEntitySeat(
+        member.id,
+        remote?.targetX ?? MAIN_TABLE_DEFAULTS.cx,
+        remote?.targetY ?? MAIN_TABLE_DEFAULTS.cy + 110,
+      );
     }
 
     // Release seats of anyone no longer in voice (and not self currently walking to sit)
@@ -535,6 +557,7 @@ export function HallEventView({
     setHudTableTier(tbl.tier);
     setHudOccupants(Object.keys(tbl.seats).length);
   }, [
+    poseRevision,
     callStage.participants,
     callStage.joined,
     voicePresenceRoster,
@@ -558,8 +581,6 @@ export function HallEventView({
         runtime.TronoCallSettings.open('audio');
       } else if (obj.kind === 'chat') {
         setDrawer('chat');
-      } else if (obj.kind === 'game' && obj.gameDestination) {
-        void runtime.TronoGameLibrary.open(obj.gameDestination);
       }
     },
     [runtime],
@@ -582,13 +603,6 @@ export function HallEventView({
     [runtime, showToast],
   );
 
-  const walkToOtherRoom = useCallback(() => {
-    const p = playerRef.current;
-    // Moving to the Games Room keeps the user in the voice call! Only the "Levantar" button leaves the call.
-    if (p.state === 'seated') standUpSelf(false);
-    p.targetPoint = p.x < DIVIDER_X ? { x: 1410, y: 440 } : { x: 1080, y: 440 };
-  }, [standUpSelf]);
-
   // Keyboard navigation (WASD / Arrows / E to interact / Escape — NO Push-to-Talk override!)
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -599,7 +613,7 @@ export function HallEventView({
           target.tagName === 'TEXTAREA' ||
           target.isContentEditable ||
           target.getAttribute('contenteditable') === 'true');
-      if (isInput || avatarModalOpen) return;
+      if (isInput || avatarModalOpen || gamesDialog.current?.open || tourOpen) return;
 
       keysRef.current[event.code] = true;
       if (event.code === 'KeyE' && nearby) {
@@ -624,10 +638,10 @@ export function HallEventView({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [avatarModalOpen, nearby, drawer, activateInteractable]);
+  }, [avatarModalOpen, tourOpen, nearby, drawer, activateInteractable]);
 
   // Main lightweight adaptive loop (0 FPS hidden/background, ~6 FPS idle, 30 FPS active!)
-  // Uses Hybrid HD-2D (Three.js PBR + 2.5D HD avatars) with automatic Canvas 2D fallback.
+  // Three.js room and articulated characters, with a compatibility path for software WebGL.
   useEffect(() => {
     const mountCanvas = canvasRef.current;
     if (mountCanvas && !hybridEngineRef.current) {
@@ -636,7 +650,7 @@ export function HallEventView({
         hybridEngineRef.current = hybrid;
         setEngineMode('hybrid-3d');
       } else {
-        if (!roomCacheRef.current) roomCacheRef.current = buildTwoRoomStaticCache();
+        if (!roomCacheRef.current) roomCacheRef.current = buildHallStaticCache();
         setEngineMode('canvas-2d');
       }
     }
@@ -668,11 +682,6 @@ export function HallEventView({
       tbl.currentW += (tbl.targetW - tbl.currentW) * Math.min(1, dt * 6.5);
       if (tbl.expandFlash > 0) tbl.expandFlash = Math.max(0, tbl.expandFlash - dt * 1.1);
 
-      // Smooth camera glide between Room 1 & Room 2
-      const targetCamX = p.x > DIVIDER_X - 40 ? WORLD_W - VIEW_W : 0;
-      const camDelta = Math.abs(targetCamX - cameraXRef.current);
-      cameraXRef.current += (targetCamX - cameraXRef.current) * Math.min(1, dt * 5.2);
-
       // Embers & New Year fireworks
       for (const e of embersRef.current) {
         e.y -= e.vy * dt;
@@ -685,7 +694,7 @@ export function HallEventView({
         }
       }
       fireworkCooldownRef.current -= dt;
-      if (fireworkCooldownRef.current <= 0) {
+      if (fireworkCooldownRef.current <= 0 && !hallDaylight(new Date().getHours())) {
         fireworkCooldownRef.current = 4.6 + Math.random() * 3.5;
         const wx = Math.random() > 0.5 ? 360 : 940;
         const color = Math.random() > 0.45 ? '#fde047' : '#4ade80';
@@ -749,27 +758,11 @@ export function HallEventView({
           p.walkPhase += dt * 11;
           selfMoved = true;
         } else if (p.targetPoint) {
-          let destX = p.targetPoint.x;
-          let destY = p.targetPoint.y;
-          const tableRightClearX = MAIN_TABLE_DEFAULTS.cx + tbl.currentW / 2 + 86;
-          const crosses =
-            (p.x < DIVIDER_X - 24 && destX > DIVIDER_X + 24) ||
-            (p.x > DIVIDER_X + 24 && destX < DIVIDER_X - 24);
-          if (crosses && p.x < tableRightClearX - 12 && destX > DIVIDER_X) {
-            // Walk cleanly clear of the wooden table before cutting toward the doorway
-            destX = tableRightClearX;
-            destY =
-              p.y >= MAIN_TABLE_DEFAULTS.cy
-                ? MAIN_TABLE_DEFAULTS.cy + 135
-                : MAIN_TABLE_DEFAULTS.cy - 115;
-          } else if (crosses && (p.y < DOOR_TOP + 22 || p.y > DOOR_BOT - 22)) {
-            destX = DIVIDER_X;
-            destY = (DOOR_TOP + DOOR_BOT) / 2;
-          }
+          const { x: destX, y: destY } = p.targetPoint;
           const tdx = destX - p.x;
           const tdy = destY - p.y;
           const dist = Math.hypot(tdx, tdy);
-          if (dist < 10 && destX === p.targetPoint.x && destY === p.targetPoint.y) {
+          if (dist < 10) {
             p.targetPoint = null;
           } else if (dist > 0.5) {
             const step = Math.min(dist, speed * dt);
@@ -808,14 +801,19 @@ export function HallEventView({
         // Entering main wooden table proximity zone -> connect real voice call & pull chair!
         // Skip auto-seating if user explicitly clicked a destination outside the table zone.
         const walkingOutOfTable =
-          p.targetPoint !== null &&
-          !isInsideMainTableZone(p.targetPoint.x, p.targetPoint.y, tbl.currentW);
+          (walkingInCallRef.current && !p.targetPoint) ||
+          (p.targetPoint !== null &&
+            !isInsideMainTableZone(p.targetPoint.x, p.targetPoint.y, tbl.currentW));
         if (
           !walkingOutOfTable &&
           p.leaveCooldown <= 0 &&
           isInsideMainTableZone(p.x, p.y, tbl.currentW)
         ) {
-          const seat = assignEntitySeat(snap.selfAccountId, p.x, p.y);
+          const seat = assignEntitySeat(
+            snap.selfAccountId,
+            p.targetPoint?.x ?? p.x,
+            p.targetPoint?.y ?? p.y,
+          );
           if (seat !== null) {
             walkingInCallRef.current = false;
             p.seatIdx = seat;
@@ -856,8 +854,10 @@ export function HallEventView({
         let destX = g.x;
         let destY = g.approachY;
         if (g.isBack && p.y > MAIN_TABLE_DEFAULTS.cy + 10) {
-          const s = p.x >= MAIN_TABLE_DEFAULTS.cx ? 1 : -1;
-          destX = MAIN_TABLE_DEFAULTS.cx + s * (tbl.currentW / 2 + 72);
+          const table =
+            hallTables(tbl.currentW).find((t) => Math.abs(g.x - t.x) < t.width / 2) ??
+            hallTables(tbl.currentW)[0];
+          destX = table.x + (p.x >= table.x ? 1 : -1) * (table.width / 2 + 40);
           destY = MAIN_TABLE_DEFAULTS.cy - 28;
         }
         const dx = destX - p.x;
@@ -928,13 +928,17 @@ export function HallEventView({
         }
       }
 
-      if (selfMoved) broadcastHallState(false);
+      if (selfMoved || wasMoving.current) broadcastHallState(!selfMoved);
+      wasMoving.current = selfMoved;
 
       // Interpolate remote hall peers
       let anyRemoteMoving = false;
       for (const rem of remotesRef.current.values()) {
         const dist = Math.hypot(rem.targetX - rem.x, rem.targetY - rem.y);
-        if (dist > 1.5) {
+        if (dist <= 1.5) {
+          rem.x = rem.targetX;
+          rem.y = rem.targetY;
+        } else {
           rem.x += (rem.targetX - rem.x) * Math.min(1, dt * 10);
           rem.y += (rem.targetY - rem.y) * Math.min(1, dt * 10);
           rem.walkPhase += dt * 11;
@@ -985,7 +989,7 @@ export function HallEventView({
         const voicePeer = voiceByAccount.get(rem.accountId);
         const presencePeer = presenceByAccount.get(rem.accountId);
         const seatEntry = Object.entries(tbl.seats).find(([, v]) => v === rem.accountId);
-        const seatIdx = seatEntry ? Number(seatEntry[0]) : null;
+        const seatIdx = rem.seated && seatEntry ? Number(seatEntry[0]) : null;
         let rx = rem.x;
         let ry = rem.y;
         let fx = rem.facingX;
@@ -1091,7 +1095,6 @@ export function HallEventView({
         anySpeaking ||
         anySleeping ||
         widthDelta > 0.5 ||
-        camDelta > 0.5 ||
         Boolean(clickRippleRef.current) ||
         fireworksRef.current.length > 0;
 
@@ -1155,7 +1158,9 @@ export function HallEventView({
             // Sync lightweight React UI states every ~150ms
             if (ts - lastUiSyncTs > 150) {
               lastUiSyncTs = ts;
-              setInGameRoom(p.x >= DIVIDER_X);
+              canvas.dataset.walkingPeers = String(
+                renderChars.filter((c) => !c.isSelf && c.walking).length,
+              );
               let foundNearby: HallInteractable | null = null;
               if (p.state === 'free') {
                 for (const obj of HALL_INTERACTABLES) {
@@ -1308,7 +1313,7 @@ export function HallEventView({
         }
       }
 
-      // 2. Clicked directly on an interactive station or multiplayer game table?
+      // 2. Clicked directly on an interactive station?
       for (const obj of HALL_INTERACTABLES) {
         if (Math.hypot(pt.x - obj.x, pt.y - obj.y) < 64) {
           activateInteractable(obj);
@@ -1321,8 +1326,12 @@ export function HallEventView({
 
     const p = playerRef.current;
     if (p.state === 'seated') {
-      const z = getMainZoneBounds(tableRef.current.currentW);
-      if (!(pt.x > z.left && pt.x < z.right && pt.y > z.top && pt.y < z.bottom)) {
+      const otherTable = hallTables(tableRef.current.currentW).some(
+        (table) =>
+          Math.abs(pt.x - table.x) < table.width / 2 + 40 &&
+          Math.abs(p.x - table.x) > table.width / 2 + 40,
+      );
+      if (otherTable || !isInsideMainTableZone(pt.x, pt.y, tableRef.current.currentW)) {
         // Walking away from the table keeps the user in the call; only the "Levantar" button disconnects.
         standUpSelf(false);
         p.targetPoint = { x: pt.x, y: pt.y };
@@ -1364,7 +1373,7 @@ export function HallEventView({
       aria-label="Salão Medieval 2027"
       data-hall-event-root="true"
       data-hall-engine={engineMode}
-      data-hall-room={inGameRoom ? 'games' : 'main'}
+      data-hall-room="main"
       data-hall-seated={String(selfSeatedUi)}
       data-hall-in-call={String(callStage.joined)}
       data-hall-table-tier={String(hudTableTier)}
@@ -1373,6 +1382,7 @@ export function HallEventView({
       data-hall-live-screens={String(callStage.screens.length)}
     >
       <canvas
+        key={engineMode}
         ref={canvasRef}
         className={styles.canvas}
         data-hall-canvas
@@ -1384,6 +1394,21 @@ export function HallEventView({
         onClick={handleCanvasClick}
       />
 
+      <dialog
+        aria-label="Biblioteca de jogos"
+        className={styles.gamesDialog}
+        ref={gamesDialog}
+        onClose={() => setGamesOpen(false)}
+      >
+        <button
+          className={styles.roomSwitchBtn}
+          type="button"
+          onClick={() => gamesDialog.current?.close()}
+        >
+          Voltar ao Salão
+        </button>
+        {gamesOpen && catalog}
+      </dialog>
       {/* Real Gather-style live camera bubbles over seated participants */}
       <div className={styles.cameraBubblesLayer}>
         {cameraBubbles.map((bubble) => (
@@ -1409,9 +1434,7 @@ export function HallEventView({
           <div className={styles.brandCrest}>M&amp;N</div>
           <div className={styles.brandText}>
             <div className={styles.brandRow}>
-              <span className={styles.brandTitle}>
-                {inGameRoom ? 'Sala de Jogos Multiplayer · M&N' : 'Salão Principal · Memes & Nerds'}
-              </span>
+              <span className={styles.brandTitle}>Salão da Corte · Feliz Ano Novo</span>
               <span className={styles.eventTag}>Feliz 2027</span>
             </div>
             <div className={styles.statusSubline}>
@@ -1419,7 +1442,7 @@ export function HallEventView({
                 ? `Em call na Mesa Geral (${hudOccupants}/${hudTableTier} lugares) · Use "Levantar" p/ sair`
                 : tablePreviewNames.length > 0
                   ? `Na mesa agora: ${tablePreviewNames.slice(0, 3).join(', ')}${tablePreviewNames.length > 3 ? ` +${tablePreviewNames.length - 3}` : ''}`
-                  : 'Sente-se à mesa p/ entrar na voz · Atravesse p/ Jogos'}
+                  : 'Sente-se em uma das mesas para entrar na voz'}
             </div>
           </div>
         </div>
@@ -1452,10 +1475,14 @@ export function HallEventView({
           <button
             type="button"
             className={styles.roomSwitchBtn}
-            data-hall-switch-room
-            onClick={walkToOtherRoom}
+            data-hall-games
+            onClick={() => {
+              keysRef.current = {};
+              setGamesOpen(true);
+              gamesDialog.current?.showModal();
+            }}
           >
-            {inGameRoom ? '← Voltar ao Salão Principal' : 'Ir p/ Sala de Jogos →'}
+            Jogos
           </button>
           {engineMode === 'hybrid-3d' && (
             <button
@@ -1463,9 +1490,9 @@ export function HallEventView({
               className={styles.roomSwitchBtn}
               data-hall-camera-toggle
               onClick={() => setFreeCamera((prev) => !prev)}
-              title="Alternar entre câmera fixa 2.5D e câmera livre 360°"
+              title="Alternar entre câmera fixa 3D e câmera livre 360°"
             >
-              {freeCamera ? 'Câmera: 360° Livre' : 'Câmera: 2.5D HD'}
+              {freeCamera ? 'Câmera: 360° Livre' : 'Câmera: 3D'}
             </button>
           )}
         </div>
@@ -1510,7 +1537,10 @@ export function HallEventView({
           className={styles.topBtn}
           data-hall-open-tour
           title="Ver tour guiado das novidades"
-          onClick={() => setTourOpen(true)}
+          onClick={() => {
+            setFreeCamera(false);
+            setTourOpen(true);
+          }}
         >
           ? Tour
         </button>
@@ -1697,6 +1727,7 @@ export function HallEventView({
       {/* HUMANIZED AVATAR CUSTOMIZER */}
       <HallAvatarCustomizer
         open={avatarModalOpen}
+        useThree={engineMode === 'hybrid-3d'}
         value={avatar}
         userName={selfName}
         onChange={handleAvatarChange}
@@ -1708,6 +1739,7 @@ export function HallEventView({
         open={tourOpen}
         canvasRef={canvasRef}
         cameraXRef={cameraXRef}
+        engineRef={hybridEngineRef}
         onClose={() => setTourOpen(false)}
       />
     </section>

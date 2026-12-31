@@ -1093,6 +1093,7 @@ export function ApplicationShell({
               }
             >
               <HallEventView
+                catalog={<Catalog runtime={runtime} />}
                 runtime={runtime}
                 onSwitchClassic={() => {
                   if (screen !== 'chatOnlyScreen') runtime.TronoPortal.showOnly('chatOnlyScreen');

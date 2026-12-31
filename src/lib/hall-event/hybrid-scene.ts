@@ -2,9 +2,8 @@
  * Hybrid HD-2D Engine for the Medieval Hall:
  * - Three.js PBR 3D environment using real CC0 Poly Haven GLTF models & PBR textures
  *   (wood floor, stone wall, banquet table, carved chairs, lanterns, kite shields)
- *   + animated fireplace light, steampunk workbench gears, 3 live clickable TVs and Games Room.
- * - 2.5D HD humanized avatars rendered onto crisp billboard CanvasTextures (100% consistent
- *   front & back across all 20 hairstyles, 9 outfits, 10 headgear, 8 back items, voice/AFK ZZZ).
+ *   + animated fireplace light, steampunk workbench gears, 3 live clickable TVs and two adaptive tables.
+ * - Articulated Three.js characters with world-space nametags.
  * - Zero-FPS pause when the app is hidden or in background (playing games).
  * - Clean dispose() releasing GPU/WebGL resources on unmount or mode switch.
  */
@@ -33,6 +32,8 @@ import {
   PCFSoftShadowMap,
   PMREMGenerator,
   PerspectiveCamera,
+  OrthographicCamera,
+  WebGLRenderTarget,
   Plane,
   PlaneGeometry,
   PointLight,
@@ -43,22 +44,23 @@ import {
   Scene,
   SphereGeometry,
   TextureLoader,
-  TorusGeometry,
+  Texture,
   Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { createCourtier } from './avatar-3d';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
-  DIVIDER_X,
-  HALL_INTERACTABLES,
+  hallTables,
+  hallDaylight,
   MAIN_TABLE_DEFAULTS,
   getMainSeatGeometry,
   type TableTier,
 } from './model';
 import {
-  drawHumanizedCharacter,
+  paintView,
   roundRectPath,
   type HallSceneFrame,
   type RenderableCharacter,
@@ -82,11 +84,12 @@ export function world3DTo2D(x: number, z: number): { x: number; y: number } {
   };
 }
 
-interface AvatarSpriteEntry {
+interface AvatarEntry {
   readonly group: Group;
   readonly plane: Mesh;
   readonly ring: Mesh;
-  readonly canvas: HTMLCanvasElement;
+  actor: ReturnType<typeof createCourtier>;
+  appearance: string;
   readonly ctx: CanvasRenderingContext2D;
   readonly texture: CanvasTexture;
   lastKey: string;
@@ -112,6 +115,7 @@ export interface HybridHallEngine {
     viewW: number,
     viewH: number,
   ): { x: number; y: number } | null;
+  spotlight(id: string): { left: number; top: number; width: number; height: number } | null;
   dispose(): void;
 }
 
@@ -189,19 +193,23 @@ function makeBannerTexture(): CanvasTexture {
     g.lineWidth = 8;
     g.strokeRect(8, 8, 112, 232);
     g.fillStyle = '#f5dc8b';
-    g.font = '800 32px Georgia, serif';
     g.textAlign = 'center';
-    g.fillText('M&N', 64, 118);
-    g.font = '700 13px Inter, sans-serif';
-    g.fillStyle = '#a7f3d0';
-    g.fillText('CORTE 2027', 64, 152);
+    g.font = 'bold 25px Georgia';
+    g.fillText('FELIZ', 64, 86);
+    g.fillText('ANO', 64, 114);
+    g.fillText('NOVO', 64, 142);
+    g.font = 'bold 36px Georgia';
+    g.fillText('2027', 64, 193);
+    g.font = '28px serif';
+    g.fillText('✦', 64, 50);
+    g.fillText('◆', 64, 226);
   }
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
   return tex;
 }
 
-function makeGameLabelTexture(title: string, sub: string): CanvasTexture {
+function makePlaque(title: string, sub: string): CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 96;
@@ -252,56 +260,15 @@ function drawTvCanvas(ctx: CanvasRenderingContext2D, tv: RenderableTvSlot, hover
   ctx.fillText(live ? 'Clique para assistir' : 'Transmita sua tela na mesa', 20, 104);
 }
 
-function drawHybridAvatarCanvas(
-  ctx: CanvasRenderingContext2D,
-  ch: RenderableCharacter,
-  perSide: number,
-  time: number,
-): void {
-  ctx.clearRect(0, 0, 256, 360);
-  const isDeafened = Boolean(ch.deafened);
-  const isAfk = Boolean(ch.afk);
-  const isSleeping = isDeafened || isAfk;
-  const isSpeaking = ch.speaking && !ch.muted && !isDeafened;
-  const isBackSeat = ch.seatIdx !== null && ch.seatIdx < perSide;
-  const facingBack = ch.seated ? !isBackSeat : ch.facingY < -0.45;
-  const dropY = isSleeping && !ch.walking ? 8 : 0;
-
-  drawHumanizedCharacter(ctx, 128, 324 + dropY, ch.avatar, 2.25, {
-    facingX: ch.facingX,
-    speaking: isSpeaking,
-    walking: ch.walking,
-    walkPhase: ch.walkPhase,
-    seated: ch.seated,
-    facingBack,
-    blinkClosed: ch.blinkClosed || isSleeping,
-    time,
-  });
-
-  // Floating ZZZ when deafened or AFK
-  if (isSleeping) {
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (let i = 0; i < 3; i++) {
-      const phase = (time * 0.6 + i * 0.33) % 1;
-      const zx = 166 + i * 12 + Math.sin(time * 2.2 + i) * 5;
-      const zy = 104 - phase * 42 - i * 8;
-      const alpha = Math.sin(phase * Math.PI) * 0.95;
-      ctx.font = `800 ${18 + i * 5}px Inter, system-ui, sans-serif`;
-      ctx.fillStyle = `rgba(196, 181, 253, ${alpha.toFixed(2)})`;
-      ctx.strokeStyle = `rgba(15, 23, 42, ${(alpha * 0.9).toFixed(2)})`;
-      ctx.lineWidth = 4;
-      const glyph = i === 0 ? 'z' : 'Z';
-      ctx.strokeText(glyph, zx, zy);
-      ctx.fillText(glyph, zx, zy);
-    }
-    ctx.restore();
-  }
-
+function drawLabel(ctx: CanvasRenderingContext2D, ch: RenderableCharacter) {
+  ctx.clearRect(0, 0, 256, 52);
+  const isDeafened = Boolean(ch.deafened),
+    isAfk = Boolean(ch.afk),
+    isSleeping = isAfk,
+    isSpeaking = ch.speaking && !ch.muted && !isDeafened;
   // Name pill + clear mute/deafen icons above head
-  const headTopY = 58 + dropY;
-  const label = ch.isSelf ? `${ch.name} (Você)` : ch.name;
+  const headTopY = 26;
+  const label = (ch.isSelf ? ch.name + ' (Você)' : ch.name) + (isAfk ? ' · zZ' : '');
   ctx.font = '700 17px Inter, system-ui, sans-serif';
   const textW = ctx.measureText(label).width;
   const badgeExtra = (ch.muted ? 26 : 0) + (isDeafened ? 26 : 0);
@@ -328,7 +295,7 @@ function drawHybridAvatarCanvas(
   ctx.fillStyle = isSpeaking ? '#ecfdf5' : isSleeping ? '#ddd6fe' : '#edf4ee';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, 128 - badgeExtra / 2, headTopY - 1);
+  ctx.fillText(label, 128 - badgeExtra / 2, headTopY - 1, pillW - badgeExtra - 16);
 
   let bx = 128 + pillW / 2 - 16 - (isDeafened && ch.muted ? 26 : 0);
   if (ch.muted) {
@@ -454,11 +421,6 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
   fireLight.position.set(0, 1.5, -4.5);
   scene.add(fireLight);
 
-  const gamesLight = new PointLight(0x4ade80, 3.4, 18, 1.4);
-  gamesLight.position.set(17.5, 5.2, 0);
-  scene.add(gamesLight);
-
-  // PBR Textures from public/hall-3d/tex/
   const texLoader = new TextureLoader();
   const loadPbr = (url: string, repX: number, repY: number, srgb: boolean) => {
     const tex = texLoader.load(url);
@@ -469,62 +431,41 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
   };
 
   const floorMat = new MeshStandardMaterial({
-    map: loadPbr('./hall-3d/tex/floor_Diffuse.jpg', 7, 3.2, true),
-    normalMap: loadPbr('./hall-3d/tex/floor_nor_gl.jpg', 7, 3.2, false),
-    roughnessMap: loadPbr('./hall-3d/tex/floor_Rough.jpg', 7, 3.2, false),
+    map: loadPbr('./hall-3d/tex/floor_Diffuse.jpg', 4, 5, true),
+    normalMap: loadPbr('./hall-3d/tex/floor_nor_gl.jpg', 4, 5, false),
+    roughnessMap: loadPbr('./hall-3d/tex/floor_Rough.jpg', 4, 5, false),
     roughness: 0.82,
     metalness: 0.05,
   });
-  const floor = new Mesh(new BoxGeometry(38, 0.4, 14), floorMat);
-  floor.position.set(8.8, -0.2, 0);
+  const floor = new Mesh(new BoxGeometry(20, 0.4, 22), floorMat);
+  floor.position.set(0, -0.2, 4);
   floor.receiveShadow = true;
   scene.add(floor);
 
   const wallMat = new MeshStandardMaterial({
-    map: loadPbr('./hall-3d/tex/wall_Diffuse.jpg', 7, 1.6, true),
-    normalMap: loadPbr('./hall-3d/tex/wall_nor_gl.jpg', 7, 1.6, false),
-    roughnessMap: loadPbr('./hall-3d/tex/wall_Rough.jpg', 7, 1.6, false),
+    map: loadPbr('./hall-3d/tex/wall_Diffuse.jpg', 3.8, 2.6, true),
+    normalMap: loadPbr('./hall-3d/tex/wall_nor_gl.jpg', 3.8, 2.6, false),
+    roughnessMap: loadPbr('./hall-3d/tex/wall_Rough.jpg', 3.8, 2.6, false),
     roughness: 0.9,
   });
-  const backWall = new Mesh(new BoxGeometry(38, 6.4, 0.6), wallMat);
-  backWall.position.set(8.8, 3.2, -6.5);
+  const backWall = new Mesh(new BoxGeometry(20, 10, 0.6), wallMat);
+  backWall.position.set(0, 5, -6.5);
   backWall.receiveShadow = true;
   scene.add(backWall);
 
-  const leftWall = new Mesh(new BoxGeometry(0.6, 6.4, 14), wallMat);
-  leftWall.position.set(-9.7, 3.2, 0);
+  const leftWall = new Mesh(new BoxGeometry(0.6, 10, 22), wallMat);
+  leftWall.position.set(-9.7, 5, 4);
   leftWall.receiveShadow = true;
   scene.add(leftWall);
 
-  const divX3d = world2DTo3D(DIVIDER_X, 465).x;
-  // Reinforced stone divider wall with proper non-stretched PBR brick tiling, heavy pillars & oak archway
-  const divWallMat = new MeshStandardMaterial({
-    map: loadPbr('./hall-3d/tex/wall_Diffuse.jpg', 1.6, 1.8, true),
-    normalMap: loadPbr('./hall-3d/tex/wall_nor_gl.jpg', 1.6, 1.8, false),
-    roughnessMap: loadPbr('./hall-3d/tex/wall_Rough.jpg', 1.6, 1.8, false),
-    roughness: 0.9,
-  });
+  const rightWall = leftWall.clone();
+  rightWall.position.x = 9.7;
+  scene.add(rightWall);
   const trimStoneMat = new MeshStandardMaterial({
     color: 0x3b3530,
     roughness: 0.88,
     metalness: 0.06,
   });
-  const divBack = new Mesh(new BoxGeometry(0.9, 6.4, 5.1), divWallMat);
-  divBack.position.set(divX3d, 3.2, -4.05);
-  divBack.castShadow = true;
-  divBack.receiveShadow = true;
-  scene.add(divBack);
-  const divFront = new Mesh(new BoxGeometry(0.9, 6.4, 4.7), divWallMat);
-  divFront.position.set(divX3d, 3.2, 4.45);
-  divFront.castShadow = true;
-  divFront.receiveShadow = true;
-  scene.add(divFront);
-  const divTop = new Mesh(new BoxGeometry(0.95, 2.3, 4.1), divWallMat);
-  divTop.position.set(divX3d, 5.25, 0.3);
-  divTop.castShadow = true;
-  scene.add(divTop);
-
-  // Heavy stone doorway pillars & oak header beam framing the passage to the Games Room
   const darkWoodMat = new MeshStandardMaterial({
     color: 0x3b2415,
     roughness: 0.62,
@@ -548,28 +489,13 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
     metalness: 0.82,
   });
 
-  for (const pz of [-1.55, 2.15]) {
-    const pillar = new Mesh(new BoxGeometry(1.15, 4.25, 0.65), trimStoneMat);
-    pillar.position.set(divX3d, 2.12, pz);
-    pillar.castShadow = true;
-    pillar.receiveShadow = true;
-    scene.add(pillar);
-    const cap = new Mesh(new BoxGeometry(1.3, 0.24, 0.78), darkWoodMat);
-    cap.position.set(divX3d, 4.12, pz);
-    scene.add(cap);
-  }
-  const archBeam = new Mesh(new BoxGeometry(1.22, 0.34, 4.45), darkWoodMat);
-  archBeam.position.set(divX3d, 4.22, 0.3);
-  archBeam.castShadow = true;
-  scene.add(archBeam);
-
   // Rug under main table (Royal Purple & Gold tapestry)
   const rug = new Mesh(
-    new PlaneGeometry(11.2, 6.6),
+    new PlaneGeometry(14.4, 7.5),
     new MeshStandardMaterial({ map: makeRugTexture(), roughness: 0.94 }),
   );
   rug.rotation.x = -Math.PI / 2;
-  rug.position.set(0, 0.015, 0.15);
+  rug.position.set(0.75, 0.015, 0.15);
   rug.receiveShadow = true;
   scene.add(rug);
 
@@ -712,9 +638,8 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
     tvScreens.push({ id: spec.id, canvas: c, ctx, tex, lastKey: '' });
   }
 
-  // Interactive stations hitboxes (Settings Workbench, Chat Mural, Mirror, 6 Games Tables)
+  // Interactive workshop, noticeboard and mirror
   const interactableMeshes: Mesh[] = [];
-  const gears: Mesh[] = [];
 
   // Settings Steampunk Workbench (left wall — carved oak desk, tool backboard, brass gears)
   const settingsPos = world2DTo3D(145, 415);
@@ -728,21 +653,59 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
   const wbTop = new Mesh(new BoxGeometry(1.92, 0.12, 3.25), darkWoodMat);
   wbTop.position.set(settingsPos.x, 1.08, settingsPos.z);
   scene.add(wbTop);
-  const wbBoard = new Mesh(new BoxGeometry(0.16, 2.0, 2.95), darkWoodMat);
-  wbBoard.position.set(-9.28, 2.05, settingsPos.z);
-  scene.add(wbBoard);
-  for (const [gy, gz, gr] of [
-    [2.25, -0.55, 0.44],
-    [1.75, 0.25, 0.34],
-    [2.35, 0.85, 0.26],
-  ] as const) {
-    const g = new Mesh(new TorusGeometry(gr, 0.08, 10, 18), goldMat);
-    g.rotation.y = Math.PI / 2;
-    g.position.set(-9.12, gy, settingsPos.z + gz);
-    scene.add(g);
-    gears.push(g);
+  wbTop.userData.interactableId = 'settings';
+  interactableMeshes.push(wbTop);
+  const wbBoard = new Mesh(new BoxGeometry(2.12, 1.84, 0.15), darkWoodMat);
+  const workshop = new Group();
+  workshop.position.set(settingsPos.x, 1.14, settingsPos.z - 0.72);
+  workshop.rotation.y = 0.42;
+  scene.add(workshop);
+  wbBoard.position.y = 0.92;
+  workshop.add(wbBoard);
+  function tool(mesh: Mesh, x: number, y: number, z: number, angle = 0) {
+    mesh.position.set(x, y, z);
+    mesh.rotation.z = angle;
+    mesh.userData.interactableId = 'settings';
+    workshop.add(mesh);
+    interactableMeshes.push(mesh);
   }
-
+  tool(
+    new Mesh(
+      new PlaneGeometry(2.06, 0.7),
+      new MeshBasicMaterial({
+        map: makePlaque('Configurações', 'Áudio e vídeo · E'),
+        transparent: true,
+      }),
+    ),
+    0,
+    0.39,
+    0.1,
+  );
+  const cog = new Group();
+  cog.position.set(-0.44, 1.29, 0.17);
+  workshop.add(cog);
+  const wheel = new Mesh(new RingGeometry(0.135, 0.343, 32), goldMat);
+  cog.add(wheel);
+  const tooth = new BoxGeometry(0.123, 0.155, 0.08);
+  for (let i = 0; i < 12; i++) {
+    const a = (Math.PI * i) / 6,
+      m = new Mesh(tooth, goldMat);
+    m.rotation.z = a;
+    m.position.set(-Math.sin(a) * 0.363, Math.cos(a) * 0.363, 0);
+    cog.add(m);
+  }
+  wbBoard.userData.interactableId = 'settings';
+  interactableMeshes.push(wbBoard);
+  tool(new Mesh(new BoxGeometry(0.09, 0.84, 0.08), oakPbrMat), 0.47, 1.2, 0.17, -0.63);
+  tool(new Mesh(new BoxGeometry(0.46, 0.18, 0.13), goldMat), 0.69, 1.51, 0.17, -0.63);
+  tool(new Mesh(new BoxGeometry(0.055, 0.69, 0.07), goldMat), 0.4, 1.34, 0.28, 0.63);
+  tool(
+    new Mesh(new BoxGeometry(0.13, 0.39, 0.13), new MeshStandardMaterial({ color: 0xcd5130 })),
+    0.69,
+    0.96,
+    0.28,
+    0.63,
+  );
   // Chat Mural #Geral (upper-left — framed corkboard with pinned notes)
   const chatPos = world2DTo3D(185, 215);
   const muralFrame = new Mesh(new BoxGeometry(2.05, 1.48, 0.12), darkWoodMat);
@@ -781,66 +744,69 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
   mirrorFrame.userData = { interactableId: 'avatar' };
   mirrorGrp.add(mirrorFrame);
   interactableMeshes.push(mirrorFrame);
-  const mirrorGlass = new Mesh(
-    new PlaneGeometry(1.14, 2.24),
-    new MeshStandardMaterial({ color: 0xcbe8f0, roughness: 0.06, metalness: 0.94 }),
-  );
+  function surface() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 360;
+    const tex = new CanvasTexture(canvas);
+    tex.colorSpace = SRGBColorSpace;
+    tex.generateMipmaps = false;
+    tex.minFilter = LinearFilter;
+    return {
+      ctx: canvas.getContext('2d')!,
+      tex,
+      material: new MeshBasicMaterial({ map: tex, toneMapped: false }),
+    };
+  }
+  // Only the actual meshes of nearby characters and lights are visible to this camera.
+  const reflection = new WebGLRenderTarget(256, 360);
+  reflection.texture.repeat.x = -1;
+  reflection.texture.offset.x = 1;
+  const glass = new MeshBasicMaterial({ map: reflection.texture, toneMapped: false });
+  const mirrorCamera = new OrthographicCamera(-1.54, 1.54, 3, -0.9, 0.1, 4.45);
+  mirrorCamera.position.set(mirrorPos.x, 0, -6.12);
+  mirrorCamera.lookAt(mirrorPos.x, 0, 0);
+  mirrorCamera.layers.set(1);
+  scene.traverse((o) => {
+    if (o instanceof AmbientLight || o instanceof DirectionalLight || o instanceof HemisphereLight)
+      o.layers.enable(1);
+  });
+  const mirrorColor = new Color(0x426474);
+
+  const windows = [-1, 1].map((side) => {
+    const view = surface();
+    const pane = new Mesh(new PlaneGeometry(1.64, 2.28), view.material);
+    pane.position.set(side * 7.21, 4.15, -6.13);
+    scene.add(pane);
+    return { ...view, wx: side < 0 ? 360 : 940 };
+  });
+  let lastDay: boolean | undefined,
+    lastBurst = false,
+    hadReflection = true;
+  const mirrorGlass = new Mesh(new PlaneGeometry(1.28, 2.39), glass);
   mirrorGlass.position.set(0, 1.42, 0.09);
   mirrorGrp.add(mirrorGlass);
   const mirrorStand = new Mesh(new BoxGeometry(1.5, 0.16, 0.55), darkWoodMat);
   mirrorStand.position.y = 0.08;
   mirrorGrp.add(mirrorStand);
+  mirrorGrp.scale.set(1.58, 1.12, 1);
   scene.add(mirrorGrp);
 
-  // Games Room Tables (6 multiplayer games)
-  const gameColors = [0x1e5631, 0x7a1f3d, 0x1d4e89, 0x19647e, 0x6b2d75, 0x8c5319];
-  const gameInteractables = HALL_INTERACTABLES.filter((o) => o.kind === 'game');
-  const gameTableAnchors: Group[] = [];
-  gameInteractables.forEach((obj, idx) => {
-    const pos = world2DTo3D(obj.x, obj.y);
-    const grp = new Group();
-    grp.position.set(pos.x, 0, pos.z);
-    const base = new Mesh(new CylinderGeometry(1.15, 1.05, 0.98, 16), oakPbrMat);
-    base.position.y = 0.49;
-    base.castShadow = true;
-    base.userData = { interactableId: obj.id };
-    grp.add(base);
-    interactableMeshes.push(base);
-
-    const felt = new Mesh(
-      new CylinderGeometry(1.02, 1.02, 0.05, 16),
-      new MeshStandardMaterial({
-        color: gameColors[idx % gameColors.length],
-        roughness: 0.85,
-      }),
-    );
-    felt.position.y = 1.0;
-    felt.userData = { interactableId: obj.id };
-    grp.add(felt);
-    interactableMeshes.push(felt);
-
-    const sign = new Mesh(
-      new PlaneGeometry(2.1, 0.78),
-      new MeshBasicMaterial({
-        map: makeGameLabelTexture(obj.title, obj.subtitle),
-        transparent: true,
-      }),
-    );
-    sign.position.set(0, 1.75, 0);
-    grp.add(sign);
-    scene.add(grp);
-    gameTableAnchors.push(grp);
+  const tables = hallTables(286).map((t) => {
+    const holder = new Group();
+    holder.position.x = world2DTo3D(t.x, 465).x;
+    const slab = new Mesh(new BoxGeometry(1, 0.16, 1.9), oakPbrMat);
+    slab.position.y = 0.97;
+    holder.add(slab);
+    for (const x of [-0.42, 0.42])
+      for (const z of [-0.76, 0.76]) {
+        const leg = new Mesh(new BoxGeometry(0.065, 0.94, 0.18), darkWoodMat);
+        leg.position.set(x, 0.47, z);
+        holder.add(leg);
+      }
+    scene.add(holder);
+    return holder;
   });
-
-  // Main Adaptive Banquet Table + Wide Plush Banquet Chairs
-  const tableHolder = new Group();
-  tableHolder.position.set(0, 0, 0);
-  const fallbackTable = new Mesh(new BoxGeometry(4.6, 0.24, 2.0), oakPbrMat);
-  fallbackTable.position.y = 1.0;
-  fallbackTable.castShadow = true;
-  tableHolder.add(fallbackTable);
-  scene.add(tableHolder);
-
   const chairsGroup = new Group();
   scene.add(chairsGroup);
 
@@ -871,17 +837,17 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
     cushion.position.set(0, 0.7, 0.02);
     ch.add(cushion);
 
-    // Tall wide backrest with oak frame, velvet padding & gold finials
-    const backFrame = new Mesh(new BoxGeometry(1.12, 1.08, 0.14), oakPbrMat);
-    backFrame.position.set(0, 1.16, -0.42);
+    // Low backrest with oak frame, velvet padding & gold finials
+    const backFrame = new Mesh(new BoxGeometry(1.12, 0.45, 0.14), oakPbrMat);
+    backFrame.position.set(0, 0.88, -0.42);
     backFrame.castShadow = true;
     ch.add(backFrame);
-    const backPad = new Mesh(new BoxGeometry(0.88, 0.82, 0.16), velvetMat);
-    backPad.position.set(0, 1.16, -0.41);
+    const backPad = new Mesh(new BoxGeometry(0.88, 0.29, 0.16), velvetMat);
+    backPad.position.set(0, 0.88, -0.42);
     ch.add(backPad);
     for (const fx of [-0.52, 0.52]) {
       const finial = new Mesh(new SphereGeometry(0.08, 10, 8), goldMat);
-      finial.position.set(fx, 1.74, -0.42);
+      finial.position.set(fx, 1.14, -0.42);
       ch.add(finial);
     }
 
@@ -898,21 +864,22 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
     return ch;
   }
 
-  let loadedTableModel: Group | null = null;
   let lastRenderedTier: TableTier | null = null;
 
+  const chairTemplate = buildWideBanquetChair();
   const rebuildChairs = (tier: TableTier) => {
-    chairsGroup.clear();
+    while (chairsGroup.children.length > tier) chairsGroup.remove(chairsGroup.children.at(-1)!);
     const count = tier;
     for (let i = 0; i < count; i++) {
       const g = getMainSeatGeometry(i, tier);
       const posX = world2DTo3D(g.x, MAIN_TABLE_DEFAULTS.cy).x;
       // Wide chairs tucked closely & symmetrically along the banquet table edges
-      const chairZ = g.isBack ? -1.24 : 1.24;
-      const ch = buildWideBanquetChair();
+      const chairZ = g.isBack ? -1.62 : 1.62;
+      const ch = chairsGroup.children[i] ?? chairTemplate.clone();
+      ch.scale.set(0.78, 0.84, 0.78);
       ch.position.set(posX, 0, chairZ);
       ch.rotation.y = g.isBack ? 0 : Math.PI;
-      chairsGroup.add(ch);
+      if (!ch.parent) chairsGroup.add(ch);
     }
   };
   rebuildChairs(4);
@@ -944,9 +911,16 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
   ]).then(([tblRes, lanRes, shRes]) => {
     if (disposed) return;
     if (tblRes.status === 'fulfilled') {
-      tableHolder.clear();
-      loadedTableModel = normalizeGltfModel(tblRes.value, 1.12);
-      tableHolder.add(loadedTableModel);
+      const model = normalizeGltfModel(tblRes.value, 1.04);
+      const size = new Box3().setFromObject(model).getSize(new Vector3());
+      model.scale.set(1 / size.x, 1, 1.92 / size.z);
+      for (const table of tables) {
+        table.traverse((o) => {
+          if (o instanceof Mesh) o.geometry.dispose();
+        });
+        table.clear();
+        table.add(model.clone());
+      }
     }
     if (lanRes.status === 'fulfilled') {
       for (const lx of [-1.62, 1.62]) {
@@ -955,29 +929,43 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
         scene.add(lan);
       }
       const centerLan = normalizeGltfModel(lanRes.value, 0.44);
-      centerLan.position.set(0, 1.12, 0);
+      centerLan.position.set(tables[0]!.position.x, 1.04, 0);
       scene.add(centerLan);
     }
     if (shRes.status === 'fulfilled') {
-      for (const sx of [-6.9, 6.9]) {
+      for (const sx of [-8.75, 8.75]) {
         const sh = normalizeGltfModel(shRes.value, 1.45);
-        sh.position.set(sx, 2.9, -6.12);
+        sh.position.set(sx, 3.95, -6.12);
         scene.add(sh);
       }
     }
   });
 
-  // Dynamic Avatar Billboard Pool
-  const avatarMap = new Map<string, AvatarSpriteEntry>();
+  // Keep rig geometry stable across socket updates and animation frames.
+  const avatarMap = new Map<string, AvatarEntry>();
   const avatarsGroup = new Group();
   scene.add(avatarsGroup);
 
-  const getOrCreateAvatar = (id: string): AvatarSpriteEntry => {
+  const getOrCreateAvatar = (ch: RenderableCharacter): AvatarEntry => {
+    const id = ch.id,
+      appearance = JSON.stringify(ch.avatar);
+
     const existing = avatarMap.get(id);
-    if (existing) return existing;
+    if (existing) {
+      if (existing.appearance !== appearance) {
+        existing.group.remove(existing.actor.root);
+        existing.actor.dispose();
+        existing.actor = createCourtier(ch.avatar);
+        existing.appearance = appearance;
+        existing.group.add(existing.actor.root);
+      }
+      return existing;
+    }
+    const actor = createCourtier(ch.avatar);
+
     const c = document.createElement('canvas');
     c.width = 256;
-    c.height = 360;
+    c.height = 52;
     const ctx = c.getContext('2d')!;
     const tex = new CanvasTexture(c);
     tex.colorSpace = SRGBColorSpace;
@@ -988,8 +976,8 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
       alphaTest: 0.1,
       side: DoubleSide,
     });
-    const plane = new Mesh(new PlaneGeometry(1.85, 2.6), mat);
-    plane.position.y = 1.26;
+    const plane = new Mesh(new PlaneGeometry(1.78, 0.362), mat);
+    plane.position.y = 0.78;
     const shadow = new Mesh(
       new CircleGeometry(0.45, 20),
       new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.4 }),
@@ -1008,13 +996,14 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.032;
     const group = new Group();
-    group.add(shadow, ring, plane);
+    group.add(shadow, ring, plane, actor.root);
     avatarsGroup.add(group);
-    const entry: AvatarSpriteEntry = {
+    const entry: AvatarEntry = {
       group,
       plane,
       ring,
-      canvas: c,
+      actor,
+      appearance,
       ctx,
       texture: tex,
       lastKey: '',
@@ -1047,29 +1036,24 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
       flames.forEach((f, i) => {
         f.scale.y = 0.8 + Math.sin(t * 12 + i * 1.7) * 0.35;
       });
-      gears.forEach((g, i) => {
-        g.rotation.x = t * (i % 2 === 0 ? 0.9 : -1.3);
-      });
-
-      // Adaptive table scaling & chairs
+      cog.rotation.z = t * 0.4;
+      const day = hallDaylight(new Date().getHours());
+      const burst = !day && frame.fireworks.length > 0;
+      if (lastDay !== day || burst || lastBurst) {
+        for (const pane of windows) {
+          paintView(pane.ctx, frame, pane.wx, day);
+          pane.tex.needsUpdate = true;
+        }
+        lastDay = day;
+        lastBurst = burst;
+      }
       if (lastRenderedTier !== frame.tableTier) {
         lastRenderedTier = frame.tableTier;
         rebuildChairs(frame.tableTier);
       }
-      const scaleX =
-        frame.tableTier === 4
-          ? 3.2
-          : frame.tableTier === 6
-            ? 4.4
-            : frame.tableTier === 8
-              ? 5.6
-              : 6.8;
-      if (loadedTableModel) {
-        loadedTableModel.scale.set(scaleX, 0.96, 1.85);
-      } else {
-        fallbackTable.scale.x = scaleX / 3.2;
-      }
-
+      hallTables(frame.tableWidth).forEach((table, index) => {
+        tables[index]!.scale.x = table.width * SCALE_X;
+      });
       // Update TV screens only when label/hover changes
       for (const tv of tvScreens) {
         const slot = frame.tvs[tv.id];
@@ -1083,11 +1067,12 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
         }
       }
 
-      // Smooth camera glide between Room 1 & Room 2
+      // Fit both tables and the wall stations, including on narrower screens.
       const camWorldCenterX = frame.cameraX + 630;
       const targetCamX3d = world2DTo3D(camWorldCenterX, 465).x;
       if (!freeCamera) {
-        camera.position.set(targetCamX3d, 10.6, 15.8);
+        const fit = Math.max(1, 1.76 / camera.aspect);
+        camera.position.set(targetCamX3d, 1.55 + 9.2 * fit, -0.4 + 17.6 * fit);
         camera.lookAt(targetCamX3d, 1.55, -0.4);
       } else {
         orbit.targetX = targetCamX3d;
@@ -1103,41 +1088,74 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
       const activeIds = new Set<string>();
       for (const ch of frame.characters) {
         activeIds.add(ch.id);
-        const entry = getOrCreateAvatar(ch.id);
+        const entry = getOrCreateAvatar(ch);
         const p3 = world2DTo3D(ch.x, ch.y);
-        const isBackSeat = ch.seatIdx !== null && ch.seatIdx < perSide;
-        const seatedZ = ch.seated && ch.seatIdx !== null ? (isBackSeat ? -1.06 : 1.06) : p3.z;
-        const seatedY = ch.seated && ch.seatIdx !== null ? 0.28 : 0;
-        entry.group.position.set(p3.x, seatedY, seatedZ);
-        entry.plane.lookAt(camera.position.x, entry.plane.position.y, camera.position.z);
-
+        const rear = ch.seatIdx !== null && ch.seatIdx < perSide;
+        const z = ch.seated ? (rear ? -1.57 : 1.57) : p3.z;
+        entry.group.position.set(p3.x, 0, z);
+        const yaw = ch.seated ? (rear ? 0 : Math.PI) : Math.atan2(ch.facingX, ch.facingY);
+        const body = entry.actor.root;
+        const delta = yaw - body.rotation.y;
+        const elapsed = t - entry.lastRedrawTime;
+        body.rotation.y +=
+          Math.atan2(Math.sin(delta), Math.cos(delta)) *
+          (entry.lastKey ? 1 - Math.exp(-18 * elapsed) : 1);
+        entry.lastRedrawTime = t;
+        const nearLabel = ch.seated && !rear && !freeCamera;
+        const atMirror = !ch.seated && Math.abs(ch.x - 1085) < 135 && ch.y < 390 && !freeCamera;
+        entry.plane.quaternion.copy(camera.quaternion);
+        entry.plane.position.set(
+          0,
+          atMirror ? 3.65 : nearLabel ? 0.27 : 1.64 + ch.avatar.height * 1.04,
+          nearLabel ? 0.92 : 0,
+        );
         const isSpeaking = ch.speaking && !ch.muted && !ch.deafened;
-        const isSleeping = Boolean(ch.deafened || ch.afk);
+        entry.actor.pose(
+          ch.seated,
+          ch.walking ? ch.walkPhase : null,
+          isSpeaking,
+          ch.blinkClosed,
+          Boolean(ch.afk),
+          t,
+        );
         (entry.ring.material as MeshBasicMaterial).opacity = isSpeaking
-          ? 0.52 + Math.sin(t * 10) * 0.3
+          ? 0.5 + Math.sin(t * 10) * 0.25
           : 0;
-
-        const key = `${ch.name}|${ch.seated}|${ch.seatIdx}|${ch.muted}|${Boolean(ch.deafened)}|${Boolean(ch.afk)}|${isSpeaking}|${ch.walking}|${ch.facingY < -0.45}|${JSON.stringify(ch.avatar)}`;
-        const needsAnim = ch.walking || isSpeaking || isSleeping;
-        if (key !== entry.lastKey || (needsAnim && t - entry.lastRedrawTime > 0.08)) {
+        const key = [ch.name, ch.muted, ch.deafened, ch.afk, isSpeaking].join('|');
+        if (key !== entry.lastKey) {
           entry.lastKey = key;
-          entry.lastRedrawTime = t;
-          drawHybridAvatarCanvas(entry.ctx, ch, perSide, t);
+          drawLabel(entry.ctx, ch);
           entry.texture.needsUpdate = true;
         }
       }
-
       // Remove disconnected avatars
       for (const [id, entry] of avatarMap.entries()) {
         if (!activeIds.has(id)) {
           avatarsGroup.remove(entry.group);
+          entry.actor.dispose();
           entry.texture.dispose();
-          (entry.plane.material as Material).dispose();
-          entry.plane.geometry.dispose();
+          entry.group.traverse((obj) => {
+            if (obj instanceof Mesh) {
+              obj.geometry.dispose();
+              (obj.material as Material).dispose();
+            }
+          });
           avatarMap.delete(id);
         }
       }
 
+      const reflects = frame.characters.some((ch) => Math.abs(ch.x - 1085) < 135 && ch.y < 395);
+      if (reflects || hadReflection) {
+        const background = scene.background;
+        scene.background = mirrorColor;
+        renderer.setRenderTarget(reflection);
+        renderer.shadowMap.autoUpdate = false;
+        renderer.render(scene, mirrorCamera);
+        renderer.shadowMap.autoUpdate = true;
+        renderer.setRenderTarget(null);
+        scene.background = background;
+      }
+      hadReflection = reflects;
       renderer.render(scene, camera);
     },
 
@@ -1178,6 +1196,27 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
       return null;
     },
 
+    spotlight(id) {
+      if (id !== 'table' && id !== 'tvs') return null;
+      const bounds = canvas.getBoundingClientRect();
+      const points: Vector3[] = [];
+      for (const obj of id === 'tvs' ? tvHitMeshes : tables) {
+        const box = new Box3().setFromObject(obj);
+        for (const x of [box.min.x, box.max.x])
+          for (const y of [box.min.y, box.max.y])
+            for (const z of [box.min.z, box.max.z])
+              points.push(new Vector3(x, y, z).project(camera));
+      }
+      const xs = points.map((p) => ((p.x + 1) * bounds.width) / 2),
+        ys = points.map((p) => ((1 - p.y) * bounds.height) / 2);
+      const pad = 12;
+      return {
+        left: bounds.left + Math.min(...xs) - pad,
+        top: bounds.top + Math.min(...ys) - pad,
+        width: Math.max(...xs) - Math.min(...xs) + pad * 2,
+        height: Math.max(...ys) - Math.min(...ys) + pad * 2,
+      };
+    },
     projectWorldToScreen(wx, wy, height3d, viewW, viewH) {
       const p3 = world2DTo3D(wx, wy);
       projVec.set(p3.x, height3d, p3.z);
@@ -1191,13 +1230,20 @@ export function createHybridHallEngine(canvas: HTMLCanvasElement): HybridHallEng
 
     dispose() {
       disposed = true;
-      for (const entry of avatarMap.values()) {
-        entry.texture.dispose();
-        (entry.plane.material as Material).dispose();
-        entry.plane.geometry.dispose();
-      }
+      reflection.dispose();
+      // Imported assets, cloned chairs and procedural props share textures and materials.
+      const resources = new Set<{ dispose(): void }>();
+      scene.traverse((obj) => {
+        if (!(obj instanceof Mesh)) return;
+        resources.add(obj.geometry);
+        for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+          resources.add(mat);
+          for (const value of Object.values(mat))
+            if (value instanceof Texture && value !== reflection.texture) resources.add(value);
+        }
+      });
+      resources.forEach((resource) => resource.dispose());
       avatarMap.clear();
-      for (const tv of tvScreens) tv.tex.dispose();
       envTarget.dispose();
       pmrem.dispose();
       renderer.dispose();

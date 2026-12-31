@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import type { HybridHallEngine } from '../../lib/hall-event/hybrid-scene';
 import { computeHallTransform } from '../../lib/hall-event/renderer';
 import {
   HALL_TOUR_STEPS,
@@ -14,10 +15,12 @@ export function HallGuidedTour({
   open,
   canvasRef,
   cameraXRef,
+  engineRef,
   onClose,
 }: {
   open: boolean;
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
+  engineRef: React.RefObject<HybridHallEngine | null>;
   cameraXRef: React.RefObject<number>;
   onClose(): void;
 }) {
@@ -54,6 +57,11 @@ export function HallGuidedTour({
 
     if (step.worldRect && canvasRef.current) {
       const bounds = canvasRef.current.getBoundingClientRect();
+      const projected = engineRef.current?.spotlight(step.id);
+      if (projected) {
+        setRect(projected);
+        return;
+      }
       const transform = computeHallTransform(bounds.width, bounds.height);
       const camX = cameraXRef.current ?? 0;
       const sx =
@@ -76,9 +84,9 @@ export function HallGuidedTour({
       width: 240,
       height: 120,
     });
-  }, [open, step, canvasRef, cameraXRef]);
+  }, [open, step, canvasRef, cameraXRef, engineRef]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) {
       setStepIdx(0);
       return;
@@ -123,6 +131,7 @@ export function HallGuidedTour({
 
   return (
     <div
+      key={step.id}
       className={styles.tourLayer}
       role="dialog"
       aria-modal="true"
