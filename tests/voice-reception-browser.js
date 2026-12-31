@@ -66,6 +66,7 @@ test(
               set: () => {},
             });
             sessionStorage.setItem('mn-auth-session-v1', JSON.stringify(data));
+            localStorage.setItem('mnHallEvent2027Mode', 'classic');
             localStorage.setItem('tronoSfxEnabled', '0');
             localStorage.setItem('tronoMusicEnabled', '0');
             localStorage.setItem('tronoNoiseSuppression', '0');

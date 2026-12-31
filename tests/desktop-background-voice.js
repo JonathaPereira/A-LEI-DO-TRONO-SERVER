@@ -5,7 +5,7 @@ const {_electron,chromium,expect}=require('@playwright/test'),{startFixture}=req
 const {firstAppWindow,launchDesktop}=require('./desktop-first-window.cjs');
 const root=path.resolve(__dirname,'..'),origin='https://a-lei-do-trono.surge.sh';
 function initialize({base,data,desktop}){
- window.TRONO_BACKEND_URL=base;sessionStorage.setItem('mn-auth-session-v1',JSON.stringify(data));localStorage.setItem('tronoSfxEnabled','0');localStorage.setItem('tronoMusicEnabled','0');localStorage.setItem('mnDesktopNoiseMode','native');localStorage.setItem('tronoNoiseSuppression',desktop?'1':'0');localStorage.setItem('mnMicrophoneGain','100');localStorage.setItem('mnVoiceProtection','1');
+ window.TRONO_BACKEND_URL=base;sessionStorage.setItem('mn-auth-session-v1',JSON.stringify(data));localStorage.setItem('mnHallEvent2027Mode','classic');localStorage.setItem('tronoSfxEnabled','0');localStorage.setItem('tronoMusicEnabled','0');localStorage.setItem('mnDesktopNoiseMode','native');localStorage.setItem('tronoNoiseSuppression',desktop?'1':'0');localStorage.setItem('mnMicrophoneGain','100');localStorage.setItem('mnVoiceProtection','1');
  window.__voicePeers=[];window.__microphoneCaptures=[];
  const Peer=RTCPeerConnection;window.RTCPeerConnection=class extends Peer{constructor(config){super({...config,iceServers:[],iceCandidatePoolSize:0});window.__voicePeers.push(this);}};
  const capture=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=async c=>{const stream=await capture(c);if(c.audio)window.__microphoneCaptures.push(stream);return stream;};
