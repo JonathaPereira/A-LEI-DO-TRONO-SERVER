@@ -1,8 +1,8 @@
 {
-  "checkedAt": "2026-12-31T19:02:37.591Z",
+  "checkedAt": "2026-12-31T19:09:33.363Z",
   "source": "af778b1d1723254eb520521062475fffa7155e69",
-  "runId": 53020798901,
-  "runUrl": "https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/actions/runs/53020798901",
+  "runId": 53021951274,
+  "runUrl": "https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/actions/runs/53021951274",
   "shared": "success",
   "device": "success",
   "package": "skipped",
@@ -13,5 +13,5 @@
   "sha256": "",
   "signed": true,
   "firebaseConfigured": false,
-  "mainPreserved": true
+  "mainPreserved": false
 }
