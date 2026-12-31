@@ -67,7 +67,8 @@ async function compactCourt() {
   for (const file of fs.readdirSync(dir)) {
     if (!file.endsWith('.webp')) continue;
     const dest = path.join(dir, file);
-    const image = sharp(dest);
+    // Decode from memory so libvips cannot hold a Windows file lock on the destination.
+    const image = sharp(fs.readFileSync(dest));
     const width = widths[path.basename(file, '.webp')];
     if (width) image.resize({ width, withoutEnlargement: true });
     const bytes = await image.webp({ quality: 72, alphaQuality: 80 }).toBuffer();
