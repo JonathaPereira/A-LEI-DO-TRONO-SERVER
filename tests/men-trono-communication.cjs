@@ -4,7 +4,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const { buildTronoCommunication, isGameAsset } = require('../scripts/build-trono-communication.cjs');
+const {
+  buildTronoCommunication,
+  isGameAsset,
+} = require('../scripts/build-trono-communication.cjs');
 
 test('isGameAsset correctly flags games assets and protects communication assets', () => {
   assert.equal(isGameAsset('roguelite/core.js'), true);
@@ -23,8 +26,8 @@ test('isGameAsset correctly flags games assets and protects communication assets
   assert.equal(isGameAsset('assets/sounds/join.mp3'), false);
 });
 
-test('buildTronoCommunication creates a lightweight communication bundle under 15 MB', () => {
-  const result = buildTronoCommunication();
+test('buildTronoCommunication creates a lightweight communication bundle under 15 MB', async () => {
+  const result = await buildTronoCommunication();
   assert.ok(result);
   assert.ok(Number(result.mb) <= 15.0, `Bundle size ${result.mb} MB must be under 15 MB`);
 
@@ -35,6 +38,17 @@ test('buildTronoCommunication creates a lightweight communication bundle under 1
     fs.existsSync(path.join(distDir, 'application-audio-worklet.js')),
     'audio worklet must exist',
   );
+
+  const sharp = require('sharp');
+  for (const file of fs.readdirSync(path.join(root, 'public/assets/court'))) {
+    const asset = path.join('assets/court', file);
+    const original = await sharp(path.join(root, 'public', asset)).metadata();
+    const copy = await sharp(path.join(distDir, asset)).metadata();
+    assert.equal(copy.hasAlpha, original.hasAlpha, file);
+    if (['faces.webp', 'poses.webp', 'walk.webp'].includes(file)) {
+      assert.deepEqual([copy.width, copy.height], [original.width, original.height], file);
+    }
+  }
 
   // Must not contain decoupled game assets
   assert.equal(fs.existsSync(path.join(distDir, 'roguelite/assets')), false);

@@ -48,7 +48,34 @@ function copyFiltered(src, dest, rel = '') {
   }
 }
 
-function buildTronoCommunication() {
+// Only the standalone communication bundle needs smaller copies. The fixed
+// sprite coordinates used for faces, walking and sitting require native sizes.
+async function compactCourt() {
+  const sharp = require('sharp');
+  const dir = path.join(targetDir, 'assets', 'court');
+  const widths = {
+    day: 1280,
+    night: 1280,
+    table: 640,
+    seat: 220,
+    outfits: 768,
+    hair: 768,
+    hats: 768,
+    weapons: 768,
+    gear: 768,
+  };
+  for (const file of fs.readdirSync(dir)) {
+    if (!file.endsWith('.webp')) continue;
+    const dest = path.join(dir, file);
+    const image = sharp(dest);
+    const width = widths[path.basename(file, '.webp')];
+    if (width) image.resize({ width, withoutEnlargement: true });
+    const bytes = await image.webp({ quality: 72, alphaQuality: 80 }).toBuffer();
+    if (bytes.length < fs.statSync(dest).size) fs.writeFileSync(dest, bytes);
+  }
+}
+
+async function buildTronoCommunication() {
   console.log('Building standalone MeN Trono Communication package (lightweight)...');
 
   if (!fs.existsSync(path.join(outDir, 'index.html'))) {
@@ -60,6 +87,7 @@ function buildTronoCommunication() {
   fs.mkdirSync(targetDir, { recursive: true });
 
   copyFiltered(outDir, targetDir);
+  await compactCourt();
 
   // Measure total size
   let totalBytes = 0;
@@ -78,7 +106,10 @@ function buildTronoCommunication() {
 }
 
 if (require.main === module) {
-  buildTronoCommunication();
+  buildTronoCommunication().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
 }
 
 module.exports = { buildTronoCommunication, isGameAsset };
