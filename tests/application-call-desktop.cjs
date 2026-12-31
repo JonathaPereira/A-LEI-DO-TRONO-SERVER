@@ -76,6 +76,7 @@ test(
         window.WebSocket = class extends Socket {
           constructor(...args) { super(...args); window.__nativeRecoverySockets.push(this); }
         };
+        localStorage.setItem('mnHallEvent2027Mode', 'classic');
         localStorage.setItem('tronoMusicEnabled', '0');
         localStorage.setItem('tronoNoiseSuppression', '0');
       }, fixture.base);
