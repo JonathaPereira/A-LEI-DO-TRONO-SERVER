@@ -984,14 +984,8 @@ export function ApplicationShell({
   const [members, setMembers] = useState(true);
   const memberIdentity = session?.user?.id ?? session?.guest?.id ?? null;
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 760px)');
-    setMembers(!mq.matches);
+    setMembers(!window.matchMedia('(max-width: 760px)').matches);
     setMobilePanel('none');
-    const onChange = (e: MediaQueryListEvent) => {
-      if (e.matches) setMembers(false);
-    };
-    mq.addEventListener?.('change', onChange);
-    return () => mq.removeEventListener?.('change', onChange);
   }, [memberIdentity]);
   useEffect(() => {
     const surface = document.getElementById('gameSurface');
