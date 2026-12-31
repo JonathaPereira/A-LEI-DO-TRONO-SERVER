@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '3.3.0';
+export const APP_RELEASE_VERSION = '3.3.1';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -19,28 +19,27 @@ export interface ReleaseNotesEntry {
 export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
-  subtitle: 'Conheça o Salão ilustrado e crie seu personagem.',
+  subtitle: 'Uma mesa para toda a turma no Salão ilustrado.',
   items: Object.freeze([
     Object.freeze({
-      id: 'court-330-portal',
-      tag: 'Salão',
-      title: 'Atravesse o portal',
-      description:
-        'Faça o tour ou entre direto. Use Salão 3D ou Clássico para voltar à interface anterior.',
-    }),
-    Object.freeze({
-      id: 'court-330-avatar',
-      tag: 'Avatar',
-      title: 'Crie seu personagem',
-      description:
-        'Combine rostos, cabelos e barbas. Escolha cores para o traje e os acessórios, equipe uma arma e experimente os emotes.',
-    }),
-    Object.freeze({
-      id: 'court-330-tables',
+      id: 'court-331-table',
       tag: 'Chamada',
-      title: 'Dez lugares em duas mesas',
+      title: 'Até dez lugares',
       description:
-        'Explore o salão ou troque de mesa sem sair da chamada. Seu banco fica reservado enquanto você caminha. Use Levantar para sair da voz.',
+        'A mesa cresce com a turma. Clique em Levantar para sair da chamada. O botão Clássico continua disponível.',
+    }),
+    Object.freeze({
+      id: 'court-331-face',
+      tag: 'Avatar',
+      title: 'Novos rostos',
+      description:
+        'Escolha traços masculinos ou femininos e combine formatos de rosto, olhos e sobrancelhas. Aproxime-se do espelho para ver seu reflexo.',
+    }),
+    Object.freeze({
+      id: 'court-331-celebration',
+      tag: 'Salão',
+      title: 'Feliz Ano Novo',
+      description: 'Veja os fogos nas janelas da meia-noite às duas da manhã pelo horário local.',
     }),
   ]),
 });

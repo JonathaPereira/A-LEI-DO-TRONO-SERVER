@@ -10,17 +10,9 @@ export const NEW_YEAR_2027_HALL_ENABLED = true;
 export const HALL_EVENT_STORAGE_KEY = 'mnHallEvent2027Mode';
 export const HALL_AVATAR_STORAGE_PREFIX = 'mnHallAvatar2027:';
 
-export function courtEnabled(accountId: string) {
-  try {
-    return localStorage.getItem('mn.court.330.enabled.' + accountId) !== '0';
-  } catch {
-    return true;
-  }
-}
-
 export function needsCourtUpgrade(accountId: string) {
   try {
-    return courtEnabled(accountId) && !localStorage.getItem('mn.court.330.' + accountId + '.mode');
+    return !localStorage.getItem('mn.court.330.' + accountId + '.mode');
   } catch {
     return false;
   }
@@ -257,6 +249,7 @@ export type BackItemStyleId = (typeof BACK_ITEM_STYLES)[number]['id'];
 export type HeadgearStyleId = (typeof HEADGEAR_STYLES)[number]['id'];
 
 export interface HallAvatarConfig {
+  readonly gender: 'masculino' | 'feminino';
   readonly court?: NonNullable<ReturnType<typeof sanitizeCourtAvatar>>;
   readonly height: number;
   readonly build: number;
@@ -279,6 +272,7 @@ export interface HallAvatarConfig {
 }
 
 export const DEFAULT_HALL_AVATAR: HallAvatarConfig = Object.freeze({
+  gender: 'masculino',
   height: 1.0,
   build: 1.02,
   faceShape: 'square',
@@ -301,22 +295,38 @@ export const DEFAULT_HALL_AVATAR: HallAvatarConfig = Object.freeze({
 
 export type CourtTable = 'large' | 'small';
 
-// Stable indices let the room add chairs without moving existing occupants.
-export const COURT_SEATS = [
-  { table: 'large', x: 248, y: 528 },
-  { table: 'large', x: 532, y: 528 },
-  { table: 'large', x: 390, y: 528 },
-  { table: 'large', x: 248, y: 665 },
-  { table: 'large', x: 532, y: 665 },
-  { table: 'large', x: 390, y: 665 },
-  { table: 'small', x: 865, y: 528 },
-  { table: 'small', x: 1030, y: 528 },
-  { table: 'small', x: 865, y: 665 },
-  { table: 'small', x: 1030, y: 665 },
-] as const;
+// Keep the original reservation IDs compatible with clients still on 3.3.0.
+export const COURT_SEATS = Array.from({ length: 10 }, (_, i) => ({
+  table: (i < 6 ? 'large' : 'small') as CourtTable,
+}));
+
+// Reservations retain their network IDs even as the single table contracts.
+// Old clients still send large/small preferences, which only affect ID assignment.
+export function courtLayout(ids: Iterable<number>) {
+  const occupied = [...new Set(ids)]
+    .filter((i) => Number.isInteger(i) && COURT_SEATS[i])
+    .sort((a, b) => a - b);
+  const tier = neededTableTier(occupied.length);
+  const columns = tier / 2;
+  const spacing = 170;
+  const width = columns * spacing + 82;
+  const spots = Array.from({ length: tier }, (_, i) => ({
+    x: 640 + (Math.floor(i / 2) - (columns - 1) / 2) * spacing,
+    y: i % 2 ? 665 : 528,
+  }));
+  const byId = new Map(occupied.map((id, i) => [id, spots[i]] as const));
+  return { tier, width, spots, byId };
+}
+export function nearCourtMirror(x: number, y: number) {
+  return Math.hypot(x - 1150, y - 443) <= 95;
+}
+export function fireworksActive(hour: number) {
+  return hour >= 0 && hour < 2;
+}
 
 export interface HallPresenceMember {
   readonly courtTable: CourtTable | null;
+  readonly seatPose: number;
   readonly courtSeat: number | null;
   readonly clientId: string;
   readonly accountId: string;
@@ -354,7 +364,7 @@ function pickHex(value: unknown, fallback: string): string {
 }
 
 // The v1 sprite indices are stable. Only send the two equipped adjustments.
-function sanitizeCourtAvatar(raw: unknown) {
+function sanitizeCourtAvatar(raw: unknown, gender: unknown) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
   const data = raw as Record<string, unknown>;
   if (data.v !== 1) return;
@@ -369,6 +379,7 @@ function sanitizeCourtAvatar(raw: unknown) {
   }
   return Object.freeze({
     v: 1,
+    gender: (data.gender ?? gender) === 'feminino' ? ('feminino' as const) : ('masculino' as const),
     model: within(data.model, 0, 11),
     face: within(data.face, 0, 11),
     skin: within(data.skin, 0, 5),
@@ -397,9 +408,12 @@ function sanitizeCourtAvatar(raw: unknown) {
 export function sanitizeHallAvatar(raw: unknown): HallAvatarConfig {
   const input =
     raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-  const court = sanitizeCourtAvatar(input.court);
+  const court = sanitizeCourtAvatar(input.court, input.gender);
   return Object.freeze({
     ...(court ? { court } : {}),
+    gender:
+      court?.gender ??
+      (input.gender === 'feminino' ? ('feminino' as const) : ('masculino' as const)),
     height: clampNum(input.height, 0.86, 1.14, DEFAULT_HALL_AVATAR.height),
     build: clampNum(input.build, 0.78, 1.36, DEFAULT_HALL_AVATAR.build),
     faceShape: pickId(input.faceShape, FACE_SHAPES, DEFAULT_HALL_AVATAR.faceShape),
@@ -432,8 +446,25 @@ export function defaultAvatarForId(seedId: string): HallAvatarConfig {
     return (hash >>> 0) / 4294967296;
   };
   const pick = <T>(arr: readonly T[]): T => arr[Math.floor(next() * arr.length)]!;
+  // Provide varied starting portraits without changing an existing saved profile.
+  const court = sanitizeCourtAvatar(
+    {
+      v: 1,
+      face: Math.floor(next() * 12),
+      model: Math.floor(next() * 12),
+      skin: Math.floor(next() * 6),
+      brow: Math.floor(next() * 4),
+      iris: Math.floor(next() * 5),
+      beard: Math.floor(next() * 4),
+      job: 1,
+      weapon: 5,
+      cloth: pick(CLOAK_PALETTE),
+    },
+    'masculino',
+  );
   return Object.freeze({
     ...DEFAULT_HALL_AVATAR,
+    court,
     height: Math.round((0.92 + next() * 0.18) * 100) / 100,
     build: Math.round((0.84 + next() * 0.42) * 100) / 100,
     faceShape: pick(FACE_SHAPES).id,
@@ -481,88 +512,11 @@ export function neededTableTier(occupantCount: number): TableTier {
   return 10;
 }
 
-export interface SeatGeometry {
-  readonly isBack: boolean;
-  readonly x: number;
-  readonly chairTuckedY: number;
-  readonly chairPulledY: number;
-  readonly approachY: number;
-  readonly seatedY: number;
-  readonly facingX: number;
-  readonly facingY: number;
-}
-
 export function hallDaylight(hour: number) {
   return hour >= 6 && hour < 17;
 }
 
 // Both tables belong to one voice channel. Width interpolates between capacity tiers.
-export function hallTables(width: number) {
-  const growth = Math.max(0, Math.min(3, (width - 286) / 130));
-  return [
-    { x: 540, width: 212 + 92 * Math.min(1, growth) + 92 * Math.max(0, growth - 2) },
-    { x: 955, width: 152 + 94 * Math.max(0, Math.min(1, growth - 1)) },
-  ] as const;
-}
-
-export function getMainSeatGeometry(seatIdx: number, tier: TableTier): SeatGeometry {
-  const spec = TABLE_TIER_SPEC[tier];
-  const perSide = spec.perSide;
-  const isBack = seatIdx < perSide;
-  const col = isBack ? seatIdx : seatIdx - perSide;
-  const [large, small] = hallTables(spec.w);
-  const firstCount = Math.ceil(perSide / 2);
-  const left = col < firstCount;
-  const count = left ? firstCount : perSide - firstCount;
-  const x =
-    (left ? large : small).x +
-    ((left ? col : col - firstCount) - (count - 1) / 2) * (left ? 124 : 112);
-  const halfD = MAIN_TABLE_DEFAULTS.topDepth / 2;
-  if (isBack) {
-    return {
-      isBack: true,
-      x,
-      chairTuckedY: MAIN_TABLE_DEFAULTS.cy - halfD - 6,
-      chairPulledY: MAIN_TABLE_DEFAULTS.cy - halfD - 34,
-      approachY: MAIN_TABLE_DEFAULTS.cy - halfD - 52,
-      seatedY: MAIN_TABLE_DEFAULTS.cy - halfD - 2,
-      facingX: 0,
-      facingY: 1,
-    };
-  }
-  return {
-    isBack: false,
-    x,
-    chairTuckedY: MAIN_TABLE_DEFAULTS.cy + halfD + 36,
-    chairPulledY: MAIN_TABLE_DEFAULTS.cy + halfD + 64,
-    approachY: MAIN_TABLE_DEFAULTS.cy + halfD + 84,
-    seatedY: MAIN_TABLE_DEFAULTS.cy + halfD + 32,
-    facingX: 0,
-    facingY: -1,
-  };
-}
-
-export function getMainZoneBounds(tableWidth: number) {
-  const w = tableWidth + 148;
-  const h = MAIN_TABLE_DEFAULTS.topDepth + 186;
-  return {
-    left: MAIN_TABLE_DEFAULTS.cx - w / 2,
-    right: MAIN_TABLE_DEFAULTS.cx + w / 2,
-    top: MAIN_TABLE_DEFAULTS.cy - h / 2,
-    bottom: MAIN_TABLE_DEFAULTS.cy + h / 2 + 16,
-    w,
-    h: h + 16,
-  };
-}
-
-export function isInsideMainTableZone(x: number, y: number, tableWidth: number): boolean {
-  return (
-    y > MAIN_TABLE_DEFAULTS.cy - 139 &&
-    y < MAIN_TABLE_DEFAULTS.cy + 155 &&
-    hallTables(tableWidth).some((t) => Math.abs(x - t.x) < t.width / 2 + 40)
-  );
-}
-
 export function remapSeatsForTier(
   seats: Record<number, string>,
   oldTier: TableTier,
@@ -600,34 +554,6 @@ export function remapSeatsForTier(
   return next;
 }
 
-export function clampHallPosition(
-  prevX: number,
-  prevY: number,
-  nextX: number,
-  nextY: number,
-  tableWidth: number,
-): { x: number; y: number } {
-  let x = Math.max(60, Math.min(WORLD_W - 60, nextX));
-  let y = Math.max(WALL_Y + 34, Math.min(WORLD_H - 36, nextY));
-
-  for (const table of hallTables(tableWidth)) {
-    const halfTableW = table.width / 2 + 20;
-    if (
-      x > table.x - halfTableW &&
-      x < table.x + halfTableW &&
-      y > MAIN_TABLE_DEFAULTS.cy - 48 &&
-      y < MAIN_TABLE_DEFAULTS.cy + 78
-    ) {
-      if (Math.abs(prevX - table.x) / halfTableW > Math.abs(prevY - MAIN_TABLE_DEFAULTS.cy) / 60) {
-        x = prevX;
-      } else {
-        y = prevY;
-      }
-    }
-  }
-  return { x, y };
-}
-
 export function sanitizeHallStatePayload(raw: unknown) {
   const input =
     raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
@@ -645,6 +571,7 @@ export function sanitizeHallStatePayload(raw: unknown) {
       input.courtTable === 'small' || input.courtTable === 'large'
         ? (input.courtTable as CourtTable)
         : null,
+    seatPose: clampNum(input.seatPose, 0, 1, input.seated === true ? 1 : 0),
     seated: input.seated === true,
     seatIdx: input.seated === true ? seatIdx : null,
     avatar: sanitizeHallAvatar(input.avatar),

@@ -35,31 +35,6 @@ test('adaptive table tiers expand 4 -> 6 -> 8 -> 10 and preserve seated rows cle
   assert.deepEqual(remappedTo4, { 0: 'a', 1: 'b', 2: 'c', 3: 'd' });
 });
 
-test('one hall with two adaptive tables and a walkable aisle', async () => {
-  const {
-    hallTables,
-    getMainSeatGeometry,
-    isInsideMainTableZone,
-    clampHallPosition,
-    TABLE_TIER_SPEC,
-    WORLD_W,
-    VIEW_W,
-  } = await loadModel();
-  assert.equal(WORLD_W, VIEW_W);
-  assert.ok(clampHallPosition(1100, 420, 1500, 420, 286).x < VIEW_W);
-  for (const tier of [4, 6, 8, 10]) {
-    const width = TABLE_TIER_SPEC[tier].w;
-    const [big, small] = hallTables(width);
-    assert.ok(big.width > small.width);
-    const aisle = (big.x + big.width / 2 + small.x - small.width / 2) / 2;
-    assert.equal(isInsideMainTableZone(aisle, 465, width), false);
-    for (let i = 0; i < tier; i++) {
-      const seat = getMainSeatGeometry(i, tier);
-      assert.ok(isInsideMainTableZone(seat.x, seat.approachY, width));
-    }
-  }
-});
-
 test('local daylight boundaries and custom equipment survive presence validation', async () => {
   const { hallDaylight, sanitizeHallStatePayload } = await loadModel();
   assert.deepEqual(
@@ -96,6 +71,10 @@ test('hall avatar sanitizer clamps body height/build and rejects unknown options
   const detA = defaultAvatarForId('account-123');
   const detB = defaultAvatarForId('account-123');
   assert.deepEqual(detA, detB);
+  const faces = new Set(
+    Array.from({ length: 100 }, (_, i) => defaultAvatarForId(String(i)).court.face),
+  );
+  assert.equal(faces.size, 12);
 });
 
 test('shouldShowHallEvent suppresses Discord layout on desktop PC only and leaves Android untouched', async () => {
@@ -411,43 +390,44 @@ test('guided spotlight tour persists seen state and clamps card placement inside
   assert.equal(placed.arrowSide, 'top');
 });
 
-test('Three.js courtier has articulated joints and supports every wearable from either side', async () => {
-  const { createCourtier } = await import(
-    pathToFileURL(path.resolve('src/lib/hall-event/avatar-3d.ts')).href
-  );
-  const m = await loadModel();
-  const pick = (arr, i) => arr[i % arr.length].id;
-  for (let i = 0; i < m.HAIR_STYLES.length; i++) {
-    const actor = createCourtier(
-      m.sanitizeHallAvatar({
-        hairStyle: pick(m.HAIR_STYLES, i),
-        headgear: pick(m.HEADGEAR_STYLES, i),
-        beard: pick(m.BEARD_STYLES, i),
-        glasses: pick(m.GLASSES_STYLES, i),
-        backItem: pick(m.BACK_ITEM_STYLES, i),
-        outfit: pick(m.OUTFIT_STYLES, i),
-      }),
-    );
-    const poses = () => {
-      actor.root.updateMatrixWorld(true);
-      const positions = [];
-      actor.root.traverse((node) => {
-        if (node.isMesh) {
-          assert.ok(node.layers.isEnabled(1), 'visible to the mirror camera');
-          assert.ok(node.matrixWorld.elements.every(Number.isFinite));
-          positions.push(node.matrixWorld.elements.slice());
-        }
-      });
-      return positions;
-    };
-    actor.pose(false, Math.PI / 2, false, false, false, 0);
-    const left = poses();
-    actor.pose(false, -Math.PI / 2, false, false, false, 1);
-    assert.notDeepEqual(left, poses());
-    actor.pose(true, null, false, false, false, 2);
-    assert.notDeepEqual(left, poses());
-    actor.dispose();
+test('illustrated court fits ten reservations, contracts and keeps all seats inside the table', async () => {
+  const { courtLayout, fireworksActive, nearCourtMirror } = await loadModel();
+  for (let n = 0; n <= 10; n++) {
+    const ids = Array.from({ length: n }, (_, i) => 9 - i);
+    const layout = courtLayout(ids);
+    assert.equal(layout.tier, Math.max(4, Math.ceil(n / 2) * 2));
+    assert.equal(layout.spots.length, layout.tier);
+    assert.equal(new Set(layout.spots.map((s) => [s.x, s.y].join())).size, layout.tier);
+    for (const id of ids) assert(Math.abs(layout.byId.get(id).x - 640) < layout.width / 2);
+    assert.deepEqual(courtLayout(ids.reverse()), layout);
   }
+  assert.equal(nearCourtMirror(1150, 450), true);
+  assert.equal(nearCourtMirror(640, 500), false);
+  assert.equal(fireworksActive(0), true);
+  assert.equal(fireworksActive(1), true);
+  assert.equal(fireworksActive(2), false);
+  assert.equal(fireworksActive(23), false);
+});
+
+test('court gender survives an update and late arrival with compatible legacy defaults', async () => {
+  const { sanitizeHallAvatar } = await loadModel();
+  const { createHallEventService } = await loadServerService();
+  const user = { clientId: '1', account: { id: 'a', nickname: 'Nina' } };
+  let msg;
+  const hall = createHallEventService({
+    wss: { clients: [user] },
+    send(_, m) {
+      msg = m;
+    },
+  });
+  for (const gender of ['masculino', 'feminino']) {
+    hall.handleState(user, { avatar: { gender, court: { v: 1, face: 8, gender } }, seatPose: 0.5 });
+    assert.equal(msg.member.avatar.court.gender, gender);
+    assert.equal(msg.member.seatPose, 0.5);
+    hall.sendSnapshot(user);
+    assert.equal(msg.members[0].avatar.gender, gender);
+  }
+  assert.equal(sanitizeHallAvatar({ court: { v: 1, gender: '??' } }).court.gender, 'masculino');
 });
 
 test('court avatar survives presence updates and late join with bounded equipment', async () => {
@@ -523,7 +503,7 @@ test('court reservations serialize competing arrivals, moves, full tables and de
     .filter((n) => Number.isInteger(n));
   assert.equal(seats.length, 10);
   assert.equal(new Set(seats).size, 10);
-  assert.equal(new Set(COURT_SEATS.map((s) => [s.x, s.y].join())).size, 10);
+  assert.equal(COURT_SEATS.length, 10);
   assert.equal(seats.filter((n) => COURT_SEATS[n].table === 'large').length, 6);
   assert.equal(initial[10].courtSeat, null);
   state(0, 'small', { seated: true, courtSeat: initial[6].courtSeat });
@@ -542,7 +522,7 @@ test('court reservations serialize competing arrivals, moves, full tables and de
   for (const i of [1, 3, 4, 5, 8, 9]) assert.equal(after[i].courtSeat, initial[i].courtSeat);
   state(2, 'invalid', { courtSeat: 1 });
   assert.equal(snapshot()[2].courtSeat, null);
-  // A client in the original 3D hall keeps its own index and gets a free illustrated seat.
+  // A client using the old protocol keeps its own index and gets a free illustrated seat.
   hall.handleState(clients[2], { seated: true, seatIdx: 9 });
   assert.equal(snapshot()[2].seatIdx, 9);
   assert.equal(snapshot()[2].courtSeat, initial[0].courtSeat);

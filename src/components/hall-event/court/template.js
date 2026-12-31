@@ -26,8 +26,8 @@ export const template = `<style>
 <button class="hot" id="tv1" style="left:43.8%" aria-label="TV 2"></button>
 <button class="hot" id="tv2" style="left:58.2%" aria-label="TV 3"></button>
 <button class="hot" id="toolsHot" aria-label="Bancada de configurações"></button><button class="hot" id="glassHot" aria-label="Espelho da Corte"></button>
-<header><b>♛ M&N　 Salão da Corte</b><span id=status>Fora da chamada</span><small><span id=linkState></span></small><button id=games>Jogos</button><button id=chat>Chat</button><button id=back3d>Salão 3D</button><button id=tourBtn>Tour</button><button id=modeBtn>Clássico</button><button id=settings13 aria-label="Configurações">⚙</button><button id=day></button><button id=edit class=gold>Meu avatar</button></header>
-<footer><small id=voiceLabel></small><button id=mic>Ativar mic</button><button id=sound>Ouvir áudio</button><button id=trigger>Emote ✦</button><button id=cam>Câmera</button><button id=share>Transmitir TV</button><button id=swapTable>Mesa menor</button><button hidden id=returnBtn>Voltar ao banco</button><button class=gold id=seat>Sentar</button></footer><div id=notice role=status hidden></div></main>
+<header><b>♛ M&N　 Salão da Corte</b><span id=status>Fora da chamada</span><small><span id=linkState></span></small><button id=games>Jogos</button><button id=chat>Chat</button><button id=tourBtn>Tour</button><button id=modeBtn>Clássico</button><button id=settings13 aria-label="Configurações">⚙</button><button id=day></button><button id=edit class=gold>Meu avatar</button></header>
+<footer><small id=voiceLabel></small><button id=mic>Ativar mic</button><button id=sound>Ouvir áudio</button><button id=trigger>Emote ✦</button><button id=cam>Câmera</button><button id=share>Transmitir TV</button><button class=gold id=seat>Sentar</button></footer><div id=notice role=status hidden></div></main>
 <style>#glassBox{width:min(690px,94vw)}
 #reflection{border:1px solid #ac8144;border-radius:48% 48% 12px 12px;background:#121e28}
 #glassBox nav{margin-top:12px;flex-wrap:wrap}
@@ -88,7 +88,7 @@ export const template = `<style>
 <dialog id="gate" aria-labelledby="gateTitle"><article>
 <div class="crest">M&amp;N　 ✦　 Salão 3.3.0</div>
 <div id="arch"><canvas id="gateway" width="560" height="700"></canvas></div>
-<h1 id="gateTitle">Salão da Corte</h1><p>Escolha seu lugar à mesa, encontre a turma e explore o salão sem sair da chamada.</p>
+<h1 id="gateTitle">Salão da Corte</h1><p>Explore o salão e sente-se à mesa para conversar. Use Levantar para sair da chamada.</p>
 <nav><button class="gold" id="enterHall">Entrar e ver o tour →</button><button id="jumpHall">Pular tour</button></nav>
 <button id="plain">Usar modo clássico</button>
 </article></dialog>
@@ -96,7 +96,7 @@ export const template = `<style>
 <dialog id="prefs" aria-labelledby="prefsTitle"><div class="bar"><h2 id="prefsTitle">Configurações</h2><button id="donePrefs">Fechar ✕</button></div>
 <label>Iluminação<select id="skyMode"><option value="auto">Automática · relógio local</option><option value="day">Sempre dia</option><option value="night">Sempre noite</option></select></label>
 <label>Qualidade do salão<select id="quality14"><option value="auto">Adaptativa</option><option value="eco">Econômica</option><option value="high">Alta · 1080p</option></select></label><p id="clockHint"></p><label><input type="checkbox" id="effectsToggle"> Animar brasas e fogos nas janelas</label>
-<nav><button id="callOptions">Áudio da chamada</button><button id="replayGate">Rever portal</button><button id="replayTour">Rever tour</button><button id="classicBtn">Modo clássico</button></nav></dialog>
+<nav><button id="callOptions">Áudio da chamada</button><button id="rift" data-hall-replay-cinematic>Fenda dimensional</button><button id="replayGate">Rever portal</button><button id="replayTour">Rever tour</button><button id="classicBtn">Modo clássico</button></nav></dialog>
 <style>
 :host{display:grid;width:100%;height:100%;min-height:0;overflow:hidden}
 main{width:min(100%,calc((100dvh - var(--mn-titlebar-height,0px))*16/9))}

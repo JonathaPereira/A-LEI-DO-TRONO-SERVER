@@ -43,7 +43,6 @@ import { APP_RELEASE_VERSION, openReleaseNotesPanel } from '../../lib/applicatio
 import { HallEventView } from '../hall-event/hall-event-view';
 import { HallDimensionalCinematic } from '../hall-event/dimensional-cinematic';
 import {
-  courtEnabled,
   needsCourtUpgrade,
   HALL_EVENT_STORAGE_KEY,
   NEW_YEAR_2027_HALL_ENABLED,
@@ -51,6 +50,7 @@ import {
 } from '../../lib/hall-event/model';
 import {
   HALL_CINEMATIC_REPLAY_EVENT,
+  markHallCinematicSeen,
   readHallCinematicSeen,
   shouldPlayHallCinematic,
   triggerHallCinematicReplay,
@@ -899,10 +899,10 @@ export function ApplicationShell({
     }
   };
   const hallAccount = session?.user?.id;
-  const illustrated = Boolean(hallAccount && courtEnabled(hallAccount));
+  const showCourtGate = Boolean(hallAccount && needsCourtUpgrade(hallAccount));
   // Only migrate a classic preference left by a previous portal. Choosing
   // classic in the new gate writes the per-account marker before switching.
-  const upgrade = Boolean(hallAccount && readHallCinematicSeen() && needsCourtUpgrade(hallAccount));
+  const upgrade = Boolean(showCourtGate && readHallCinematicSeen());
   const hallEventActive = shouldShowHallEvent({
     enabled: NEW_YEAR_2027_HALL_ENABLED,
     authenticated: Boolean(session?.user) && sessionReady && Boolean(runtime),
@@ -926,7 +926,7 @@ export function ApplicationShell({
   >(() => (readHallCinematicSeen() ? 'done' : 'idle'));
   const [cinematicRunId, setCinematicRunId] = useState(0);
   useEffect(() => {
-    if (!hallEventActive || illustrated) return;
+    if (!hallEventActive || showCourtGate) return;
     if (
       cinematicState === 'idle' &&
       shouldPlayHallCinematic({
@@ -938,7 +938,7 @@ export function ApplicationShell({
     ) {
       setCinematicState('waiting-intro');
     }
-  }, [hallEventActive, illustrated, cinematicState, game, isAndroid]);
+  }, [hallEventActive, showCourtGate, cinematicState, game, isAndroid]);
   useEffect(() => {
     if (cinematicState !== 'waiting-intro') return;
     if (!hallEventActive) {
@@ -1102,7 +1102,10 @@ export function ApplicationShell({
               <HallEventView
                 catalog={<Catalog runtime={runtime} />}
                 runtime={runtime}
-                onSelectHall={() => setHallMode('hall')}
+                onSelectHall={() => {
+                  markHallCinematicSeen();
+                  setHallMode('hall');
+                }}
                 onSwitchClassic={() => {
                   if (screen !== 'chatOnlyScreen') runtime.TronoPortal.showOnly('chatOnlyScreen');
                   setHallMode('classic');

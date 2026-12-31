@@ -27,7 +27,7 @@ function isGameAsset(relativePath) {
 
 function isExcludedFromCommunication(relativePath) {
   const normalized = relativePath.split(path.sep).join('/');
-  return isGameAsset(normalized) || normalized.startsWith('hall-3d/');
+  return isGameAsset(normalized);
 }
 
 function copyFiltered(src, dest, rel = '') {

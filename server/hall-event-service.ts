@@ -103,6 +103,7 @@ export function createHallEventService({ wss, send }: HallEventServiceOptions) {
       facingY: clean.facingY,
       courtSeat,
       courtTable: clean.courtTable,
+      seatPose: clean.seatPose,
       seated: clean.seated,
       seatIdx: clean.seatIdx,
       avatar: clean.avatar,

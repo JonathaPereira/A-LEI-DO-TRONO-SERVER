@@ -10,8 +10,8 @@ const { startFixture } = require('./auth-fixture');
 const ARTIFACT_DIR = path.resolve('artifacts/hall-event-2027');
 
 test(
-  'New Year 2027 Medieval Hall: full E2E with real audio/screen bot, adaptive 4->6 table, TV drag/resize, games library and classic toggle',
-  { timeout: 180000 },
+  'Illustrated hall with adaptive seating, synchronized mirrors, open voice, TVs and classic mode',
+  { timeout: 240000 },
   async (t) => {
     const server = await new Promise((resolve) => {
       const s = express()
@@ -83,7 +83,6 @@ test(
             localStorage.setItem('mnHallEvent2027TourSeenV1', '1');
             if (classicMode) localStorage.setItem('mnHallEvent2027Mode', 'classic');
 
-            localStorage.setItem('mn.court.330.enabled.' + data.user.id, '0');
             window.WebSocket = class extends WebSocket {
               constructor(...args) {
                 super(...args);
@@ -181,107 +180,94 @@ test(
         return { page, context, data, nickname };
       }
 
-      // Helper: convert Hall world coordinates -> canvas client coordinates (VIEW_W=1260, VIEW_H=720)
-      async function clickHallWorld(page, worldX, worldY, cameraX = 0) {
-        const box = await page.locator('[data-hall-canvas]').boundingBox();
-        assert(box, 'Hall canvas must have boundingBox');
-        const viewW = 1260;
-        const viewH = 720;
-        const scale = Math.min(box.width / viewW, box.height / viewH);
-        const offsetX = (box.width - viewW * scale) / 2;
-        const offsetY = (box.height - viewH * scale) / 2;
-        const clientX = box.x + offsetX + (worldX - cameraX) * scale;
-        const clientY = box.y + offsetY + worldY * scale;
-        await page.mouse.click(clientX, clientY);
-      }
-
-      // 1. Launch Main User in Salão 2027
       const user = await spawnClient({ index: 1, nickname: 'Jonatha Host', toneHz: 440 });
       const p = user.page;
-
-      await expect(p.locator('[data-hall-event-root="true"]')).toBeVisible();
+      const court = p.locator('[data-court]'),
+        world = court.locator('#world');
+      const shot = async (name) => p.screenshot({ path: path.join(ARTIFACT_DIR, name + '.png') });
+      const seated = async (canvas) =>
+        expect(canvas).toHaveAttribute('data-seated', 'true', { timeout: 20000 });
+      await court.locator('#jumpHall').click();
       await expect(p.locator('#chatOnlyScreen')).toBeHidden();
-      await p.waitForTimeout(450);
-      await p.screenshot({ path: path.join(ARTIFACT_DIR, '01-salao-inicial.png') });
-
-      // 2. Humanized Avatar Customizer
-      await t.test(
-        'humanized avatar customizer updates and persists fades/build and back-view toggle',
-        async () => {
-          await p.locator('[data-hall-open-avatar]').click();
-          const modal = p.locator('[data-hall-avatar-modal]');
-          await expect(modal).toBeVisible();
-          await modal.getByRole('button', { name: 'Cabelo e óculos' }).click();
-          await modal.getByRole('button', { name: 'Óculos: Redondo' }).click();
-          await modal.getByLabel('Cor da armação').fill('#7c34ee');
-          await modal.getByRole('button', { name: 'Black Power Alto', exact: true }).click();
-          await modal.locator('[data-avatar-turn-toggle]').click();
-          await expect(modal.locator('[data-avatar-turn-toggle]')).toContainText('Ver Frente');
-          await modal.locator('[data-avatar-turn-toggle]').click();
-          await modal.getByRole('button', { name: 'Degradê + Topete', exact: true }).click();
-          await modal.getByRole('button', { name: 'Barba: Cheia', exact: true }).click();
-          await p.waitForTimeout(200);
-          await p.screenshot({ path: path.join(ARTIFACT_DIR, '02-avatar-customizer.png') });
-          await modal.getByRole('button', { name: 'Salvar e Voltar ao Salão' }).click();
-          await expect(modal).toBeHidden();
-          const stored = await p.evaluate(() => {
-            const id = window.TronoAuth.user.id;
-            return JSON.parse(localStorage.getItem('mnHallAvatar2027:' + id) || 'null');
-          });
-          assert.equal(stored.hairStyle, 'fade-quiff');
-          assert.equal(stored.glassesColor, '#7c34ee');
-          assert.equal(stored.beard, 'full');
-        },
-      );
-
-      // 3. Walk into Main Table -> pull chair -> sit -> connect real open-mic voice
-      await t.test(
-        'walking into main wooden table sits avatar and connects real voice call',
-        async () => {
-          // Player spawns at (650, 650); clicking on carpet at (650, 565) walks into the table zone
-          await clickHallWorld(p, 650, 565, 0);
-          await expect
-            .poll(() => p.evaluate(() => window.TronoSocial.voiceJoined), { timeout: 15000 })
-            .toBe(true);
-          await expect
-            .poll(() => p.locator('[data-hall-event-root]').getAttribute('data-hall-seated'), {
-              timeout: 15000,
-            })
-            .toBe('true');
-          assert.equal(
-            await p.locator('[data-hall-event-root]').getAttribute('data-hall-table-tier'),
-            '4',
-          );
-          assert.equal(
-            await p.locator('[data-hall-event-root]').getAttribute('data-hall-table-occupants'),
-            '1',
-          );
-        },
-      );
-
-      // 4. Real Audio Bot joins call (open-mic, NO PTT!)
+      await t.test('gender, facial shape and accessories persist per account', async () => {
+        await court.locator('#edit').click();
+        for (const name of ['Feminino', 'Coração', 'Costas', 'Frente', 'Acessórios', 'Samurai']) {
+          await court.getByRole('button', { name, exact: true }).click();
+        }
+        await court.locator('#save').click();
+        const saved = await p.evaluate(() =>
+          JSON.parse(localStorage.getItem('mnHallAvatar2027:' + window.TronoAuth.user.id)),
+        );
+        assert.equal(saved.gender, 'feminino');
+        assert.equal(saved.court.face, 4);
+        assert.equal(saved.court.jewel, 18);
+        await court.locator('#edit').click();
+        await expect(court.getByRole('button', { name: 'Feminino' })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+        await court.locator('#closeBtn').click();
+      });
       const bot2 = await spawnClient({ index: 2, nickname: 'Bot Cavaleiro', toneHz: 550 });
+      const remote = bot2.page.locator('[data-court]'),
+        other = remote.locator('#world');
+      await remote.locator('#jumpHall').click();
       await t.test(
-        'real bot joins voice call with live WebRTC audio and triggers open-mic speaking indicator without PTT',
+        'mirror follows only nearby people on both clients, and fireworks respect the hook',
         async () => {
-          await expect(bot2.page.locator('[data-hall-event-root="true"]')).toBeVisible();
-          await clickHallWorld(bot2.page, 650, 565, 0);
-          await expect
-            .poll(() => bot2.page.evaluate(() => window.TronoSocial.voiceJoined), {
-              timeout: 15000,
-            })
-            .toBe(true);
+          await expect(world).toHaveAttribute('data-reflections', '0');
+          await p.evaluate(() => (window.__mnForceFireworks = true));
+          await expect(world).toHaveAttribute('data-fireworks', 'true');
+          await shot('01-espelho-vazio');
+          const hiddenDraws = await world.evaluate(async (canvas) => {
+            const ctx = canvas.getContext('2d');
+            const draw = ctx.drawImage;
+            let draws = 0;
+            ctx.drawImage = function (...args) {
+              draws++;
+              return draw.apply(this, args);
+            };
+            try {
+              Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+              document.dispatchEvent(new Event('visibilitychange'));
+              await new Promise((resolve) => setTimeout(resolve, 400));
+              return draws;
+            } finally {
+              delete document.hidden;
+              ctx.drawImage = draw;
+              document.dispatchEvent(new Event('visibilitychange'));
+            }
+          });
+          assert.equal(hiddenDraws, 0, 'background hall must stop drawing');
+
+          await remote.locator('#glassHot').click();
+          await expect(other).toHaveAttribute('data-reflections', '1', { timeout: 16000 });
+          await expect(world).toHaveAttribute('data-reflections', '1', { timeout: 12000 });
+          await shot('02-espelho-colega');
+          await court.locator('#glassHot').click();
+          await expect(other).toHaveAttribute('data-reflections', '2', { timeout: 18000 });
+          await expect(world).toHaveAttribute('data-reflections', '2', { timeout: 12000 });
+          await court.locator('#glassHot').click();
+          await expect(court.locator('#glassBox')).toBeVisible();
+          await court.locator('#closeGlass').click();
+          await p.evaluate(() => (window.__mnForceFireworks = false));
+          await expect(world).toHaveAttribute('data-fireworks', 'false');
+        },
+      );
+      await t.test(
+        'two simultaneous arrivals have separate chairs and open voice without PTT',
+        async () => {
+          await Promise.all([court, remote].map((c) => c.locator('#seat').click()));
+          await Promise.all([seated(world), seated(other)]);
+          assert.notEqual(
+            await world.getAttribute('data-court-seat'),
+            await other.getAttribute('data-court-seat'),
+          );
+          await expect(world).toHaveAttribute('data-reflections', '0');
           // Verify real remote audio element & live receiver track on User
           await expect
             .poll(() => p.locator('#remoteAudioHost audio').count(), { timeout: 15000 })
             .toBe(1);
-          await expect
-            .poll(
-              () => p.locator('[data-hall-event-root]').getAttribute('data-hall-table-occupants'),
-              { timeout: 12000 },
-            )
-            .toBe('2');
-
           const liveTracks = await p.evaluate(
             () =>
               window.__pcs
@@ -313,14 +299,23 @@ test(
             assert.equal(rx.playbackContext, null);
           }
 
-          await p.waitForTimeout(350);
-          await p.screenshot({ path: path.join(ARTIFACT_DIR, '03-call-com-bot-falando.png') });
+          await shot('03-call-com-bot-falando');
         },
       );
-
-      // 5. Adaptive Table Expansion (4 -> 6 when 5th participant joins, then contracts back!)
+      const hostSeat = await world.getAttribute('data-court-seat');
+      await t.test('clicking the floor cannot leave a chair or stop the call', async () => {
+        for (const canvas of [world, other]) {
+          const bounds = await canvas.boundingBox();
+          await canvas.click({ position: { x: bounds.width * 0.16, y: bounds.height * 0.86 } });
+        }
+        await p.waitForTimeout(900);
+        for (const canvas of [world, other])
+          await expect(canvas).toHaveAttribute('data-seated', 'true');
+        assert.equal(await world.getAttribute('data-court-seat'), hostSeat);
+        assert.equal(await p.evaluate(() => window.TronoSocial.voiceJoined), true);
+      });
       await t.test(
-        'adaptive wooden table expands from 4 to 6 seats when 5th participant enters call and contracts when they leave',
+        'classic callers expand the illustrated table and release their places',
         async () => {
           const extraBots = [];
           for (const idx of [3, 4, 5]) {
@@ -342,261 +337,13 @@ test(
             extraBots.push(b);
           }
 
-          await expect
-            .poll(
-              () => p.locator('[data-hall-event-root]').getAttribute('data-hall-table-occupants'),
-              { timeout: 15000 },
-            )
-            .toBe('5');
-          await expect
-            .poll(() => p.locator('[data-hall-event-root]').getAttribute('data-hall-table-tier'), {
-              timeout: 15000,
-            })
-            .toBe('6');
-
-          await p.waitForTimeout(500);
-          await p.screenshot({ path: path.join(ARTIFACT_DIR, '04-mesa-expandida-6-lugares.png') });
-
-          // Disconnect extra bots and verify table contracts back to 4 seats
-          for (const b of extraBots) {
-            await b.page.evaluate(() => window.TronoCallToolbar.activate('joinVoiceBtn'));
-            await b.context.close();
-          }
-          await expect
-            .poll(() => p.locator('[data-hall-event-root]').getAttribute('data-hall-table-tier'), {
-              timeout: 15000,
-            })
-            .toBe('4');
-          await expect
-            .poll(
-              () => p.locator('[data-hall-event-root]').getAttribute('data-hall-table-occupants'),
-              { timeout: 15000 },
-            )
-            .toBe('2');
+          await expect(world).toHaveAttribute('data-tier', '6', { timeout: 15000 });
+          await shot('04-mesa-expandida');
+          for (const bot of extraBots) await bot.context.close();
+          await expect(world).toHaveAttribute('data-tier', '4', { timeout: 15000 });
         },
       );
-
-      // 6. Bot shares screen -> appears on TV 1 -> Draggable & Diagonally Resizable -> Tela Cheia
-      await t.test(
-        'bot screen share appears on TV 1, opens reduced draggable/diagonally-resizable viewer, and toggles fullscreen',
-        async () => {
-          await bot2.page.locator('[data-hall-control="screenShareBtn"]').click();
-          const screenDialog = bot2.page.locator('#screenOptionsDialog');
-          await expect(screenDialog).toBeVisible();
-          await bot2.page.locator('#screenOptionsConfirm').click();
-          await expect
-            .poll(
-              () => p.locator('[data-hall-event-root]').getAttribute('data-hall-live-screens'),
-              { timeout: 15000 },
-            )
-            .toBe('1');
-
-          // Click directly on TV 1 on the Hall canvas (center world coords x: 475, y: 256)
-          await clickHallWorld(p, 475, 256, 0);
-          const viewer = p.locator('[data-hall-tv-viewer="table"]');
-          await expect(viewer).toBeVisible();
-
-          if (!restricted) {
-            await expect
-              .poll(() => viewer.locator('video').evaluate((v) => v.videoWidth), { timeout: 15000 })
-              .toBeGreaterThan(0);
-          }
-
-          await p.waitForTimeout(300);
-          await p.screenshot({ path: path.join(ARTIFACT_DIR, '05-tv-modo-mesa.png') });
-
-          // Drag header by (+90, +45)
-          const beforeDrag = await viewer.boundingBox();
-          const dragBar = p.locator('[data-hall-tv-drag]');
-          const dragBox = await dragBar.boundingBox();
-          await p.mouse.move(dragBox.x + 80, dragBox.y + dragBox.height / 2);
-          await p.mouse.down();
-          await p.mouse.move(dragBox.x + 170, dragBox.y + dragBox.height / 2 + 45, { steps: 6 });
-          await p.mouse.up();
-          const afterDrag = await viewer.boundingBox();
-          assert(
-            afterDrag.x > beforeDrag.x + 40 && afterDrag.y > beforeDrag.y + 20,
-            `TV window must move when dragged: before=${JSON.stringify(beforeDrag)} after=${JSON.stringify(afterDrag)}`,
-          );
-
-          // Diagonal resize (+140 width, +90 height)
-          const resizeHandle = p.locator('[data-hall-tv-resize]');
-          const rBox = await resizeHandle.boundingBox();
-          await p.mouse.move(rBox.x + rBox.width / 2, rBox.y + rBox.height / 2);
-          await p.mouse.down();
-          await p.mouse.move(rBox.x + rBox.width / 2 + 140, rBox.y + rBox.height / 2 + 90, {
-            steps: 6,
-          });
-          await p.mouse.up();
-          const afterResize = await viewer.boundingBox();
-          assert(
-            afterResize.width > afterDrag.width + 90 && afterResize.height > afterDrag.height + 50,
-            `TV window must resize diagonally in both axes: before=${JSON.stringify(afterDrag)} after=${JSON.stringify(afterResize)}`,
-          );
-
-          await p.screenshot({ path: path.join(ARTIFACT_DIR, '06-tv-redimensionada.png') });
-
-          // Fullscreen mode (must stay safely below desktop titlebar and above dock, zero cropping)
-          await p.locator('[data-hall-tv-mode-toggle]').click();
-          const fsViewer = p.locator('[data-hall-tv-viewer="fullscreen"]');
-          await expect(fsViewer).toBeVisible();
-          const fsBox = await fsViewer.boundingBox();
-          assert(
-            fsBox && fsBox.y >= 40 && fsBox.x >= 10 && fsBox.y + fsBox.height <= 800,
-            `Fullscreen TV must stay inside safe viewport bounds: ${JSON.stringify(fsBox)}`,
-          );
-          await p.screenshot({ path: path.join(ARTIFACT_DIR, '07-tv-tela-cheia.png') });
-
-          // Close TV viewer and stop Bot screen share
-          await p.locator('[data-hall-tv-viewer] button[aria-label="Fechar TV"]').click();
-          await expect(p.locator('[data-hall-tv-viewer]')).toBeHidden();
-          await bot2.page.locator('[data-hall-control="screenShareBtn"]').click();
-          await expect
-            .poll(
-              () => p.locator('[data-hall-event-root]').getAttribute('data-hall-live-screens'),
-              { timeout: 12000 },
-            )
-            .toBe('0');
-        },
-      );
-
-      // 7. Bancada de Configurações & Mural #Geral Chat
-      await t.test(
-        'settings workbench and #Geral chat drawer open real app modals/chat',
-        async () => {
-          await p.locator('[data-hall-open-settings]').click();
-          const settingsDialog = p.locator('dialog[open]');
-          await expect(settingsDialog).toBeVisible();
-          await p.keyboard.press('Escape');
-          await expect(settingsDialog).toBeHidden();
-
-          await p.locator('[data-hall-open-chat]').click();
-          const chatDrawer = p.locator('[data-hall-drawer="chat"]');
-          await expect(chatDrawer).toBeVisible();
-          const composer = chatDrawer.locator('textarea, input[type="text"]').first();
-          await expect(composer).toBeVisible();
-          await composer.fill('Feliz 2027 no Salão Medieval!');
-          await composer.press('Enter');
-          await expect(chatDrawer.getByText('Feliz 2027 no Salão Medieval!')).toBeVisible();
-          await chatDrawer.locator('button[aria-label="Fechar painel"]').click();
-          await expect(chatDrawer).toBeHidden();
-        },
-      );
-
-      // 8. Sala de Jogos Multiplayer (porta -> mantém call ativa! Só botão Levantar sai da call!)
-      await t.test(
-        'both clients see each other walk, and opening games keeps the voice connection',
-        async () => {
-          for (const [walker, observer, x] of [
-            [p, bot2.page, 210],
-            [bot2.page, p, 1080],
-          ]) {
-            await clickHallWorld(walker, x, 645);
-            await expect(observer.locator('[data-hall-canvas]')).toHaveAttribute(
-              'data-walking-peers',
-              '1',
-              { timeout: 8000 },
-            );
-            await expect(observer.locator('[data-hall-canvas]')).toHaveAttribute(
-              'data-walking-peers',
-              '0',
-              { timeout: 8000 },
-            );
-            for (const page of [walker, observer])
-              assert.equal(await page.evaluate(() => window.TronoSocial.voiceJoined), true);
-          }
-          await p.locator('[data-hall-games]').click();
-          const dialog = p.getByRole('dialog', { name: 'Biblioteca de jogos' });
-          await expect(dialog.locator('[data-game]').first()).toBeVisible();
-          await dialog.getByRole('button', { name: 'Voltar ao Salão' }).click();
-          await expect(dialog).toBeHidden();
-          assert.equal(await p.evaluate(() => window.TronoSocial.voiceJoined), true);
-          // Now explicitly click "Levantar" -> ONLY this disconnects from the voice call!
-          await p.locator('[data-hall-stand-up]').click();
-          await expect
-            .poll(() => p.locator('[data-hall-event-root]').getAttribute('data-hall-in-call'), {
-              timeout: 12000,
-            })
-            .toBe('false');
-        },
-      );
-
-      // 9. Guided Spotlight Tour
-      await t.test('guided spotlight tour highlights targets with skip support', async () => {
-        await p.locator('[data-hall-open-tour]').click();
-        const tour = p.locator('[data-hall-tour="true"]');
-        await expect(tour).toBeVisible();
-        assert.equal(await tour.getAttribute('data-hall-tour-step'), 'settings');
-        await p.locator('[data-hall-tour-next]').click();
-        assert.equal(await tour.getAttribute('data-hall-tour-step'), 'table');
-        await p.locator('[data-hall-tour-next]').click();
-        await expect(tour).toHaveAttribute('data-hall-tour-step', 'tvs');
-        const tv = await p.locator('[data-hall-tour-spotlight]').boundingBox();
-        const canvas = await p.locator('[data-hall-canvas]').boundingBox();
-        assert.ok(tv.y + tv.height / 2 < canvas.y + canvas.height * 0.42);
-        await p.locator('[data-hall-tour-skip]').click();
-        await expect(tour).toBeHidden();
-      });
-
-      // 10. Reversible Classic Layout toggle & return
-      await t.test(
-        'classic toggle restores original Discord layout untouched and returns to Hall',
-        async () => {
-          await p.locator('[data-hall-switch-classic]').click();
-          await expect(p.locator('[data-hall-event-root]')).toBeHidden();
-          await expect(p.locator('#chatOnlyScreen')).toBeVisible();
-          await expect(p.locator('[data-return-hall-event="true"]')).toBeVisible();
-          await p.locator('[data-return-hall-event="true"]').click();
-          await expect(p.locator('[data-hall-event-root="true"]')).toBeVisible();
-        },
-      );
-
-      await t.test('illustrated hall uses the signed-in account and existing call', async () => {
-        await p.locator('[data-open-court]').click();
-        const court = p.locator('[data-court]');
-        await court.locator('#jumpHall').click();
-        await court.locator('#edit').click();
-        await court.getByRole('button', { name: 'Acessórios', exact: true }).click();
-        await court.getByRole('button', { name: 'Samurai', exact: true }).click();
-        await court.locator('#save').click();
-        assert.equal(
-          await p.evaluate(
-            () =>
-              JSON.parse(localStorage.getItem('mnHallAvatar2027:' + window.TronoAuth.user.id)).court
-                .jewel,
-          ),
-          18,
-        );
-        if (!(await p.evaluate(() => window.TronoSocial.voiceJoined)))
-          await court.locator('#seat').click();
-        await expect
-          .poll(() => p.evaluate(() => window.TronoSocial.voiceJoined), { timeout: 15000 })
-          .toBe(true);
-        async function switchToSmall(view) {
-          const world = view.locator('#world');
-          await expect(world).toHaveAttribute('data-seated', 'true', { timeout: 18000 });
-          await view.locator('#swapTable').click();
-          await expect(world).toHaveAttribute('data-court-seat', /^[6-9]$/);
-          await expect(world).toHaveAttribute('data-seated', 'true', { timeout: 18000 });
-          return world.getAttribute('data-court-seat');
-        }
-        const hostSeat = await switchToSmall(court);
-        await expect(court.locator('#seat')).toHaveText('Levantar', { timeout: 15000 });
-        assert.equal(await p.evaluate(() => window.TronoSocial.voiceJoined), true);
-        // The second account is still in the original hall's call.
-        await bot2.page.locator('[data-open-court]').click();
-        const remote = bot2.page.locator('[data-court]');
-        await remote.locator('#jumpHall').click();
-        await expect(remote.locator('#linkState')).toHaveText('2 no salão', { timeout: 10000 });
-        assert.notEqual(await switchToSmall(remote), hostSeat);
-        const world = court.locator('#world');
-        const bounds = await world.boundingBox();
-        await world.click({ position: { x: bounds.width * 0.53, y: bounds.height * 0.84 } });
-        await expect(world).toHaveAttribute('data-seated', 'false');
-        await expect(world).toHaveAttribute('data-court-seat', hostSeat);
-        assert.equal(await p.evaluate(() => window.TronoSocial.voiceJoined), true);
-        await court.locator('#returnBtn').click();
-        await expect(world).toHaveAttribute('data-seated', 'true', { timeout: 18000 });
+      await t.test('a signaling outage restores the reservation and open call', async () => {
         await p.evaluate(() => {
           window.__previousSocket = window.__hallSocket;
           window.__hallSocket.close(4000, 'fixture transient loss');
@@ -610,6 +357,10 @@ test(
         await expect(remote.locator('#linkState')).toHaveText('2 no salão', { timeout: 15000 });
         await expect(world).toHaveAttribute('data-seated', 'true', { timeout: 18000 });
         assert.equal(await p.evaluate(() => window.TronoSocial.voiceJoined), true);
+
+        assert.equal(await world.getAttribute('data-court-seat'), hostSeat);
+      });
+      await t.test('screen sharing opens a draggable, resizable and full-screen TV', async () => {
         await remote.locator('#share').click();
         await bot2.page.locator('#screenOptionsConfirm').click();
         await expect(p.locator('[data-hall-event-root]')).toHaveAttribute(
@@ -618,7 +369,90 @@ test(
           { timeout: 15000 },
         );
         await court.locator('#tv0').click();
+        const viewer = p.locator('[data-hall-tv-viewer="table"]');
+        await expect(viewer).toBeVisible();
+
+        if (!restricted) {
+          await expect
+            .poll(() => viewer.locator('video').evaluate((v) => v.videoWidth), { timeout: 15000 })
+            .toBeGreaterThan(0);
+        }
+
+        await p.waitForTimeout(300);
+        await p.screenshot({ path: path.join(ARTIFACT_DIR, '05-tv-modo-mesa.png') });
+
+        // Drag header by (+90, +45)
+        const beforeDrag = await viewer.boundingBox();
+        const dragBar = p.locator('[data-hall-tv-drag]');
+        const dragBox = await dragBar.boundingBox();
+        await p.mouse.move(dragBox.x + 80, dragBox.y + dragBox.height / 2);
+        await p.mouse.down();
+        await p.mouse.move(dragBox.x + 170, dragBox.y + dragBox.height / 2 + 45, { steps: 6 });
+        await p.mouse.up();
+        const afterDrag = await viewer.boundingBox();
+        assert(
+          afterDrag.x > beforeDrag.x + 40 && afterDrag.y > beforeDrag.y + 20,
+          `TV window must move when dragged: before=${JSON.stringify(beforeDrag)} after=${JSON.stringify(afterDrag)}`,
+        );
+
+        // Diagonal resize (+140 width, +90 height)
+        const resizeHandle = p.locator('[data-hall-tv-resize]');
+        const rBox = await resizeHandle.boundingBox();
+        await p.mouse.move(rBox.x + rBox.width / 2, rBox.y + rBox.height / 2);
+        await p.mouse.down();
+        await p.mouse.move(rBox.x + rBox.width / 2 + 140, rBox.y + rBox.height / 2 + 90, {
+          steps: 6,
+        });
+        await p.mouse.up();
+        const afterResize = await viewer.boundingBox();
+        assert(
+          afterResize.width > afterDrag.width + 90 && afterResize.height > afterDrag.height + 50,
+          `TV window must resize diagonally in both axes: before=${JSON.stringify(afterDrag)} after=${JSON.stringify(afterResize)}`,
+        );
+
+        await p.screenshot({ path: path.join(ARTIFACT_DIR, '06-tv-redimensionada.png') });
+
+        // Fullscreen mode (must stay safely below desktop titlebar and above dock, zero cropping)
+        await p.locator('[data-hall-tv-mode-toggle]').click();
+        const fsViewer = p.locator('[data-hall-tv-viewer="fullscreen"]');
+        await expect(fsViewer).toBeVisible();
+        const fsBox = await fsViewer.boundingBox();
+        assert(
+          fsBox && fsBox.y >= 40 && fsBox.x >= 10 && fsBox.y + fsBox.height <= 800,
+          `Fullscreen TV must stay inside safe viewport bounds: ${JSON.stringify(fsBox)}`,
+        );
+        await p.screenshot({ path: path.join(ARTIFACT_DIR, '07-tv-tela-cheia.png') });
+
+        // Close TV viewer and stop Bot screen share
+        await p.locator('[data-hall-tv-viewer] button[aria-label="Fechar TV"]').click();
+        await expect(p.locator('[data-hall-tv-viewer]')).toBeHidden();
+
+        await court.locator('#tv0').click();
         await expect(p.locator('[data-hall-tv-viewer]')).toBeVisible();
+      });
+      await t.test('settings, guided tour, chat and games preserve voice', async () => {
+        await p.locator('[data-hall-tv-viewer] button[aria-label="Fechar TV"]').click();
+        await court.locator('#toolsHot').click();
+        await expect(court.locator('#prefs')).toBeVisible();
+        await court.locator('#donePrefs').click();
+        await court.locator('#tourBtn').click();
+        await expect(court.locator('#guide')).toBeVisible();
+        await court.locator('#skipStep').click();
+        await court.locator('#chat').click();
+        const drawer = p.locator('[data-hall-drawer="chat"]');
+        const composer = drawer.locator('textarea,input[type=text]').first();
+        await composer.fill('Feliz Ano Novo!');
+        await composer.press('Enter');
+        await expect(drawer.getByText('Feliz Ano Novo!', { exact: true })).toBeVisible();
+        await drawer.getByRole('button', { name: 'Fechar', exact: true }).click();
+        await court.locator('#games').click();
+        await expect(p.getByRole('dialog', { name: 'Biblioteca de jogos' })).toBeVisible();
+        await p.keyboard.press('Escape');
+        assert.equal(await p.evaluate(() => window.TronoSocial.voiceJoined), true);
+        await court.locator('#tv0').click();
+        await expect(p.locator('[data-hall-tv-viewer]')).toBeVisible();
+      });
+      await t.test('only Levantar leaves voice, and classic remains reversible', async () => {
         await bot2.context.close();
         await expect(p.locator('[data-hall-tv-viewer]')).toBeHidden({ timeout: 15000 });
         await expect(court.locator('#linkState')).toHaveText('1 no salão', { timeout: 10000 });
@@ -631,8 +465,7 @@ test(
         await court.locator('#modeBtn').click();
         await expect(p.locator('#chatOnlyScreen')).toBeVisible();
         await p.locator('[data-return-hall-event="true"]').click();
-        await p.locator('[data-court] #back3d').click();
-        await expect(p.locator('[data-hall-canvas]')).toBeVisible();
+        await expect(court.locator('#world')).toBeVisible();
       });
       assert.deepEqual(errors, [], 'Zero uncaught page errors expected');
     } finally {

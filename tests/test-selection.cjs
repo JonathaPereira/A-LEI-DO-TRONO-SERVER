@@ -77,7 +77,7 @@ test('select-tests isolates screen-share and hall-event edits on demand without 
   assert.ok(!screenPlan.coreTests.includes('tests/soundboard.cjs'));
 
   const hallPlan = planForChangedFiles({
-    files: ['src/lib/hall-event/hybrid-scene.ts', 'public/hall-3d/wooden-table.gltf'],
+    files: ['src/components/hall-event/court/scene.js', 'public/assets/court/table.webp'],
   });
   assert.equal(hallPlan.mode, 'selective');
   assert.equal(hallPlan.includeGames, false);

@@ -1,6 +1,11 @@
+import { addGenderPicker } from '../avatar-customizer';
 import { template } from './template';
 import {
+  defaultAvatarForId,
   COURT_SEATS,
+  courtLayout,
+  nearCourtMirror,
+  fireworksActive,
   loadSavedHallAvatar,
   saveHallAvatar,
   sanitizeHallAvatar,
@@ -22,7 +27,7 @@ export function mountCourt(host, accountId, actions) {
     linkState,
     games,
     chat,
-    back3d,
+    rift,
     tourBtn,
     modeBtn,
     settings13,
@@ -34,8 +39,7 @@ export function mountCourt(host, accountId, actions) {
     trigger,
     cam,
     share,
-    swapTable,
-    returnBtn,
+
     seat,
     notice,
     glassBox,
@@ -105,30 +109,65 @@ export function mountCourt(host, accountId, actions) {
     img.src = '/assets/court/' + name + '.webp';
     return img;
   });
+  const crest = new Image();
+  crest.src = '/assets/court-crown.svg';
   let tableRequest = null,
     home = null,
     awaitingSeat = false;
-  const visibleSeats = new Set();
+  let layout = courtLayout([]);
+  // Voice-only clients have no illustrated presence. Fill unreserved places
+  // locally, without writing synthetic accounts into the presence service.
+  const voiceOnly = new Map();
+  let occupancyKey = '';
   function rebuildSeats() {
-    visibleSeats.clear();
-    for (const i of [0, 1, 6, 7]) visibleSeats.add(i);
-    if (home !== null) visibleSeats.add(home);
-    for (const m of members.values()) if (m.courtSeat !== null) visibleSeats.add(m.courtSeat);
+    const ids = [];
+    if (home !== null) ids.push(home);
+    for (const m of members.values()) if (m.courtSeat !== null) ids.push(m.courtSeat);
+    const present = new Set([...members.values()].map((m) => m.accountId));
+    const callers = state.participants
+      .filter((person) => !person.self && !present.has(person.accountId))
+      .sort((a, b) => a.id.localeCompare(b.id));
+    const active = new Set();
+    for (const caller of callers) {
+      const id = COURT_SEATS.findIndex((_, i) => !ids.includes(i));
+      if (id === -1) break;
+      ids.push(id);
+      active.add(caller.id);
+      const cached = voiceOnly.get(caller.id);
+      voiceOnly.set(caller.id, {
+        caller,
+        id,
+        avatar: cached?.avatar ?? unpack(defaultAvatarForId(caller.accountId || caller.id)),
+      });
+    }
+    for (const id of voiceOnly.keys()) if (!active.has(id)) voiceOnly.delete(id);
+    const key = ids.join(',');
+    if (key !== occupancyKey) {
+      occupancyKey = key;
+      layout = courtLayout(ids);
+      const spot = layout.byId.get(home);
+      if (spot && returning && path.length) path = route(spot.x, spot.y);
+      if (spot && goal === 1) {
+        x = spot.x;
+        y = spot.y;
+        back = y > 554;
+      }
+    }
+    world.dataset.tier = String(layout.tier);
+    world.dataset.occupants = String(ids.length);
   }
   function drawChairs(front) {
-    for (const i of visibleSeats) {
-      const spot = COURT_SEATS[i];
-      if (spot.y > 554 === front) chair(spot.x, spot.y - 19);
-    }
+    for (const spot of layout.spots) if (spot.y > 554 === front) chair(spot.x, spot.y);
   }
   const members = new Map();
-  let peer = null;
+
   const feeds = [null, null, null],
     tvs = [tv0, tv1, tv2];
   let reverseGlass = false,
     lastGlass = 0;
   const [dark, light, sheet, oak, steps, bench, rest] = images;
   const init = {
+      gender: 'masculino',
       fits: {},
       job: 1,
       weapon: 5,
@@ -214,6 +253,7 @@ export function mountCourt(host, accountId, actions) {
       oval(40, 13, 9, 12, skin);
       oval(40, 13, 6, 8, mix(skin, 0.74));
     });
+    const feminine = a.gender === 'feminino';
     let variant = face;
     face %= 4;
     let jaw = [
@@ -233,6 +273,22 @@ export function mountCourt(host, accountId, actions) {
         'L28 38Q0 70 -28 38Z',
         'Q47 38 0 49Q-47 38 -40 4',
       ][variant - 4];
+    if (feminine) {
+      const chin = [47, 51, 54, 46, 52, 47, 50, 51, 46, 49, 54, 46][variant];
+      const cheek = [37, 36, 35, 42, 34, 43, 32, 36, 33, 43, 30, 38][variant];
+      jaw =
+        'Q' +
+        cheek +
+        ' 34 10 ' +
+        (chin - 3) +
+        ' Q0 ' +
+        (chin + 3) +
+        ' -10 ' +
+        (chin - 3) +
+        ' Q-' +
+        cheek +
+        ' 34 -40 4';
+    }
     let high = [-45, -76, -44, -58][a.model] ?? -55;
     let outline = new Path2D(
       'M-40 4 Q-44 ' + high + ' 0 ' + high + ' Q44 ' + high + ' 40 4 ' + jaw + 'Z',
@@ -256,6 +312,7 @@ export function mountCourt(host, accountId, actions) {
       g.save();
       g.translate([19, 19, 19, 19, 17, 21, 18, 20, 16, 21, 16, 19][variant], 1);
       g.rotate([0, 0, 0, 0, -0.16, 0.12, -0.13, 0.09, -0.11, 0.12, 0.04, -0.07][variant]);
+      g.scale(feminine ? 1.07 : 1, feminine ? 1.13 : 0.94);
       if (a.blink) {
         shape('M-11 1Q0 9 13 -2', null, line, 2.4);
       } else {
@@ -263,16 +320,28 @@ export function mountCourt(host, accountId, actions) {
           variant === 8 ? 1.13 : 1,
           [0.94, 1.13, 0.86, 1.04, 1.28, 0.83, 1.03, 0.74, 1.32, 0.92, 0.84, 1.24][variant],
         );
-        shape('M-12 3Q-5 -13 12 -4 Q13 10 1 10Q-8 10 -12 3', '#fff4dc');
+        shape(
+          [
+            'M-12 3Q-5 -13 12 -4 Q13 10 1 10Q-8 10 -12 3',
+            'M-13 1Q-1 -13 13 -3Q6 14 -13 1',
+            'M-13 2L-7 -6Q4 -9 13 -5Q10 9 0 9Q-8 8 -13 2',
+            'M-12 2Q-4 -15 11 -5Q14 12 0 11Q-9 11 -12 2',
+          ][variant % 4],
+          '#fff4dc',
+        );
         oval(0, 1, 8.6, 9.3, '#21100f');
         oval(0, 1, 7.6, 8.5, grad(-6, 15, eye, 0.35, 1.6));
         oval(0, 0, 4.8, 6.6, '#1d1114');
         oval(-3, -3, 2.55, 2.7, 'white');
         oval(4, 4, 1.15, 1.15, '#fff4c8');
         shape('M-13 3 Q-8 -12 11 -7L15 -9Q14 -4 11 -2Q-3 -11 -13 3', '#281411');
-        if (face % 2) shape('M8 -6L15 -12L12 -6Z', '#281410');
+        if (feminine) shape('M5 -7Q12 -6 18 -13L14 -6L19 -8L12 -2Z', '#2d1522');
+        else if (face % 2) shape('M8 -6L15 -12L12 -6Z', '#281410');
       }
       g.restore();
+      g.save();
+      g.translate(0, feminine ? -6 : ((variant % 3) - 1) * 2);
+      g.scale(1, feminine ? 0.78 : 1.08);
       shape(
         [
           'M6 -12Q16 -23 34 -13Q20 -18 8 -10Z',
@@ -284,6 +353,7 @@ export function mountCourt(host, accountId, actions) {
         mix(hair, 0.55),
         0.75,
       );
+      g.restore();
     });
     shape('M-3 18Q0 21 4 18', null, mix(skin, 0.48), 1.4);
     oval(0, 15, 2, 1, '#ffffff70');
@@ -296,6 +366,22 @@ export function mountCourt(host, accountId, actions) {
       shape('M-11 27Q0 26 11 27L9 30H-9Z', '#fff5db');
     } else if (a.mouth === 3) {
       shape('M-11 30Q0 35 11 30', null, line, 1.8);
+    } else if (feminine) {
+      shape(
+        [
+          'M-13 27Q-6 24 0 27Q6 24 13 27Q0 41 -13 27',
+          'M-14 26Q0 32 14 26Q0 44 -14 26',
+          'M-12 29Q-3 25 1 28L13 24Q5 39 -12 29',
+          'M-11 29Q-5 25 0 27Q6 25 11 29Q0 36 -11 29',
+        ][face],
+        '#a7404a',
+        '#612328',
+      );
+      shape('M-9 28Q0 32 9 28', null, '#ffe4c8', 1.4);
+    } else if (variant % 3 === 1) {
+      shape('M-12 28Q0 37 14 25', null, line, 2.6);
+    } else if (variant % 3 === 2) {
+      shape('M-11 30Q0 26 11 30', null, line, 2.5);
     } else {
       shape(
         face === 2 ? 'M-15 29Q2 34 16 25Q4 41 -15 29' : 'M-16 27Q0 31 16 27Q0 48 -16 27',
@@ -752,6 +838,7 @@ export function mountCourt(host, accountId, actions) {
 
   function sprite(a, back = false) {
     let key = JSON.stringify([
+      a.gender,
       a.model,
       a.tone,
       a.hairTint,
@@ -1115,6 +1202,12 @@ export function mountCourt(host, accountId, actions) {
       });
     }
     if (tab === 0) {
+      addGenderPicker(row('Gênero', 'row'), draft.gender, (gender) => {
+        if (gender === draft.gender) return;
+        rememberEdit({ ...draft });
+        draft = { ...draft, gender, beard: 0, brow: gender === 'feminino' ? 1 : 2 };
+        render();
+      });
       set('Formato do rosto', 'face', [
         'Quadrado',
         'Oval',
@@ -1310,8 +1403,8 @@ export function mountCourt(host, accountId, actions) {
   };
   const g = world.getContext('2d');
   g.scale(1.5, 1.5);
-  let x = 692,
-    y = 685,
+  let x = 116,
+    y = 635,
     back = false,
     sitting = false,
     path = [],
@@ -1349,7 +1442,7 @@ export function mountCourt(host, accountId, actions) {
 
   function chair(x, y) {
     oval(x, y - 3, 46, 9, '#180b08a6');
-    g.drawImage(bench, x - 52, y - 84, 104, 91);
+    g.drawImage(bench, x - 60, y - 94, 120, 101);
   }
   let stride = 0,
     dir = 0;
@@ -1431,6 +1524,10 @@ export function mountCourt(host, accountId, actions) {
       g.drawImage(piece(2, 8, a.hatColor), left + (dir ? 4 : 0), y - 196 + bob, w, h);
     }
 
+    if (!rev) {
+      g.fillStyle = skins[a.skin];
+      g.fillRect(-5 + (dir ? 4 : 0), -147 + bob, 10, 14);
+    }
     g.drawImage(art, 140, 0, 488, cut * 2, -48 + (dir ? 4 : 0), -196 + bob, 96, cut * 0.4);
     if (!rev && a.model === 3) {
       g.save();
@@ -1506,9 +1603,19 @@ export function mountCourt(host, accountId, actions) {
       motion(g, a, fx, performance.now());
       g.restore();
     }
+    if (rev && amount > 0 && y > 554) {
+      // The front lip occludes the seated hips, with boots below the cushion.
+      g.save();
+      g.globalAlpha = amount;
+      g.beginPath();
+      g.rect(x - 61, y - 52, 122, 78);
+      g.clip();
+      g.drawImage(bench, x - 60, y - 82, 120, 101);
+      g.restore();
+    }
     if (name) {
       if ((mine && muted && !speaking) || a.quiet) name += ' · Mudo';
-      if (amount > 0 && y > 554) yy = y + 17;
+      if (amount > 0 && y > 554) yy = y + 10;
       if (amount > 0 && name.length > 13) name = name.slice(0, 12) + '…';
       let l = 28 + name.length * 7 + (voice ? 18 : 0);
       box(
@@ -1530,24 +1637,75 @@ export function mountCourt(host, accountId, actions) {
   }
   function table(x, y, w, h) {
     oval(x, y + h - 12, w / 2 + 10, 22, '#09090b88');
-    g.drawImage(oak, x - w / 2, y, w, h);
+    // Stretch only the clear wood between the food and the central runner.
+    const fixed = Math.min(w, 490);
+    const extra = (w - fixed) / 2;
+    const cuts = [0, 0.3, 0.35, 0.65, 0.7, 1];
+    let left = x - w / 2;
+    for (let i = 0; i < cuts.length - 1; i++) {
+      const fraction = cuts[i + 1] - cuts[i];
+      const width = fixed * fraction + (i === 1 || i === 3 ? extra : 0);
+      g.drawImage(
+        oak,
+        oak.width * cuts[i],
+        0,
+        oak.width * fraction,
+        oak.height,
+        left,
+        y,
+        width + 0.5,
+        h,
+      );
+      left += width;
+    }
     glow(x, y + 12, 38 + Math.sin(t * 5) * 4, '#ffbc4659');
   }
   function me() {
-    person(x, y - 19 * pose, player, actions.name, back, pose, path.length > 0 && pose === 0);
+    person(x, y - 12 * pose, player, actions.name, back, pose, path.length > 0 && pose === 0);
+  }
+  function banner() {
+    g.save();
+    g.translate(640, 201);
+    g.shadowColor = '#150605';
+    g.shadowBlur = 5;
+    const cloth = g.createLinearGradient(0, -20, 0, 20);
+    cloth.addColorStop(0, '#235341');
+    cloth.addColorStop(1, '#0a231d');
+    for (const side of [1, -1]) {
+      g.save();
+      g.scale(side, 1);
+      const tail = new Path2D('M113 -12L164 -8L151 6L164 21L111 17Z');
+      g.fillStyle = cloth;
+      g.fill(tail);
+      g.strokeStyle = '#d9a346';
+      g.stroke(tail);
+      g.restore();
+    }
+    box(-137, -19, 274, 38, cloth, '#f2c16e', 5);
+    g.shadowBlur = 0;
+    g.drawImage(crest, -129, -14, 28, 28);
+    g.font = 'bold 16px Georgia';
+    g.fillStyle = '#f8d383';
+    g.textAlign = 'left';
+    g.fillText('M&N', -95, 6);
+    g.fillRect(-47, -11, 1, 22);
+    g.fillStyle = '#ffedb3';
+    g.font = 'bold 20px Georgia';
+    g.fillText('Feliz Ano Novo', -35, 7);
+    g.restore();
   }
   function paint() {
     g.drawImage(night ? dark : light, 0, 0, 1280, 720);
     for (let j = 0; j < 3; j++) wallTV(j);
     drawGlass();
     ambience();
+    banner();
     box(43, 352, 136, 26, '#241309eb', '#cc8c42');
     text('Configurações', 111, 370);
     drawChairs(false);
     renderMembers(false);
     if (y < 554) me();
-    table(390, 434, visibleSeats.has(2) || visibleSeats.has(5) ? 498 : 433, 181);
-    table(947, 445, visibleSeats.has(8) || visibleSeats.has(9) ? 367 : 331, 167);
+    table(640, 432, layout.width, 188);
     drawChairs(true);
     renderMembers(true);
     if (y >= 554) me();
@@ -1555,7 +1713,7 @@ export function mountCourt(host, accountId, actions) {
   let lastPose = -1;
 
   function frame(ms) {
-    if (signal.aborted) return;
+    if (signal.aborted || document.hidden) return;
     if (
       (gate.open || prefs.open || guide.open || actions.covered()) &&
       !path.length &&
@@ -1666,6 +1824,7 @@ export function mountCourt(host, accountId, actions) {
         y = v;
         path.shift();
         if (!path.length) {
+          if (nearCourtMirror(x, y)) back = true;
           leaving = false;
           if (returning) {
             back = y > 554;
@@ -1683,7 +1842,8 @@ export function mountCourt(host, accountId, actions) {
 
   let state = actions.read();
   function walkHome() {
-    const spot = COURT_SEATS[home];
+    rebuildSeats();
+    const spot = layout.byId.get(home);
     returning = true;
     goal = 0;
     path = route(spot.x, spot.y);
@@ -1697,17 +1857,9 @@ export function mountCourt(host, accountId, actions) {
         home = null;
         returning = false;
         goal = 0;
-        path = route(692, 685);
+        path = route(116, 635);
       }
       return;
-    }
-    if (slot.table !== tableRequest) {
-      tell(
-        home === null
-          ? 'Mesa cheia. Reservamos um lugar na outra mesa.'
-          : 'Mesa cheia. Seu lugar foi mantido.',
-      );
-      tableRequest = slot.table;
     }
     if (home === m.courtSeat) return;
     home = m.courtSeat;
@@ -1731,7 +1883,7 @@ export function mountCourt(host, accountId, actions) {
         : sitting
           ? isSeated()
             ? '● ' + state.room
-            : '● Explorando'
+            : 'A caminho da mesa'
           : 'Fora da chamada';
     linkState.textContent = members.size + 1 + ' no salão';
     seat.disabled =
@@ -1745,9 +1897,6 @@ export function mountCourt(host, accountId, actions) {
           : sitting
             ? 'Levantar'
             : 'Sentar';
-    swapTable.disabled = !sitting || seat.disabled || awaitingSeat || home === null;
-    swapTable.textContent = tableRequest === 'small' ? 'Mesa maior' : 'Mesa menor';
-    returnBtn.hidden = home === null || awaitingSeat || !sitting || returning || goal === 1;
     for (const [el, key, label] of [
       [mic, 'muteMicBtn', muted ? 'Mudo' : 'Mic'],
       [sound, 'deafenVoiceBtn', 'Áudio'],
@@ -1767,7 +1916,10 @@ export function mountCourt(host, accountId, actions) {
   };
   chat.onclick = actions.chat;
   games.onclick = actions.games;
-  back3d.onclick = actions.back;
+  rift.onclick = () => {
+    prefs.close();
+    window.TronoHallCinematic?.replay();
+  };
   callOptions.onclick = () => {
     prefs.close();
     actions.settings();
@@ -1780,7 +1932,7 @@ export function mountCourt(host, accountId, actions) {
       }),
   );
   function route(u, v) {
-    let lanes = [108, 692, 1180];
+    let lanes = [108, 1172];
     let lane = lanes.sort(
       (a, b) => Math.abs(x - a) + Math.abs(u - a) - Math.abs(x - b) - Math.abs(u - b),
     )[0];
@@ -1790,18 +1942,6 @@ export function mountCourt(host, accountId, actions) {
     else if (y < 554 != v < 554) start.push([lane, y], [lane, v]);
     return [...start, [u, v]];
   }
-  swapTable.onclick = () => {
-    if (swapTable.disabled) return;
-    tableRequest = tableRequest === 'small' ? 'large' : 'small';
-    awaitingSeat = true;
-    update();
-  };
-  returnBtn.onclick = () => {
-    if (!returnBtn.hidden) {
-      walkHome();
-      update();
-    }
-  };
   world.onclick = (e) => {
     let u = (e.offsetX / world.clientWidth) * 1280,
       v = (e.offsetY / world.clientHeight) * 720;
@@ -1809,10 +1949,10 @@ export function mountCourt(host, accountId, actions) {
       glassHot.click();
       return;
     }
-    if (v < 392 || leaving || returning) return;
+    if (v < 392 || leaving || returning || sitting || state.pending) return;
     u = Math.min(1220, Math.max(60, u));
     v = Math.max(441, Math.min(700, v));
-    if (v > 538 && v < 657) v = 663;
+    if (v > 538 && v < 657 && Math.abs(u - 640) < layout.width / 2 + 30) v = 680;
     goal = 0;
     path = route(u, v);
     update();
@@ -1832,6 +1972,7 @@ export function mountCourt(host, accountId, actions) {
   function pack(a) {
     const { fits, auto, emote, ...outfit } = a;
     return {
+      gender: a.gender,
       court: { ...outfit, v: 1, jewelFit: fit(a, 'jewel'), frameFit: fit(a, 'frame') },
       headgear:
         {
@@ -1868,6 +2009,7 @@ export function mountCourt(host, accountId, actions) {
     }
     return {
       ...init,
+      gender: a.gender,
       jewel: { wizard: 4, crown: 1, halo: 7, bandana: 13, beanie: 17, cap: 19 }[a.headgear] || 0,
       hatColor: a.headgearColor,
       model: Math.max(0, hairs.indexOf(a.hairStyle)),
@@ -1911,7 +2053,12 @@ export function mountCourt(host, accountId, actions) {
     ctx.restore();
   }
   function drawGlass() {
+    const local = nearCourtMirror(x, y);
+    const nearby = [...members.values()].filter((m) => nearCourtMirror(m.px, m.py));
+    const peer = nearby[0];
     const friend = peer?.avatar;
+    const reflections = local ? [{ avatar: player, voice: speaking }, ...nearby] : nearby;
+    world.dataset.reflections = String(reflections.length);
     const talkSelf = sitting && speaking;
     g.save();
     g.beginPath();
@@ -1923,9 +2070,21 @@ export function mountCourt(host, accountId, actions) {
     g.clip();
     g.fillStyle = '#1b353960';
     g.fillRect(1100, 180, 105, 200);
-    mirrorFigure(g, player, friend ? 1169 : 1151, 365, friend ? 0.32 : 0.49, false, talkSelf);
-    if (friend) mirrorFigure(g, friend, 1135, 353, 0.3, false, peer.voice);
+    const group = reflections.slice(0, 3);
+    const scale = [0, 0.48, 0.31, 0.22][group.length];
+    group.forEach((m, i) =>
+      mirrorFigure(
+        g,
+        m.avatar,
+        1151 + (i - (group.length - 1) / 2) * scale * 107,
+        352,
+        scale,
+        false,
+        m.voice,
+      ),
+    );
     g.restore();
+    if (!local && glassBox.open) glassBox.close();
     if (!glassBox.open || t - lastGlass < 0.06) return;
     lastGlass = t;
     const ctx = reflection.getContext('2d');
@@ -1943,6 +2102,19 @@ export function mountCourt(host, accountId, actions) {
     if (friend) figure(friend, 290, peer.name, peer.voice, peer.facingY < 0);
   }
   glassHot.onclick = () => {
+    if (!nearCourtMirror(x, y)) {
+      if (sitting || leaving || returning || state.pending)
+        tell('Use Levantar antes de ir ao espelho.');
+      else {
+        // Stand beside the glass so the full-size sprite cannot cover the reflection.
+        const leftBusy = [...members.values()].some(
+          (m) => m.px < 1150 && nearCourtMirror(m.px, m.py),
+        );
+        path = route(leftBusy ? 1220 : 1064, 451);
+        tell('Clique no espelho ao chegar para ampliar.');
+      }
+      return;
+    }
     reverseGlass = false;
     turnGlass.textContent = 'Ver costas';
     glassBox.showModal();
@@ -1999,16 +2171,32 @@ export function mountCourt(host, accountId, actions) {
   };
   effectsToggle.onchange = () => persist('.effects', effectsToggle.checked ? 'on' : 'off');
   localSky();
-  const clockInterval = setInterval(() => localSky(), 10000);
+  let ready = false;
+  const clockInterval = setInterval(() => {
+    if (!document.hidden) localSky();
+  }, 10000);
   document.addEventListener(
     'visibilitychange',
     () => {
-      if (!document.hidden) localSky();
+      cancelAnimationFrame(raf);
+      clearTimeout(delay);
+      clearTimeout(gateFrame);
+      if (!document.hidden) {
+        localSky();
+        if (ready) {
+          if (gate.open) gateArt(performance.now());
+          raf = requestAnimationFrame(frame);
+        }
+      }
     },
     { signal },
   );
   function ambience() {
-    if (!effectsToggle.checked) return;
+    const fireworks =
+      window.__mnForceFireworks ??
+      (night && fireworksActive(new Date().getHours()) && effectsToggle.checked);
+    world.dataset.fireworks = String(Boolean(fireworks));
+    if (!effectsToggle.checked && !fireworks) return;
     glow(640, 339, 106 + 8 * Math.sin(t * 4) + 5 * Math.sin(t * 8), '#ff922266');
     for (let j = 0; j < 14; j++) {
       const q = (t * (0.36 + j * 0.009) + j * 0.271) % 1;
@@ -2020,33 +2208,53 @@ export function mountCourt(host, accountId, actions) {
         'rgba(255,196,97,' + (1 - q) + ')',
       );
     }
-    if (!night) return;
-    g.save();
-    for (const [i, cx] of [301, 982].entries()) {
-      const time = t + i * 2.63,
-        age = time % 5;
-      if (age > 1.75) continue;
-      const cy = 149 + 16 * Math.sin(Math.floor(time / 5) * 3),
-        r = 35 * (1 - Math.exp(-age * 2.8));
+    if (!fireworks) return;
+    const colors = ['#ffe5a1', '#75e2ff', '#ff8ca9', '#abffcf', '#e9acff'];
+    for (const [side, cx] of [301, 982].entries()) {
+      const cycle = t + side * 1.25;
+      const age = cycle % 2.5;
+
+      const color = colors[(Math.floor(cycle / 2.5) + side * 2) % colors.length];
+      const cy = 168 + Math.sin(Math.floor(cycle / 2.5) * 7) * 15;
       g.save();
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = 0.13 * Math.max(0, 1 - Math.abs(age - 0.65));
+      glow(cx, cy, 95, color);
+      g.globalAlpha = 1;
       g.beginPath();
-      g.ellipse(cx, 156, 43, 66, 0, 0, Math.PI * 2);
+      g.roundRect(cx - 42, 111, 84, 154, [42, 42, 0, 0]);
       g.clip();
-      g.globalAlpha = 0.94 * (1 - age / 1.75);
-      for (let j = 0; j < 26; j++) {
-        const a = j * 2.4,
-          d = r * (0.68 + 0.32 * Math.cos(j * 3));
-        const xx = cx + d * Math.cos(a),
-          yy = cy + d * Math.sin(a) + age * age * 10;
-        if (Math.abs(xx - cx) > 4 && Math.abs(yy - 160) > 4)
-          oval(xx, yy, 1.3, 1.35, i ? '#8fe8ff' : '#ffdc90');
+      g.strokeStyle = color;
+      if (age < 0.48) {
+        const yy = 262 - ((262 - cy) * age) / 0.48;
+        g.beginPath();
+        g.moveTo(cx, yy + 19);
+        g.lineTo(cx, yy);
+        g.stroke();
+        oval(cx, yy, 1.8, 2, 'white');
+      } else {
+        const d = age - 0.48;
+        g.globalAlpha = Math.pow(1 - d / 2.02, 1.35);
+        for (let i = 0; i < 30; i++) {
+          const angle = i * 2.4 + side,
+            r = (1 - Math.exp(-d * 3)) * (24 + 17 * Math.sin(i * 2.8));
+          const dx = r * Math.cos(angle),
+            dy = r * Math.sin(angle);
+          const xx = cx + dx,
+            yy = cy + dy + 12 * d * d;
+          g.lineWidth = 0.9;
+          g.beginPath();
+          g.moveTo(xx - dx * 0.28, yy - dy * 0.28 - 6 * d);
+          g.lineTo(xx, yy);
+          g.stroke();
+          oval(xx, yy, 1.4, 1.4, i % 3 === 0 ? '#fff8ca' : color);
+        }
       }
       g.restore();
     }
-    g.restore();
   }
   function gateArt(ms) {
-    if (!gate.open) return;
+    if (!gate.open || document.hidden) return;
     const c = gateway.getContext('2d'),
       k = quietMotion ? 1 : ms / 1000;
     c.drawImage(night ? dark : light, 330, 0, 620, 720, 0, 0, 560, 700);
@@ -2117,17 +2325,12 @@ export function mountCourt(host, accountId, actions) {
     [
       [glassHot],
       'Seu reflexo',
-      'Veja seu personagem de frente e de costas. Em dupla, o espelho também mostra seu amigo. Clique em Personalizar avatar para mudar o visual.',
+      'Chegue perto do espelho para ver seu reflexo e o de quem estiver ao lado. Clique nele para ampliar.',
     ],
     [
       [seat],
       'Entrar e sair da chamada',
-      'Clique em Sentar para entrar na chamada. Levantar desconecta você e leva seu avatar para fora do tapete.',
-    ],
-    [
-      [swapTable],
-      'Duas mesas, uma chamada',
-      'Clique no piso para explorar ou use este botão para trocar de mesa. A conversa continua enquanto você anda.',
+      'A mesa cresce até dez lugares. Sentar entra na chamada. Use Levantar para sair da voz e voltar a andar.',
     ],
     [
       [mic, sound],
@@ -2221,7 +2424,7 @@ export function mountCourt(host, accountId, actions) {
   quality.onchange = () => {
     persist('.quality', quality.value);
     resizeScene();
-    if (t) paint();
+    if (t && !document.hidden) paint();
   };
   window.addEventListener('resize', resizeScene, { signal });
   resizeScene();
@@ -2261,7 +2464,7 @@ export function mountCourt(host, accountId, actions) {
     let moving = path.length || pose !== goal || effect;
     let talking = speaking;
     for (const member of members.values()) {
-      moving ||= member.walk;
+      moving ||= member.walk || member.amount !== member.seatPose;
       talking ||= member.voice;
     }
     // A speaking indicator or a wall thumbnail doesn't require a full-rate room.
@@ -2321,11 +2524,21 @@ export function mountCourt(host, accountId, actions) {
       facingX: dir,
       facingY: back ? -1 : 1,
       courtTable: tableRequest,
+      seatPose: Math.round(pose * 20) / 20,
       seated: isSeated(),
       seatIdx: isSeated() ? home : null,
       avatar: appearance,
     };
-    const key = [data.x, data.y, dir, back, data.seated, data.seatIdx, data.courtTable].join();
+    const key = [
+      data.x,
+      data.y,
+      dir,
+      back,
+      data.seatPose,
+      data.seated,
+      data.seatIdx,
+      data.courtTable,
+    ].join();
     if (!confirmed && ms >= nextSync) {
       actions.snapshot();
       previous = '';
@@ -2338,8 +2551,29 @@ export function mountCourt(host, accountId, actions) {
     }
   }
   function renderMembers(front) {
+    for (const { caller, avatar, id } of voiceOnly.values()) {
+      const spot = layout.byId.get(id);
+      if (spot && spot.y > 554 === front)
+        person(
+          spot.x,
+          spot.y - 12,
+          { ...avatar, voice: caller.speaking, quiet: caller.muted },
+          caller.name,
+          front,
+          1,
+        );
+    }
     for (const member of members.values()) {
+      const slot = layout.byId.get(member.courtSeat);
+      if (slot && (member.seated || member.seatPose > 0)) {
+        member.x = slot.x;
+        member.y = slot.y;
+        member.facingY = slot.y > 554 ? -1 : 1;
+      }
       if (member.py >= 554 !== front) continue;
+      const target = member.seated ? 1 : member.seatPose;
+      member.amount +=
+        Math.sign(target - member.amount) * Math.min(0.12, Math.abs(target - member.amount));
       const dx = member.x - member.px,
         dy = member.y - member.py;
       member.walk = Math.abs(dx) + Math.abs(dy) > 1;
@@ -2350,7 +2584,7 @@ export function mountCourt(host, accountId, actions) {
       member.voice = !!participant?.speaking;
       person(
         member.px,
-        member.py - (member.seated ? 19 : 0),
+        member.py - member.amount * 12,
         {
           ...member.avatar,
           remote: true,
@@ -2361,8 +2595,8 @@ export function mountCourt(host, accountId, actions) {
         },
         member.name + (participant?.deafened ? ' · Sem áudio' : ''),
         member.facingY < 0,
-        member.seated ? 1 : 0,
-        member.walk && !member.seated,
+        member.amount,
+        member.walk && member.amount === 0 && !member.seated,
       );
     }
   }
@@ -2378,11 +2612,6 @@ export function mountCourt(host, accountId, actions) {
     const safe = sanitizeHallStatePayload(m),
       old = members.get(m.clientId);
     const slot = Number.isInteger(m.courtSeat) ? COURT_SEATS[m.courtSeat] : null;
-    if (safe.seated && slot) {
-      safe.x = slot.x;
-      safe.y = slot.y;
-      safe.facingY = slot.y > 554 ? -1 : 1;
-    }
     members.set(m.clientId, {
       ...safe,
       courtSeat: slot ? m.courtSeat : null,
@@ -2391,6 +2620,7 @@ export function mountCourt(host, accountId, actions) {
       name: String(m.name || 'Membro').slice(0, 22),
       px: old?.px ?? safe.x,
       py: old?.py ?? safe.y,
+      amount: old?.amount ?? safe.seatPose,
       stride: old?.stride ?? 0,
       walk: !!old,
     });
@@ -2404,7 +2634,7 @@ export function mountCourt(host, accountId, actions) {
       for (const id of members.keys()) if (!live.has(id)) members.delete(id);
       msg.members.forEach(apply);
     } else return;
-    peer = members.values().next().value || null;
+
     update();
   }
   function detach(i) {
@@ -2424,7 +2654,7 @@ export function mountCourt(host, accountId, actions) {
       nextSync = 0;
       if (sitting) awaitingSeat = true;
       members.clear();
-      peer = null;
+
       previous = '';
     }
     state = next;
@@ -2437,7 +2667,7 @@ export function mountCourt(host, accountId, actions) {
       home = null;
       tableRequest = sitting ? 'large' : null;
       awaitingSeat = sitting;
-      path = sitting ? [] : route(x < 408 ? 108 : x < 936 ? 692 : 1180, 685);
+      path = sitting ? [] : route(x < 640 ? 88 : 1192, 675);
     }
     for (let i = 0; i < 3; i++) {
       const source = state.screens[i];
@@ -2459,12 +2689,13 @@ export function mountCourt(host, accountId, actions) {
   }
   const off = actions.subscribe(receive);
   sync();
-  Promise.all(images.map((img) => img.decode()))
+  Promise.all([...images, crest].map((img) => img.decode()))
     .then(() => {
       if (signal.aborted) return;
-      paint();
+      ready = true;
+      if (!document.hidden) paint();
       if (!pref('.mode', '')) showGate();
-      raf = requestAnimationFrame(frame);
+      if (!document.hidden) raf = requestAnimationFrame(frame);
     })
     .catch(() => {
       if (!signal.aborted) actions.failed();

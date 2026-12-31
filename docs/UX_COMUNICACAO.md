@@ -6,29 +6,21 @@ Atualizado em 25/10/2026. Contrato aprovado para a reconstrução. Plano e andam
 Os três marcos receberam aceite visual humano na conversa em 25/10/2026.
 O aceite não substitui as verificações técnicas registradas na migração.
 
-## Salão 3.3.0
+## Salão ilustrado 3.3.1
 
-No computador, a primeira abertura do **Salão ilustrado** após a atualização
-exibe o portal com opções de tour, entrada direta e retorno ao clássico. No salão
-ilustrado, **Salão 3D** reverte a escolha e **Clássico** abre a interface
-completa. Entrar no cenário não deve iniciar uma chamada. **Sentar** solicita
-entrada, **Levantar** encerra a chamada e caminhar mantém o áudio.
+O portal oferece tour opcional, entrada direta e acesso ao modo clássico. Entrar
+no cenário não inicia uma chamada. Antes de sentar, clique no piso para andar ou
+no espelho para se aproximar. O vidro reflete apenas pessoas próximas.
 
-A mesa maior comporta seis pessoas e a menor, quatro. Caminhar mantém o banco
-reservado. Se a mesa de destino estiver cheia, a troca preserva o lugar atual.
-Novos participantes ocupam a outra mesa se houver vaga. Com ambas lotadas,
-continuam na chamada e recebem um lugar por ordem de chegada quando alguém sai.
+**Sentar** entra na chamada com voz aberta. A mesa de madeira se adapta a 4, 6,
+8 ou 10 lugares. O avatar vira para o centro e se acomoda no banco. Clicar fora
+não altera a pose ou a voz. **Levantar** encerra a chamada e libera o banco.
+O modo clássico continua reversível. Os controles da chamada permanecem no rodapé.
 
-Preservar a ilustração medieval,
-madeira, verde e dourado, janelas, lareira e duas mesas retangulares.
-Trocar cervejas por pães e frutas. Usar bancos baixos com apoio visível,
-pés no piso e nomes livres dos rostos. Manter os controles nas posições familiares.
-
-Os quatro personagens são pontos de partida editáveis. Cada pessoa deve poder
-combinar traços faciais, pele, cabelos, barba, sobrancelhas, roupas, óculos e cores.
-A prévia deve reproduzir a aparência da sala, inclusive de costas e em movimento.
-Coordenar braços, pernas, tronco e capa ao andar. Evitar cortes, pés deslizando,
-saltos de escala, sobreposição de móveis e o desaparecimento de acessórios.
+Preservar o cenário medieval, os tons verde e dourado, as três TVs, a lareira e
+o estandarte de Ano Novo com a coroa M&N. Mostrar fogos nas janelas de 00h a 02h
+locais e pausar o desenho quando a página estiver oculta. O editor combina gênero,
+formato facial, tom de pele, cabelos, barba, acessórios, traje, arma e emotes.
 
 ## Experiência
 

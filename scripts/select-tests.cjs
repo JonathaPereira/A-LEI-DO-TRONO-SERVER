@@ -121,7 +121,7 @@ const SLICE_RULES = [
     patterns: [
       /^src\/lib\/hall-event\//i,
       /^src\/components\/hall-event\//i,
-      /^public\/hall-3d\//i,
+      /^public\/assets\/court\//i,
       /^server\/hall-event[^/]*\.ts$/i,
       /^tests\/hall-[^/]+\.(?:c?js)$/i,
     ],

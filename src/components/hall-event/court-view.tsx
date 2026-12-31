@@ -10,7 +10,6 @@ type Props = {
   catalog: React.ReactNode;
   onSelectHall(): void;
   onSwitchClassic(): void;
-  back(): void;
   accountId: string;
   name: string;
 };
@@ -20,7 +19,6 @@ export function CourtView({
   catalog,
   onSelectHall,
   onSwitchClassic,
-  back,
   accountId,
   name,
 }: Props) {
@@ -36,8 +34,8 @@ export function CourtView({
   const [error, setError] = useState('');
   const pending = useRef(false);
   const index = stage.screens.findIndex((person) => person.id === watch);
-  const latest = useRef({ stage, network, toolbar, onSelectHall, onSwitchClassic, back });
-  latest.current = { stage, network, toolbar, onSelectHall, onSwitchClassic, back };
+  const latest = useRef({ stage, network, toolbar, onSelectHall, onSwitchClassic });
+  latest.current = { stage, network, toolbar, onSelectHall, onSwitchClassic };
   useEffect(() => {
     let closed = false;
     async function voice(join: boolean) {
@@ -84,7 +82,8 @@ export function CourtView({
       }
     }
     const failed = () => {
-      if (!closed) setError('Falha ao carregar o salão ilustrado. Volte ao 3D para continuar.');
+      if (!closed)
+        setError('Falha ao carregar o salão ilustrado. Use o modo clássico para continuar.');
     };
     void import('./court/scene')
       .then(({ mountCourt }) => {
@@ -93,7 +92,6 @@ export function CourtView({
           name,
           voice,
           failed,
-          back: () => latest.current.back(),
           selectHall: () => latest.current.onSelectHall(),
           classic: () => latest.current.onSwitchClassic(),
           games: () => {
@@ -149,6 +147,7 @@ export function CourtView({
       data-hall-event-root="true"
       data-hall-engine="court"
       data-hall-in-call={stage.joined}
+      data-hall-speaking-count={stage.participants.filter((person) => person.speaking).length}
       data-hall-live-screens={stage.screens.length}
     >
       <div ref={host} data-court="" style={{ height: '100%' }} />
@@ -156,7 +155,7 @@ export function CourtView({
         <div role="alert" className={styles.topRight}>
           {error}
           <button onClick={() => setError('')}>Fechar</button>
-          <button onClick={back}>Salão 3D</button>
+          <button onClick={onSwitchClassic}>Modo clássico</button>
         </div>
       )}
       <dialog

@@ -23,16 +23,16 @@ estado de domínio. React observa os snapshots imutáveis por
 `getSnapshot`/`subscribe`; assinaturas de apresentação terminam na desmontagem.
 Comandos continuam nos donos existentes. `Trono*` são adaptadores desses donos.
 
-Em `src/components/hall-event/`, `HallEventView` monta um único renderizador por
-vez. A opção ilustrada carrega `court/scene.js` sob demanda. O Shadow DOM isola seus
+Em `src/components/hall-event/`, `HallEventView` monta apenas o salão ilustrado e
+carrega `court/scene.js` sob demanda. O Shadow DOM isola seus
 estilos. `CourtView` entrega os estados da sessão e encaminha ações às fachadas
 existentes. `TronoNetwork` continua dono da conexão. Os vídeos da parede recebem
 fluxos emprestados de `TronoCallStage`. Ao desmontar, a cena cancela animações,
 temporizadores e assinaturas e solta os vídeos sem parar as faixas da chamada.
-O serviço de presença em `server/hall-event-service.ts` recebe a preferência
+O serviço de presença em `server/hall-event-service.ts` recebe
 `courtTable` e devolve `courtSeat` em `hall-update` e `hall-snapshot`. O índice
 aponta para `COURT_SEATS`. A reserva por conexão independe da pose ilustrada.
-Clientes 3D sentados recebem uma posição equivalente sem alterar seu `seatIdx`.
+A geometria de `courtLayout` remapeia as reservas para uma única mesa. O protocolo mantém os identificadores antigos para compatibilidade. O cliente aplica `seatPose` também aos avatares remotos.
 O cliente solicita uma nova lista após a reconexão e repete a presença até receber a própria confirmação.
 A saída da cena (`leaveHall`) libera a reserva sem encerrar a voz.
 Os arquivos WebP da Proposta 14 ficam em `public/assets/court/`.

@@ -60,7 +60,7 @@ test(
               localStorage.setItem('mnHallEvent2027CinematicSeenV1', '1');
               if (!localStorage.getItem('mnHallEvent2027Mode'))
                 localStorage.setItem('mnHallEvent2027Mode', 'classic');
-            } else localStorage.setItem('mn.court.330.enabled.' + data.user.id, '0');
+            } else localStorage.setItem('mn.court.330.' + data.user.id + '.mode', 'hall');
           },
           { base: fixture.base, data: authData, upgrade },
         );
@@ -178,6 +178,7 @@ test(
       await t.test(
         'supports manual replay via Portal button and clean immediate skip',
         async () => {
+          await page.locator('[data-court] #settings13').click();
           await page.locator('[data-hall-replay-cinematic]').click();
           const cinematic = page.locator('[data-hall-cinematic="true"]');
           await expect(cinematic).toBeVisible({ timeout: 3000 });

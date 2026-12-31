@@ -34,9 +34,9 @@ export const HALL_TOUR_STEPS: readonly HallTourStep[] = Object.freeze([
   },
   {
     id: 'table',
-    title: 'Duas mesas, uma chamada',
+    title: 'Uma mesa para dez pessoas',
     description:
-      'Aproxime-se de uma das mesas para sentar e entrar na call com voz aberta (sem push-to-talk). Depois de entrar, você pode andar pelo salão sem cair da call — só sai clicando no botão "Levantar".',
+      'Use Sentar para entrar na chamada com voz aberta. Você fica no banco até clicar em Levantar para sair da voz.',
     worldRect: { x: 335, y: 350, w: 750, h: 230 },
     preferredSide: 'top',
   },
@@ -52,7 +52,7 @@ export const HALL_TOUR_STEPS: readonly HallTourStep[] = Object.freeze([
     id: 'avatar',
     title: 'Personalize Seu Avatar',
     description:
-      'Clique em "Meu Avatar" (ou no espelho à direita) para escolher corte de cabelo, barba, rosto, altura, porte físico, roupas e acessórios — as mudanças aparecem para os amigos.',
+      'Clique em "Meu Avatar" (ou no espelho à direita) para escolher corte de cabelo, barba, rosto, roupas e acessórios — as mudanças aparecem para os amigos.',
     selector: '[data-hall-open-avatar]',
     preferredSide: 'bottom',
   },

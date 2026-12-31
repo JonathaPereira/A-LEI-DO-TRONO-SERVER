@@ -1,37 +1,24 @@
 # Reconstrução do frontend e Infraestrutura MeN Games
 
-## Salão 3.3.0 · salão ilustrado
+## Salão ilustrado 3.3.1
 
-O **Salão ilustrado** é a entrada padrão no computador. O salão em Three.js continua disponível. O seletor guarda a opção por
-conta no navegador. A integração usa a presença do servidor com `avatar.court`
-versão 1, o editor, os comandos da chamada e o visualizador de TV do aplicativo.
-O perfil ilustrado fica no armazenamento local por conta. Trocar de dispositivo
-ainda não recupera essas escolhas.
+O Salão ilustrado é o único cenário no computador. A opção Clássico permanece
+reversível. O Android mantém o fluxo anterior. A cena usa uma mesa de 4, 6, 8 ou
+10 lugares. O servidor conserva os identificadores de reserva da 3.3.0 e transmite
+gênero, rosto e progresso da animação de sentar. Levantar encerra a voz. Clicar
+no piso enquanto sentado não movimenta o personagem.
 
-O servidor distribui dez bancos entre duas mesas e mantém a reserva durante o
-passeio. A fila e as trocas têm cobertura automatizada com 12 conexões simuladas.
+O editor preserva as escolhas salvas e oferece doze formatos por gênero.
+O espelho depende da distância de cada avatar. O estandarte reúne a coroa do
+aplicativo, M&N e a saudação de Ano Novo. Os fogos usam a hora local, de 00h até
+antes das 02h. Para validar na página de teste, defina `window.__mnForceFireworks`
+como `true` ou `false`. Apague a propriedade para restaurar o relógio.
 
-A validação local usa Chromium, contas de teste e mídia simulada. A conferência
-visual com dez conexões inclui clientes com o formato de presença do salão 3D.
-O portal é testado com o estado salvo pela 3.2.5 e após reiniciar em modo clássico.
-O Android mantém a interface clássica. Ainda é necessário confirmar o uso em
-máquinas físicas distintas e uma atualização instalada em Windows.
+A validação usa contas locais, WebSockets, mídia simulada e capturas do Chromium.
+O perfil ilustrado continua no armazenamento local por conta. A sincronização de
+presença não transfere o perfil salvo para outro dispositivo.
 
-Referência para os testes de aceitação
-
-1. Validar no protótipo o ciclo de marcha com braços, botas e capa, a troca de
-   direção, o assento e a saída pelo corredor até fora do tapete. Avaliar em movimento.
-2. Testar combinações independentes de rosto, cabelo, cor e acessórios nas vistas
-   frontal e traseira. Depois separar barba, sobrancelhas, pele e trajes, preservar
-   escolhas salvas e verificar a aparência em dois clientes.
-3. Integrar presença e voz. Andar mantém a chamada. Levantar encerra uma vez,
-   cancela o destino anterior e impede retorno automático. Testar as duas mesas.
-4. Validar TVs, PiP, espelho, tour, ciclo local de 05h a 17h e portal na primeira
-   abertura após atualização, com opção de pular e voltar ao clássico.
-5. Comparar uso de CPU, GPU e tempo por quadro com a versão atual em chamada,
-   minimizada e com vários participantes antes de decidir a troca do renderizador.
-
-## Salão em Three.js · alterações locais sobre a 3.2.4
+## Histórico do salão anterior à 3.3.1
 
 A cena de comunicação tem duas mesas adaptáveis na mesma chamada. O botão Jogos abre o
 catálogo existente. O estado de voz e a pose recebida pelo WebSocket são independentes.
