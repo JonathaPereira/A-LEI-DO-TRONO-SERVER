@@ -1,4 +1,9 @@
-import { sanitizeHallStatePayload, type HallPresenceMember } from '../src/lib/hall-event/model.ts';
+import {
+  COURT_SEATS,
+  type CourtTable,
+  sanitizeHallStatePayload,
+  type HallPresenceMember,
+} from '../src/lib/hall-event/model.ts';
 
 interface HallSocketLike {
   readonly clientId: string;
@@ -18,6 +23,46 @@ interface HallEventServiceOptions {
 export function createHallEventService({ wss, send }: HallEventServiceOptions) {
   const members = new Map<string, HallPresenceMember>();
 
+  const waiting = new Set<string>();
+  const owners = COURT_SEATS.map((): string | null => null);
+
+  function reserve(id: string, table: CourtTable | null) {
+    const old = owners.indexOf(id);
+    if (!table) {
+      waiting.delete(id);
+      if (old !== -1) owners[old] = null;
+      return null;
+    }
+    if (old !== -1 && COURT_SEATS[old].table === table) return old;
+    let slot = owners.findIndex((owner, i) => !owner && COURT_SEATS[i].table === table);
+    // Never give up an occupied seat for a failed transfer.
+    if (slot === -1 && old !== -1) return old;
+    if (slot === -1) slot = owners.indexOf(null);
+    if (slot === -1) {
+      waiting.add(id);
+      return null;
+    }
+    waiting.delete(id);
+    if (old !== -1) owners[old] = null;
+    owners[slot] = id;
+    return slot;
+  }
+
+  function fillVacancy() {
+    for (const id of waiting) {
+      if (!owners.includes(null)) break;
+      const member = members.get(id);
+      if (!member) {
+        waiting.delete(id);
+        continue;
+      }
+      const courtSeat = reserve(id, member.courtTable ?? 'large');
+      const updated = Object.freeze({ ...member, courtSeat, updatedAt: Date.now() });
+      members.set(id, updated);
+      broadcastToIdentified({ type: 'hall-update', member: updated });
+    }
+  }
+
   function isIdentified(ws: HallSocketLike): boolean {
     return Boolean(ws.account || ws.guest);
   }
@@ -31,7 +76,23 @@ export function createHallEventService({ wss, send }: HallEventServiceOptions) {
   function handleState(ws: HallSocketLike, message: unknown): void {
     const identity = ws.account || ws.guest;
     if (!identity) return;
+    if (
+      message &&
+      typeof message === 'object' &&
+      'leaveHall' in message &&
+      message.leaveHall === true
+    ) {
+      disconnect(ws);
+      return;
+    }
     const clean = sanitizeHallStatePayload(message);
+    const prior = members.get(ws.clientId);
+    const table = clean.courtTable ?? (clean.seated ? 'large' : null);
+    const unchanged =
+      prior &&
+      prior.courtTable === clean.courtTable &&
+      (clean.courtTable || prior.seated === clean.seated);
+    const courtSeat = unchanged ? prior.courtSeat : reserve(ws.clientId, table);
     const member: HallPresenceMember = Object.freeze({
       clientId: ws.clientId,
       accountId: identity.id,
@@ -40,6 +101,8 @@ export function createHallEventService({ wss, send }: HallEventServiceOptions) {
       y: clean.y,
       facingX: clean.facingX,
       facingY: clean.facingY,
+      courtSeat,
+      courtTable: clean.courtTable,
       seated: clean.seated,
       seatIdx: clean.seatIdx,
       avatar: clean.avatar,
@@ -47,6 +110,7 @@ export function createHallEventService({ wss, send }: HallEventServiceOptions) {
     });
     members.set(ws.clientId, member);
     broadcastToIdentified({ type: 'hall-update', member });
+    if (!unchanged) fillVacancy();
   }
 
   function sendSnapshot(ws: HallSocketLike): void {
@@ -72,11 +136,13 @@ export function createHallEventService({ wss, send }: HallEventServiceOptions) {
 
   function disconnect(ws: HallSocketLike): void {
     if (!members.delete(ws.clientId)) return;
+    reserve(ws.clientId, null);
     for (const client of wss.clients) {
       if (client !== ws && isIdentified(client)) {
         send(client, { type: 'hall-leave', clientId: ws.clientId });
       }
     }
+    fillVacancy();
   }
 
   return {

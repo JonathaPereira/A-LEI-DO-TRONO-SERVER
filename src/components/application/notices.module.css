@@ -196,3 +196,8 @@
 .sidebarLinkBtn:hover {
   background: rgba(255, 255, 255, 0.15);
 }
+
+:global(body:has([data-hall-engine='court'])) .notices {
+  top: max(64px, calc((100dvh - 56.25vw) / 2 + 64px));
+  bottom: auto;
+}

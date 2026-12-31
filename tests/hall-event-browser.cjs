@@ -83,6 +83,13 @@ test(
             localStorage.setItem('mnHallEvent2027TourSeenV1', '1');
             if (classicMode) localStorage.setItem('mnHallEvent2027Mode', 'classic');
 
+            localStorage.setItem('mn.court.330.enabled.' + data.user.id, '0');
+            window.WebSocket = class extends WebSocket {
+              constructor(...args) {
+                super(...args);
+                if (new URL(this.url).pathname === '/ws') window.__hallSocket = this;
+              }
+            };
             window.__pcs = [];
             const PC = RTCPeerConnection;
             window.RTCPeerConnection = class extends PC {
@@ -544,6 +551,89 @@ test(
         },
       );
 
+      await t.test('illustrated hall uses the signed-in account and existing call', async () => {
+        await p.locator('[data-open-court]').click();
+        const court = p.locator('[data-court]');
+        await court.locator('#jumpHall').click();
+        await court.locator('#edit').click();
+        await court.getByRole('button', { name: 'Acessórios', exact: true }).click();
+        await court.getByRole('button', { name: 'Samurai', exact: true }).click();
+        await court.locator('#save').click();
+        assert.equal(
+          await p.evaluate(
+            () =>
+              JSON.parse(localStorage.getItem('mnHallAvatar2027:' + window.TronoAuth.user.id)).court
+                .jewel,
+          ),
+          18,
+        );
+        if (!(await p.evaluate(() => window.TronoSocial.voiceJoined)))
+          await court.locator('#seat').click();
+        await expect
+          .poll(() => p.evaluate(() => window.TronoSocial.voiceJoined), { timeout: 15000 })
+          .toBe(true);
+        async function switchToSmall(view) {
+          const world = view.locator('#world');
+          await expect(world).toHaveAttribute('data-seated', 'true', { timeout: 18000 });
+          await view.locator('#swapTable').click();
+          await expect(world).toHaveAttribute('data-court-seat', /^[6-9]$/);
+          await expect(world).toHaveAttribute('data-seated', 'true', { timeout: 18000 });
+          return world.getAttribute('data-court-seat');
+        }
+        const hostSeat = await switchToSmall(court);
+        await expect(court.locator('#seat')).toHaveText('Levantar', { timeout: 15000 });
+        assert.equal(await p.evaluate(() => window.TronoSocial.voiceJoined), true);
+        // The second account is still in the original hall's call.
+        await bot2.page.locator('[data-open-court]').click();
+        const remote = bot2.page.locator('[data-court]');
+        await remote.locator('#jumpHall').click();
+        await expect(remote.locator('#linkState')).toHaveText('2 no salão', { timeout: 10000 });
+        assert.notEqual(await switchToSmall(remote), hostSeat);
+        const world = court.locator('#world');
+        const bounds = await world.boundingBox();
+        await world.click({ position: { x: bounds.width * 0.53, y: bounds.height * 0.84 } });
+        await expect(world).toHaveAttribute('data-seated', 'false');
+        await expect(world).toHaveAttribute('data-court-seat', hostSeat);
+        assert.equal(await p.evaluate(() => window.TronoSocial.voiceJoined), true);
+        await court.locator('#returnBtn').click();
+        await expect(world).toHaveAttribute('data-seated', 'true', { timeout: 18000 });
+        await p.evaluate(() => {
+          window.__previousSocket = window.__hallSocket;
+          window.__hallSocket.close(4000, 'fixture transient loss');
+        });
+        await p.waitForFunction(
+          () =>
+            window.__hallSocket !== window.__previousSocket &&
+            window.__hallSocket.readyState === WebSocket.OPEN,
+        );
+        await expect(court.locator('#linkState')).toHaveText('2 no salão', { timeout: 15000 });
+        await expect(remote.locator('#linkState')).toHaveText('2 no salão', { timeout: 15000 });
+        await expect(world).toHaveAttribute('data-seated', 'true', { timeout: 18000 });
+        assert.equal(await p.evaluate(() => window.TronoSocial.voiceJoined), true);
+        await remote.locator('#share').click();
+        await bot2.page.locator('#screenOptionsConfirm').click();
+        await expect(p.locator('[data-hall-event-root]')).toHaveAttribute(
+          'data-hall-live-screens',
+          '1',
+          { timeout: 15000 },
+        );
+        await court.locator('#tv0').click();
+        await expect(p.locator('[data-hall-tv-viewer]')).toBeVisible();
+        await bot2.context.close();
+        await expect(p.locator('[data-hall-tv-viewer]')).toBeHidden({ timeout: 15000 });
+        await expect(court.locator('#linkState')).toHaveText('1 no salão', { timeout: 10000 });
+        assert.equal(await court.locator('#world').getAttribute('data-court-seat'), hostSeat);
+        await court.locator('#seat').click();
+        await expect.poll(() => p.evaluate(() => window.TronoSocial.voiceJoined)).toBe(false);
+        await court.locator('#games').click();
+        await expect(p.getByRole('dialog', { name: 'Biblioteca de jogos' })).toBeVisible();
+        await p.keyboard.press('Escape');
+        await court.locator('#modeBtn').click();
+        await expect(p.locator('#chatOnlyScreen')).toBeVisible();
+        await p.locator('[data-return-hall-event="true"]').click();
+        await p.locator('[data-court] #back3d').click();
+        await expect(p.locator('[data-hall-canvas]')).toBeVisible();
+      });
       assert.deepEqual(errors, [], 'Zero uncaught page errors expected');
     } finally {
       for (const ctx of openContexts) {

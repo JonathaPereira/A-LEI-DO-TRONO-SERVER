@@ -40,7 +40,7 @@ test(
       });
       const authData = (await fixture.call('login', { email, password: 'Senha12!' })).data;
 
-      async function createFreshContext({ reducedMotion = 'no-preference' } = {}) {
+      async function createFreshContext({ upgrade = false, reducedMotion = 'no-preference' } = {}) {
         const context = await browser.newContext({
           viewport: { width: 1280, height: 800 },
           reducedMotion,
@@ -49,20 +49,46 @@ test(
           new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort(),
         );
         await context.addInitScript(
-          ({ base, data }) => {
+          ({ base, data, upgrade }) => {
             window.TRONO_BACKEND_URL = base;
             sessionStorage.setItem('mn-auth-session-v1', JSON.stringify(data));
             localStorage.setItem('tronoSfxEnabled', '0');
             localStorage.setItem('tronoMusicEnabled', '0');
             localStorage.setItem('mnReleaseNotesSeenV1', '99.99.99');
             localStorage.setItem('mnHallEvent2027TourSeenV1', '1');
-            // Intentionally DO NOT set mnHallEvent2027CinematicSeenV1 so first-open cinematic triggers!
+            if (upgrade) {
+              localStorage.setItem('mnHallEvent2027CinematicSeenV1', '1');
+              if (!localStorage.getItem('mnHallEvent2027Mode'))
+                localStorage.setItem('mnHallEvent2027Mode', 'classic');
+            } else localStorage.setItem('mn.court.330.enabled.' + data.user.id, '0');
           },
-          { base: fixture.base, data: authData },
+          { base: fixture.base, data: authData, upgrade },
         );
         return context;
       }
 
+      await t.test(
+        '3.3.0 opens the illustrated portal once after 3.2.5 and remembers classic',
+        async () => {
+          const upgraded = await createFreshContext({ upgrade: true });
+          try {
+            const tab = await upgraded.newPage();
+            await tab.goto(origin);
+            const court = tab.locator('[data-court]');
+            await expect(court.locator('#jumpHall')).toBeVisible({ timeout: 10000 });
+            await court.locator('#jumpHall').click();
+            await tab.reload();
+            await expect(court.locator('#world')).toBeVisible({ timeout: 10000 });
+            await expect(court.locator('#jumpHall')).toBeHidden();
+            await court.locator('#modeBtn').click();
+            await tab.reload();
+            await expect(tab.locator('[data-return-hall-event]')).toBeVisible({ timeout: 10000 });
+            await expect(court).toHaveCount(0);
+          } finally {
+            await upgraded.close();
+          }
+        },
+      );
       const context = await createFreshContext();
       const page = await context.newPage();
       page.setDefaultTimeout(15000);

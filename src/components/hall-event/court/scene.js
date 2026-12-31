@@ -1,0 +1,2487 @@
+import { template } from './template';
+import {
+  COURT_SEATS,
+  loadSavedHallAvatar,
+  saveHallAvatar,
+  sanitizeHallAvatar,
+  sanitizeHallStatePayload,
+} from '../../../lib/hall-event/model';
+
+export function mountCourt(host, accountId, actions) {
+  const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
+  root.innerHTML = template;
+  const {
+    roomScene,
+    world,
+    tv0,
+    tv1,
+    tv2,
+    toolsHot,
+    glassHot,
+    status,
+    linkState,
+    games,
+    chat,
+    back3d,
+    tourBtn,
+    modeBtn,
+    settings13,
+    day,
+    edit,
+    voiceLabel,
+    mic,
+    sound,
+    trigger,
+    cam,
+    share,
+    swapTable,
+    returnBtn,
+    seat,
+    notice,
+    glassBox,
+    glassTitle,
+    closeGlass,
+    reflection,
+    turnGlass,
+    styleGlass,
+    editor,
+    closeBtn,
+    preview,
+    views,
+    tabs,
+    options,
+    reset,
+    undo,
+    save,
+    gate,
+    arch,
+    gateway,
+    gateTitle,
+    enterHall,
+    jumpHall,
+    plain,
+    guide,
+    spot,
+    pointer,
+    tip,
+    progressText,
+    stepTitle,
+    explain,
+    skipStep,
+    prevStep,
+    nextStep,
+    prefs,
+    prefsTitle,
+    donePrefs,
+    skyMode,
+    quality14,
+    clockHint,
+    effectsToggle,
+    callOptions,
+    replayGate,
+    replayTour,
+    classicBtn,
+  } = Object.fromEntries(Array.from(root.querySelectorAll('[id]'), (el) => [el.id, el]));
+  const lifecycle = new AbortController();
+  const { signal } = lifecycle;
+  let raf = 0,
+    delay = 0,
+    toastTimer = 0;
+  const images = [
+    'night',
+    'day',
+    'faces',
+    'table',
+    'walk',
+    'seat',
+    'poses',
+    'hair',
+    'outfits',
+    'gear',
+    'weapons',
+    'hats',
+  ].map((name) => {
+    const img = new Image();
+    img.src = '/assets/court/' + name + '.webp';
+    return img;
+  });
+  let tableRequest = null,
+    home = null,
+    awaitingSeat = false;
+  const visibleSeats = new Set();
+  function rebuildSeats() {
+    visibleSeats.clear();
+    for (const i of [0, 1, 6, 7]) visibleSeats.add(i);
+    if (home !== null) visibleSeats.add(home);
+    for (const m of members.values()) if (m.courtSeat !== null) visibleSeats.add(m.courtSeat);
+  }
+  function drawChairs(front) {
+    for (const i of visibleSeats) {
+      const spot = COURT_SEATS[i];
+      if (spot.y > 554 === front) chair(spot.x, spot.y - 19);
+    }
+  }
+  const members = new Map();
+  let peer = null;
+  const feeds = [null, null, null],
+    tvs = [tv0, tv1, tv2];
+  let reverseGlass = false,
+    lastGlass = 0;
+  const [dark, light, sheet, oak, steps, bench, rest] = images;
+  const init = {
+      fits: {},
+      job: 1,
+      weapon: 5,
+      edge: '#55d6ff',
+      cloth: '#3458c7',
+      trim: '#f3b653',
+      hairTint: null,
+      hatColor: '#3458c7',
+      mark: 0,
+      auto: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+      emote: 0,
+      model: 0,
+      face: 0,
+      skin: 2,
+      brow: 2,
+      beard: 3,
+      iris: 0,
+      fuzz: 0,
+      tone: 0,
+      frame: 1,
+      rim: '#47c2ad',
+      jewel: 0,
+      dye: 0,
+    },
+    palette = ['#47c2ad', '#ffce68', '#e6e6f0', '#211923', '#b891fc', '#e35a52'];
+  let player = { ...init },
+    draft,
+    historyList = [],
+    view = 0,
+    cache = new Map(),
+    night = new Date().getHours() < 5 || new Date().getHours() >= 17;
+  const skins = ['#ffddbd', '#f3b37c', '#cf8355', '#ab603b', '#83432d', '#552b24'];
+  const pigments = ['#281914', '#64321e', '#a8451d', '#edb469', '#d3cbca', '#763847'];
+  const irises = ['#784122', '#469985', '#4980ae', '#6d873c', '#935cac'];
+  function mix(c, d) {
+    return (
+      'rgb(' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * d)).join(',') + ')'
+    );
+  }
+  function features(g, a, x, y, face) {
+    const skin = skins[a.skin],
+      hair = pigments[a.fuzz],
+      eye = irises[a.iris],
+      line = '#351b15';
+    g.save();
+    g.translate(x, y);
+    g.scale(1, (148 - y) / 54);
+    shape('M-15 39L-13 57L0 68L13 57L15 39Z', mix(skin, 0.72), line);
+    function shape(path, f, s, w = 1) {
+      let p = new Path2D(path);
+      if (f) {
+        g.fillStyle = f;
+        g.fill(p);
+      }
+      if (s) {
+        g.strokeStyle = s;
+        g.lineWidth = w;
+        g.stroke(p);
+      }
+    }
+    function oval(x, y, w, h, c) {
+      g.beginPath();
+      g.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
+      g.fillStyle = c;
+      g.fill();
+    }
+    function grad(y, h, c, l = 1.3, r = 0.62) {
+      let z = g.createLinearGradient(0, y, 0, y + h);
+      z.addColorStop(0, mix(c, l));
+      z.addColorStop(1, mix(c, r));
+      return z;
+    }
+    function both(f) {
+      for (let j of [-1, 1]) {
+        g.save();
+        g.scale(j, 1);
+        f();
+        g.restore();
+      }
+    }
+    both(() => {
+      oval(40, 13, 10, 13, line);
+      oval(40, 13, 9, 12, skin);
+      oval(40, 13, 6, 8, mix(skin, 0.74));
+    });
+    let variant = face;
+    face %= 4;
+    let jaw = [
+      'Q40 37 12 50 Q0 56 -12 50 Q-40 37 -40 4',
+      'Q39 40 0 54 Q-39 40 -40 4',
+      'L34 32 Q30 46 0 54 Q-30 46 -34 32 L-40 4',
+      'Q43 43 0 54 Q-43 43 -40 4',
+    ][face];
+    if (variant > 3)
+      jaw = [
+        'Q38 30 0 56Q-38 30 -40 4',
+        'L40 28Q35 48 0 49Q-35 48 -40 28Z',
+        'L34 25L0 55L-34 25Z',
+        'L36 31L17 50H-17L-36 31Z',
+        'Q29 45 0 47Q-29 45 -40 4',
+        'Q49 48 13 53H-13Q-49 48 -40 4',
+        'L28 38Q0 70 -28 38Z',
+        'Q47 38 0 49Q-47 38 -40 4',
+      ][variant - 4];
+    let high = [-45, -76, -44, -58][a.model] ?? -55;
+    let outline = new Path2D(
+      'M-40 4 Q-44 ' + high + ' 0 ' + high + ' Q44 ' + high + ' 40 4 ' + jaw + 'Z',
+    );
+    let color = g.createRadialGradient(-6, 8, 2, 0, 5, 49);
+    color.addColorStop(0, mix(skin, 1.23));
+    color.addColorStop(0.68, skin);
+    color.addColorStop(1, mix(skin, 0.66));
+    g.fillStyle = color;
+    g.fill(outline);
+    g.strokeStyle = line;
+    g.lineWidth = 1.6;
+    g.stroke(outline);
+    g.save();
+    g.clip(outline);
+    both(() => {
+      let glow = g.createRadialGradient(26, 16, 1, 26, 16, 13);
+      glow.addColorStop(0, '#f4715259');
+      glow.addColorStop(1, '#e7402100');
+      oval(26, 16, 13, 9, glow);
+      g.save();
+      g.translate([19, 19, 19, 19, 17, 21, 18, 20, 16, 21, 16, 19][variant], 1);
+      g.rotate([0, 0, 0, 0, -0.16, 0.12, -0.13, 0.09, -0.11, 0.12, 0.04, -0.07][variant]);
+      if (a.blink) {
+        shape('M-11 1Q0 9 13 -2', null, line, 2.4);
+      } else {
+        g.scale(
+          variant === 8 ? 1.13 : 1,
+          [0.94, 1.13, 0.86, 1.04, 1.28, 0.83, 1.03, 0.74, 1.32, 0.92, 0.84, 1.24][variant],
+        );
+        shape('M-12 3Q-5 -13 12 -4 Q13 10 1 10Q-8 10 -12 3', '#fff4dc');
+        oval(0, 1, 8.6, 9.3, '#21100f');
+        oval(0, 1, 7.6, 8.5, grad(-6, 15, eye, 0.35, 1.6));
+        oval(0, 0, 4.8, 6.6, '#1d1114');
+        oval(-3, -3, 2.55, 2.7, 'white');
+        oval(4, 4, 1.15, 1.15, '#fff4c8');
+        shape('M-13 3 Q-8 -12 11 -7L15 -9Q14 -4 11 -2Q-3 -11 -13 3', '#281411');
+        if (face % 2) shape('M8 -6L15 -12L12 -6Z', '#281410');
+      }
+      g.restore();
+      shape(
+        [
+          'M6 -12Q16 -23 34 -13Q20 -18 8 -10Z',
+          'M6 -11Q15 -26 33 -15Q19 -21 8 -9Z',
+          'M6 -18Q23 -23 34 -12Q20 -16 7 -11Z',
+          'M5 -11L22 -20L34 -14L22 -16L8 -7Z',
+        ][a.brow],
+        grad(-21, 14, hair, 1.4, 0.65),
+        mix(hair, 0.55),
+        0.75,
+      );
+    });
+    shape('M-3 18Q0 21 4 18', null, mix(skin, 0.48), 1.4);
+    oval(0, 15, 2, 1, '#ffffff70');
+    if (a.mouth === 1) {
+      oval(0, 32, 6, 5, '#491715');
+      oval(0, 34, 4, 2, '#c06053');
+    } else if (a.mouth === 2) {
+      shape('M-13 27Q0 25 13 27Q11 41 0 40Q-11 41 -13 27', '#4d1719', line);
+      oval(0, 37, 6, 2, '#df756b');
+      shape('M-11 27Q0 26 11 27L9 30H-9Z', '#fff5db');
+    } else if (a.mouth === 3) {
+      shape('M-11 30Q0 35 11 30', null, line, 1.8);
+    } else {
+      shape(
+        face === 2 ? 'M-15 29Q2 34 16 25Q4 41 -15 29' : 'M-16 27Q0 31 16 27Q0 48 -16 27',
+        '#511d18',
+        line,
+        1,
+      );
+      shape('M-13 28Q0 31 13 28Q1 35 -13 28', '#fffbed');
+    }
+    if (a.beard === 1 || a.beard === 3) {
+      const short = a.beard === 1;
+      shape(
+        short
+          ? 'M-42 0 Q-33 32 -15 34Q0 46 15 34 Q33 32 42 0V60H-42Z'
+          : 'M-43 -5 Q-29 31 -16 29Q0 45 16 29Q29 31 43 -5V60H-43Z',
+        grad(19, 36, hair, 1.55, 0.64),
+      );
+      both(() => {
+        for (let i = 0; i < 12; i++) {
+          let u = i * 2.8,
+            v = 44 - u * u * 0.021;
+          shape('M' + u + ' ' + v + 'l-2 4', null, '#ffffff2b', 0.8);
+        }
+      });
+    }
+    if (a.beard === 2 || a.beard === 3)
+      both(() =>
+        shape(
+          'M0 23Q7 19 15 24Q20 28 24 25Q21 33 12 28Q5 25 0 26Z',
+          grad(21, 9, hair),
+          mix(hair, 0.52),
+          0.6,
+        ),
+      );
+    if (a.beard === 2) shape('M-9 41Q0 37 9 41L5 54H-5Z', grad(40, 15, hair));
+    if (a.beard >= 4) {
+      let ink = grad(21, 38, hair, 1.52, 0.53),
+        dark = mix(hair, 0.54);
+      if ([4, 6, 7, 9].includes(a.beard))
+        both(() =>
+          shape(
+            a.beard === 4
+              ? 'M0 22Q12 18 19 25Q26 28 29 19Q29 36 15 29Q4 24 0 26Z'
+              : 'M0 23Q12 18 19 26L17 30Q7 25 0 27Z',
+            ink,
+            dark,
+            0.8,
+          ),
+        );
+      if (a.beard === 5 || a.beard === 6 || a.beard === 9) {
+        both(() => {
+          for (let j = 0; j < 68; j++) {
+            let u = (j * 13.7) % 36,
+              v = 49 - u * u * 0.016 - (j % 6) * 1.54;
+            shape('M' + u + ' ' + v + 'l-1 1.4', null, mix(hair, 0.9), 0.65);
+          }
+        });
+      }
+      if ([6, 7, 8, 9].includes(a.beard)) {
+        shape(
+          [
+            'M-40 9Q-30 42 -13 37Q0 46 13 37Q30 42 40 9V58H-40Z',
+            'M-38 6L-21 35Q0 42 21 35L38 6L43 60H-43Z',
+            'M-11 38Q0 43 11 38L6 54H-6Z',
+            'M-40 1L-22 29L-26 44L-42 21ZM40 1L22 29L26 44L42 21Z',
+          ][a.beard - 6],
+          ink,
+          dark,
+          0.75,
+        );
+      }
+    }
+    g.restore();
+    if (a.beard === 7 || a.beard === 8) {
+      let w = a.beard === 7 ? 25 : 8;
+      shape(
+        'M-' + w + ' 40Q0 44 ' + w + ' 40Q' + w + ' 56 0 65Q-' + w + ' 56 -' + w + ' 40Z',
+        grad(39, 25, hair, 1.1, 0.56),
+      );
+      both(() => {
+        for (let i = 1; i < 5; i++)
+          shape('M' + (w * i) / 6 + ' 44l-' + i + ' ' + (17 - i * 2), null, '#ffffff29', 1);
+      });
+    }
+    if (a.mark === 1)
+      both(() => {
+        for (let i = 0; i < 7; i++)
+          oval(14 + i * 2.7, 13 + Math.sin(i * 8) * 3, 0.77, 0.86, mix(skin, 0.56));
+      });
+    if (a.mark === 2) shape('M21 -28L28 -10M29 9L33 21', null, '#992f25', 1.7);
+    if (a.mark === 3) both(() => shape('M14 15L36 9L24 17L33 17L18 22', a.edge));
+    if (a.mark === 4) shape('M0 -31L5 -23L0 -14L-5 -23Z', a.edge, '#ffdc87');
+    g.restore();
+  }
+
+  const catalog = new Map();
+  function piece(kind, i, tint, trim) {
+    let key = [kind, i, tint, trim].join();
+    if (catalog.has(key)) return recent(catalog, key);
+    let el = document.createElement('canvas');
+    el.width = el.height = 312;
+    let c = el.getContext('2d', { willReadFrequently: true }),
+      img = images[7 + kind],
+      size = img.width / (kind === 3 ? 2 : 4);
+    c.drawImage(
+      img,
+      (i % (kind === 3 ? 2 : 4)) * size + 1,
+      Math.floor(i / (kind === 3 ? 2 : 4)) * size + 1,
+      size - 2,
+      size - 2,
+      0,
+      0,
+      312,
+      312,
+    );
+    const rgb = (s) => s && [1, 3, 5].map((j) => parseInt(s.slice(j, j + 2), 16));
+    let color = rgb(tint),
+      accent = rgb(trim);
+    if (color || accent || kind === 0) {
+      let im = c.getImageData(0, 0, 312, 312),
+        d = im.data;
+      for (let k = 0; k < d.length; k += 4) {
+        if (d[k + 3] < 15) {
+          d[k + 3] = 0;
+          continue;
+        }
+        let r = d[k],
+          f = d[k + 1],
+          b = d[k + 2],
+          lum = r * 0.3 + f * 0.58 + b * 0.12;
+        let blue = b > r * 1.17 && b > f * 1.05,
+          metal = r > f * 1.1 && f > b * 1.16 && r > 105;
+        let target =
+          kind === 0
+            ? color
+            : kind === 1 || kind === 3
+              ? blue
+                ? color
+                : metal
+                  ? accent
+                  : null
+              : i === 10 && f > r && f > b
+                ? color
+                : blue || i === 11 || (i === 14 && b > r)
+                  ? color
+                  : null;
+        if (kind === 2 && i < 8 && !metal && b > r * 1.02 && lum > 20) target = color;
+        if (kind === 2 && i === 8 && blue) target = color;
+        if (kind === 4 && i === 3 && r > f * 1.25 && f > b && r > 55 && r < 167) target = color;
+        if (!target) continue;
+        let amount = kind === 0 ? lum / 90 : blue ? b / 171 : lum / 182;
+        for (let j = 0; j < 3; j++)
+          d[k + j] = Math.min(255, target[j] * Math.min(1, amount) + Math.max(0, amount - 1) * 146);
+      }
+      c.putImageData(im, 0, 0);
+    }
+    return remember(catalog, key, el, 48);
+  }
+  function newHair(c, a, back) {
+    const n = a.model - 4,
+      i = (n % 4) + 8 * Math.floor(n / 4) + (back ? 4 : 0);
+    const img = piece(0, i, a.hairTint);
+    const w = [181, 168, 182, 170, 174, 178, 169, 177][n];
+    let left = [164, 158, 164, 159, 164, 157, 155, 151][n];
+    c.drawImage(
+      img,
+      192 - (left * w) / 312,
+      back ? 2 : [-2, -6, -5, -6, -12, -18, -8, -8][n],
+      w,
+      w,
+    );
+  }
+  const widths = [65, 56, 57, 55, 54, 53, 62, 55, 58, 55, 50, 54];
+  const tops = [2, 4, 1, 7, 3, 0, 2, 1, -2, -1, -1, -1];
+  function fitID(a, type) {
+    return type + ':' + a.model + ':' + a[type];
+  }
+  function fit(a, type) {
+    return a.fits?.[fitID(a, type)] || [100, 0];
+  }
+  function mount(a, rev) {
+    const m = a.model,
+      index = a.jewel - 4;
+    const head = widths[m] + (rev ? [0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, -1][m] : 0);
+    const [scale, lift] = fit(a, 'jewel');
+    const w =
+      (head *
+        [
+          1.49, 1.16, 1.25, 1.03, 1.49, 1.37, 1.14, 1.03, 1.32, 1.26, 1.1, 1.19, 1.11, 1.13, 1.46,
+          1.13,
+        ][index] *
+        scale) /
+      100;
+    const h =
+      w *
+      [
+        0.74, 0.72, 0.77, 0.68, 0.71, 0.72, 0.75, 0.71, 0.92, 0.77, 0.76, 0.96, 0.81, 0.79, 0.87,
+        0.85,
+      ][index];
+    const top = tops[m] + (rev ? 2 : 0);
+    const base =
+      (index >= 8 || index === 0 ? 0 : top) +
+      [24, 15, 15, -10, 18, 14, 8, 17, 26, 25, 18, 24, 21, 22, 25, 24][index] +
+      lift;
+    const offset = [2, 0, 0, 0, 0, -1, 0, 0, 0, 5, 0, 0, -2, 0, 0, 0][index];
+    return {
+      w,
+      h,
+      left: offset - w / 2,
+      y:
+        base -
+        h *
+          [
+            0.845, 0.46, 0.65, 0.5, 0.62, 0.65, 0.35, 0.53, 0.61, 0.57, 0.64, 0.49, 0.59, 0.63,
+            0.54, 0.69,
+          ][index],
+    };
+  }
+  function hat(c, a, rev = false) {
+    if (a.jewel < 4) return;
+    const { w, h, left, y } = mount(a, rev);
+
+    const art =
+      a.jewel >= 12 ? piece(4, a.jewel - 12, a.hatColor) : piece(2, a.jewel + 4, a.hatColor);
+    c.save();
+    if (a.jewel === 4) {
+      c.translate(left, y);
+      c.scale(w, h);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(1, 0);
+      c.lineTo(1, 1);
+      c.lineTo(0.81, 1);
+      c.lineTo(0.81, 0.91);
+      c.bezierCurveTo(0.67, 0.86, 0.36, 0.75, 0.14, 0.89);
+      c.lineTo(0.14, 1);
+      c.lineTo(0, 1);
+      c.closePath();
+      c.clip();
+      c.shadowOffsetY = 2;
+      c.shadowBlur = 4;
+      c.shadowColor = '#210c07aa';
+      c.drawImage(art, 0, 0, 1, 1);
+    } else c.drawImage(art, left, y, w, h);
+    c.restore();
+  }
+  function above(a) {
+    return a.jewel < 4 ? 5 : Math.max(3, -mount(a, false).y);
+  }
+  function adjust(type, label) {
+    if (!draft[type]) return;
+    const box = document.createElement('div');
+    box.className = 'fitting';
+    const key = fitID(draft, type);
+    let old = fit(draft, type);
+    const title = document.createElement('strong');
+    title.textContent = label;
+    box.append(title);
+    button(box, 'Restaurar encaixe', false, () => {
+      let f = { ...draft.fits };
+      delete f[key];
+      change('fits', f);
+    });
+    for (const [idx, name, min, max] of [
+      [0, 'Tamanho', 80, 120],
+      [1, 'Altura', -7, 7],
+    ]) {
+      const l = document.createElement('label'),
+        i = document.createElement('input'),
+        out = document.createElement('output');
+      i.type = 'range';
+      i.min = String(min);
+      i.max = String(max);
+      i.value = idx ? -old[idx] : old[idx];
+      i.setAttribute('aria-label', label + ' · ' + name);
+      function display() {
+        out.textContent = i.value + (idx ? '' : '%');
+      }
+      display();
+      l.append(String(name), i, out);
+      box.append(l);
+      let before;
+      i.oninput = () => {
+        before ??= { ...draft };
+        const v = [...fit(draft, type)];
+        v[idx] = Number(i.value) * (idx ? -1 : 1);
+        draft.fits = { ...draft.fits, [key]: v };
+        display();
+        if (view > 2) return;
+        portrait(preview, draft, view);
+      };
+      i.onchange = () => {
+        if (before) {
+          rememberEdit(before);
+          before = null;
+          undo.disabled = false;
+        }
+      };
+    }
+    options.append(box);
+  }
+  function garment(c, a, row, offset, side = 0) {
+    if (a.perform && a.perform !== 3 && a.job) {
+      let w = 104;
+      c.drawImage(piece(3, a.job - 1, a.cloth, a.trim), -45, -143 + offset, w, row === 3 ? 80 : 92);
+      return;
+    }
+    if (!a.job) return;
+    let w = row === 3 ? 98 : 96,
+      h = row === 3 ? 73 : 87;
+    c.drawImage(piece(1, a.job - 1 + row * 4, a.cloth, a.trim), -w / 2 + side, -143 + offset, w, h);
+  }
+  function weapon(c, a, x, y, rot, l = 103, num = a.weapon) {
+    if (!num) return;
+    c.save();
+    c.translate(x, y);
+    c.rotate(rot);
+    let pivot = [0, 0.82, 0.83, 0.84, 0.84, 0.78, 0.8, 0.5, 0.81][num];
+    c.drawImage(piece(2, num - 1, a.edge), -l * 0.51, -l * pivot, l, l);
+    c.restore();
+  }
+  function rack(c, a, rev, offset) {
+    if (a.weapon && (!a.perform || a.perform === 3))
+      weapon(
+        c,
+        a,
+        rev ? -14 : -16,
+        -96 + offset,
+        0.96,
+        [0, 113, 110, 114, 111, 105, 98, 99, 119][a.weapon],
+      );
+  }
+  function action(c, a, k, p) {
+    if (!k || p < 0 || p >= 1) return;
+    let u = Math.sin(p * Math.PI),
+      h = a.edge;
+    c.save();
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    function line(x, y, X, Y, w, f) {
+      c.strokeStyle = f;
+      c.lineWidth = w;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(X, Y);
+      c.stroke();
+    }
+    function disk(x, y, r, f) {
+      c.fillStyle = f;
+      c.beginPath();
+      c.arc(x, y, r, 0, 7);
+      c.fill();
+    }
+    function glow(x, y, r) {
+      let f = c.createRadialGradient(x, y, 0, x, y, r);
+      f.addColorStop(0, '#ffffff');
+      f.addColorStop(0.2, h);
+      f.addColorStop(1, h + '00');
+      disk(x, y, r, f);
+    }
+    function ring(x, y, r, w, col, start = 0, end = 7) {
+      c.lineWidth = w;
+      c.strokeStyle = col;
+      c.beginPath();
+      c.arc(x, y, r, start, end);
+      c.stroke();
+    }
+    let sword = k === 2 || k === 4,
+      angle = 0.92 - u * 1.86 + (sword ? 0.62 * Math.sin(p * 6.28) : 0);
+    let px = a.job ? 48 : 29,
+      py = a.job ? 12 : 52;
+    if (k !== 3) {
+      if (sword) {
+        let turn = k === 4 ? p * 6.283 + 0.2 : 0.52 + u * 1.12 + Math.sin(6.28 * p) * 0.76;
+        let num = a.weapon && ![5, 7].includes(a.weapon) ? a.weapon : 1;
+        c.globalAlpha = u;
+        ring(px, py, 67, 6, h + '88', turn - 2.24, turn - 1.58);
+        ring(px, py, 68, 2, '#fffcda', turn - 2.1, turn - 1.55);
+        c.globalAlpha = 1;
+        weapon(c, a, px, py, turn, 86, num);
+      }
+    }
+    c.globalAlpha = u;
+    if (k === 1 || k === 5) {
+      let X = px + 15,
+        Y = py - 18 - u * 16;
+      glow(X, Y, 29 * u);
+      for (let j = 0; j < 9; j++) {
+        let b = p * 8 + (j * 6.28) / 9;
+        disk(X + Math.cos(b) * 22, Y + Math.sin(b) * 22, 2, '#fff5bb');
+      }
+      if (k === 5) {
+        for (let n = 0; n < 3; n++) {
+          let xx = X,
+            yy = Y;
+          for (let i = 1; i <= 7; i++) {
+            let nx = X + Math.sin(i * 3 + p * 37 + n) * 8 + i * 3,
+              ny = Y - i * 8;
+            line(xx, yy, nx, ny, 3 - n, h);
+            xx = nx;
+            yy = ny;
+          }
+        }
+      } else {
+        ring(X, Y, 17 + 6 * u, 1.7, h);
+        ring(X, Y, 12, 1, 'white');
+      }
+    }
+    if (k === 3) {
+      let r = 45 + u * 17;
+      ring(0, -10, r, 5, h + '66');
+      ring(0, -10, r - 3, 1.4, '#fff6c9');
+      for (let j = 0; j < 9; j++) {
+        let b = p * 4 + j * 0.698;
+        glow(Math.sin(b) * r, -10 + Math.cos(b) * r, 8);
+      }
+    }
+    c.restore();
+  }
+  let effect = null,
+    nextEffect = 0;
+  function schedule() {
+    nextEffect = performance.now() + 18000 + Math.random() * 23000;
+  }
+  function perform(k) {
+    effect = { id: Date.now(), k, start: performance.now() };
+    schedule();
+  }
+  function tickEffects(ms) {
+    if (effect && (ms - effect.start > 2100 || path.length)) effect = null;
+    if (
+      !editor.open &&
+      !path.length &&
+      goal === pose &&
+      ms > nextEffect &&
+      player.auto &&
+      !document.hidden
+    ) {
+      perform(player.emote || 1 + Math.floor(Math.random() * 5));
+    }
+  }
+  function motion(c, a, fx, now) {
+    if (!fx) return;
+    action(c, a, fx.k, (now - fx.start) / 2100);
+  }
+  schedule();
+  trigger.onclick = () => {
+    if (path.length || pose !== goal) {
+      tell('Espere o personagem parar.');
+      return;
+    }
+    perform(player.emote || 1 + Math.floor(Math.random() * 5));
+  };
+
+  function sprite(a, back = false) {
+    let key = JSON.stringify([
+      a.model,
+      a.tone,
+      a.hairTint,
+      a.face,
+      a.skin,
+      a.mark,
+      a.beard,
+      a.brow,
+      a.fuzz,
+      a.iris,
+      a.mouth,
+      a.blink,
+      a.rim,
+      a.frame,
+      a.jewel <= 3 ? a.jewel : 0,
+      fit(a, 'frame'),
+      a.jewel <= 3 ? fit(a, 'jewel') : null,
+      back,
+    ]);
+    if (cache.has(key)) return recent(cache, key);
+    let el = document.createElement('canvas');
+    el.width = 384;
+    el.height = 512;
+    let g = el.getContext('2d'),
+      m = a.model > 3 ? 0 : a.model;
+    g.drawImage(sheet, m * 384, back ? 512 : 0, 384, 512, 0, 0, 384, 512);
+    let face = a.face ?? m,
+      x = [196, 196, 190, 192][m],
+      y = [94, 105, 93, 99][m];
+    if ((a.hairTint || a.tone) && a.model < 4) {
+      let im = g.getImageData(0, 0, 384, m === 3 ? 310 : 146),
+        d = im.data;
+      for (let k = 0; k < d.length; k += 4) {
+        let dx = ((k / 4) % 384) - x,
+          v = Math.floor(k / 1536),
+          dy = v - y;
+        if (!d[k + 3] || Math.abs(dx) > 120) continue;
+        if (
+          !back &&
+          ((dx / 39) ** 2 + ((dy + 1) / 43) ** 2 < 1 ||
+            (Math.abs(dx) < 51 && dy >= -3 && dy < 26) ||
+            (Math.abs(dx) < 27 && dy > 15))
+        )
+          continue;
+        if (v > 133 && Math.abs(dx) < 32) continue;
+        if (v > 145 && (Math.abs(dx) < 57 || Math.abs(dx) > 110 || d[k] > d[k + 2] * 2.25))
+          continue;
+        let l = (0.3 * d[k] + 0.6 * d[k + 1] + 0.1 * d[k + 2]) * [3.1, 0.92, 1.32, 3.3][m];
+        let color = a.hairTint
+          ? [1, 3, 5].map((j) => parseInt(a.hairTint.slice(j, j + 2), 16) / 141)
+          : [
+              [],
+              [0.31, 0.24, 0.23],
+              [1.16, 0.51, 0.23],
+              [1.32, 1.02, 0.57],
+              [0.96, 0.96, 1.07],
+              [0.68, 0.32, 0.69],
+            ][a.tone];
+        for (let j = 0; j < 3; j++) d[k + j] = color[j] * l;
+      }
+      g.putImageData(im, 0, 0);
+    }
+
+    let src = el;
+    el = document.createElement('canvas');
+    el.width = 768;
+    el.height = 1024;
+    g = el.getContext('2d');
+    g.scale(2, 2);
+    if (a.model > 3) {
+      x = 192;
+      y = 94;
+      if (!back) features(g, a, x, y, face);
+      newHair(g, a, back);
+    } else {
+      g.save();
+      g.beginPath();
+      g.rect(0, 0, 384, [141, 151, 139, 143][m]);
+      g.clip();
+      g.drawImage(src, 0, 0);
+      g.restore();
+      if (back && m === 3) {
+        g.save();
+        g.clip(new Path2D('M103 128L263 128L280 230L252 285L213 283L197 314L163 303L128 264Z'));
+        g.drawImage(src, 0, 0);
+        g.restore();
+      }
+      if (!back) {
+        features(g, a, x, y, face);
+        let fringes = [
+          'M137 42L153 78Q158 54 170 69Q187 75 190 54L202 59Q228 47 233 79L250 45Z',
+          'M140 45L139 111Q161 93 166 75L172 83Q180 44 213 58L239 103L245 44Z',
+          'M121 30L150 96L163 67L166 81Q178 69 188 54L205 67L199 52L236 83L257 27Z',
+          'M107 140L126 53L181 25L255 40L278 140L240 106Q198 16 145 110Z',
+        ];
+        g.save();
+        g.clip(new Path2D(fringes[m]));
+        g.drawImage(src, 0, 0);
+        g.restore();
+        if (m === 3) {
+          g.save();
+          g.clip(
+            new Path2D(
+              'M115 125L145 138L123 262L110 248L101 217L81 222L76 190ZM269 125L239 138L261 262L274 248L283 217L303 222L308 190Z',
+            ),
+          );
+          g.drawImage(src, 0, 0);
+          g.restore();
+        }
+      }
+    }
+    g.translate(x, y);
+    g.lineJoin = g.lineCap = 'round';
+    function paint(path, c, w = 2, fill) {
+      let p = new Path2D(path);
+      if (fill) {
+        g.fillStyle = fill;
+        g.fill(p);
+      }
+      g.strokeStyle = c;
+      g.lineWidth = w;
+      g.stroke(p);
+    }
+    if (!back && a.frame) {
+      const [size, lift] = fit(a, 'frame');
+      g.save();
+      g.translate(0, lift * 1.55);
+      g.scale((0.93 * size) / 100, (0.87 * size) / 100);
+      for (let [color, w] of [
+        ['#28181a', 4],
+        [a.rim, 1.85],
+      ]) {
+        for (let j of [-1, 1]) {
+          g.save();
+          g.scale(j, 1);
+          g.beginPath();
+          if (a.frame === 1) g.arc(21, 1, 18, 0, Math.PI * 2);
+          else if (a.frame === 2) g.roundRect(3, -12, 36, 26, 7);
+          else {
+            g.moveTo(3, -8);
+            g.lineTo(42, -14);
+            g.quadraticCurveTo(36, 25, 10, 12);
+            g.closePath();
+          }
+          g.fillStyle = '#c5ffff12';
+          g.fill();
+          g.lineWidth = w;
+          g.strokeStyle = color;
+          g.stroke();
+          paint('M39 -4L46 -5', color, w);
+          g.restore();
+        }
+        paint('M-3 -2Q0 -5 3 -2', color, w);
+      }
+      g.restore();
+    }
+    const [adj, dy] = fit(a, 'jewel');
+    if (a.jewel === 1) {
+      g.translate(0, -y + tops[a.model] * 2.5 + 6 + dy * 2.5);
+      g.scale(adj / 100, adj / 100);
+      paint('M-46 3L-25 17L-16 2L0 18L16 2L25 17L46 3L38 33Q0 40 -38 33Z', '#512e15', 3, '#e69d36');
+      paint('M-37 27Q0 34 37 27', '#ffe4a0', 4);
+      paint('M0 7L9 20L0 32L-9 20Z', '#fff0a1', 2, a.rim);
+    }
+    if (a.jewel === 2) {
+      g.translate((back ? 1 : -1) * widths[a.model] * 0.83, -y + 56 + dy * 2.5);
+      g.scale(adj / 124, adj / 124);
+      for (let j = 0; j < 6; j++) {
+        g.rotate(Math.PI / 3);
+        paint('M0 0Q-16 -18 0 -23Q16 -18 0 0', '#7a351c', 1.6, '#ffcc67');
+      }
+      paint('M-6 0A6 6 0 1 0 6 0A6 6 0 1 0 -6 0', '#7e411b', 2, a.rim);
+    }
+    if (a.jewel === 3 && !back)
+      for (let j of [-1, 1]) {
+        g.save();
+        g.scale(j, 1);
+        g.translate(43, 21 + dy * 1.5);
+        g.scale(adj / 110, adj / 110);
+        paint('M0 0V6L5 13L0 21L-5 13L0 6', '#ffca61', 2, a.rim);
+        g.restore();
+      }
+    return remember(cache, key, el, 26);
+  }
+  const categories = ['Rosto', 'Cabelo', 'Barba', 'Acessórios', 'Traje', 'Armas', 'Emotes'];
+  let tab = 0,
+    previewStart = 0;
+  function portrait(canvas, a, mode) {
+    let c = canvas.getContext('2d'),
+      w = canvas.width,
+      h = canvas.height;
+    c.clearRect(0, 0, w, h);
+    c.save();
+    let z =
+      mode === 0
+        ? Math.min(5.75, 710 / (121 + above(a)))
+        : mode === 6
+          ? 2.04
+          : Math.min(3.2, 726 / (198 + above(a)));
+    c.translate(w / 2, mode === 0 ? 40 + z * (198 + above(a)) : mode === 6 ? 615 : 740);
+    c.scale(z, z);
+    seatedArt(c, 0, 0, a, mode === 2, 0, 0);
+    c.restore();
+  }
+  function button(root, text, active, fn) {
+    let b = document.createElement('button');
+    b.textContent = text;
+    b.classList.toggle('active', active);
+    b.onclick = fn;
+    root.append(b);
+    return b;
+  }
+  function rememberEdit(snapshot) {
+    if (historyList.length >= 64) historyList.shift();
+    historyList.push(snapshot);
+  }
+  function change(key, value) {
+    let scroll = options.scrollTop;
+    rememberEdit({ ...draft });
+    draft[key] = value;
+    if (key === 'hairTint') draft.tone = 0;
+    previewStart = performance.now();
+    render();
+    options.scrollTop = scroll;
+  }
+  function render() {
+    lastPose = -1;
+    views.replaceChildren();
+    options.replaceChildren();
+    tabs.replaceChildren();
+    undo.disabled = !historyList.length;
+    portrait(preview, draft, view);
+    ['Retrato', 'Frente', 'Costas', 'Andar', 'Sentar', 'Falar', 'Emote'].forEach((n, i) =>
+      button(views, n, view === i, () => {
+        view = i;
+        previewStart = performance.now();
+        render();
+      }),
+    );
+    categories.forEach((n, i) =>
+      button(tabs, n, tab === i, () => {
+        tab = i;
+        view = i === 6 ? 6 : i >= 4 ? 1 : 0;
+        previewStart = performance.now();
+        options.scrollTop = 0;
+        render();
+      }),
+    );
+    function row(title, cl = 'tiles') {
+      let h = document.createElement('h3'),
+        box = document.createElement('div');
+      h.textContent = title;
+      box.className = cl;
+      options.append(h, box);
+      return box;
+    }
+    function swatches(title, key, colors, names, custom = false) {
+      let root = row(title, 'row palette');
+      colors.forEach((c, i) => {
+        let v = custom ? c : i,
+          b = button(root, '', draft[key] === v, () => change(key, v));
+        b.classList.add('dot');
+        b.style.background = c;
+        b.title = names?.[i] || c;
+        b.setAttribute('aria-label', title + ' ' + b.title);
+      });
+      if (custom) {
+        let p = document.createElement('input');
+        p.type = 'color';
+        p.value = draft[key] || colors[0];
+        p.title = 'Cor livre · ' + title;
+        p.onchange = () => change(key, p.value);
+        root.append(p);
+      }
+    }
+    const colors = [
+      '#19836b',
+      '#4463c8',
+      '#941f3d',
+      '#8655bc',
+      '#da8030',
+      '#243044',
+      '#84e4ea',
+      '#f3e4c7',
+      '#dd5895',
+    ];
+    function set(title, key, names, n = 4) {
+      let root = row(title);
+      root.style.setProperty('--cols', String(n));
+      names.forEach((name, i) => {
+        let b = button(root, '', draft[key] === i, () => {
+          view = key === 'emote' ? 6 : key === 'weapon' || key === 'job' ? 1 : 0;
+          change(key, i);
+        });
+        b.classList.add('tile');
+        b.title = name;
+        let c = document.createElement('canvas');
+        c.width = 200;
+        c.height = 138;
+        let ctx = c.getContext('2d'),
+          a = { ...draft, [key]: i };
+        b.append(c);
+        if (key === 'job') {
+          if (i) ctx.drawImage(piece(1, i - 1, a.cloth, a.trim), 36, 3, 132, 132);
+          else ctx.drawImage(walkBody(a, 0, 1), 20, 0, 322, 230, 6, 1, 188, 136);
+        } else if (key === 'jewel') {
+          ctx.translate(100, 3);
+          let zoom = 132 / (69 + above(a));
+          ctx.scale(zoom, zoom);
+          ctx.translate(0, above(a));
+          drawHead(ctx, a, sprite(a), 0, false, 196);
+        } else if (key === 'weapon') {
+          if (i) {
+            ctx.translate(100, 69);
+            if (key === 'weapon') ctx.rotate(0.7);
+            let w = key === 'weapon' ? 158 : 132;
+            ctx.drawImage(
+              piece(2, key === 'weapon' ? i - 1 : i + 4, key === 'weapon' ? a.edge : a.hatColor),
+              -w / 2,
+              -w / 2,
+              w,
+              w,
+            );
+          } else {
+            ctx.font = '48px serif';
+            ctx.fillStyle = '#e5c087';
+            ctx.fillText('∅', 80, 87);
+          }
+        } else if (key === 'emote') {
+          ctx.translate(82, 82);
+          ctx.scale(0.65, 0.65);
+          if (i) {
+            ctx.translate(i === 3 ? 14 : -30, 0);
+            ctx.scale(1.45, 1.45);
+            action(ctx, a, i, 0.44);
+          } else {
+            ctx.font = 'bold 47px serif';
+            ctx.fillStyle = '#ffdd89';
+            ctx.fillText('✦ ✧', -29, -2);
+          }
+        } else {
+          if (key !== 'frame') a.frame = 0;
+          if (key !== 'jewel') a.jewel = 0;
+          if (key === 'face') a.beard = 0;
+          let detail = key === 'brow' || key === 'beard' || key === 'frame';
+          ctx.drawImage(
+            sprite(a),
+            detail ? 242 : 155,
+            detail ? (key === 'beard' ? 177 : 100) : 0,
+            detail ? 285 : 460,
+            detail ? 197 : 318,
+            0,
+            0,
+            200,
+            138,
+          );
+        }
+        let span = document.createElement('span');
+        span.textContent = name;
+        b.append(span);
+      });
+    }
+    if (tab === 0) {
+      set('Formato do rosto', 'face', [
+        'Quadrado',
+        'Oval',
+        'Alongado',
+        'Redondo',
+        'Coração',
+        'Largo',
+        'Diamante',
+        'Angular',
+        'Delicado',
+        'Robusto',
+        'Estreito',
+        'Suave',
+      ]);
+      swatches('Tom de pele', 'skin', skins, [
+        'Porcelana',
+        'Pêssego',
+        'Mel',
+        'Cobre',
+        'Cacau',
+        'Ébano',
+      ]);
+      swatches('Olhos', 'iris', irises, ['Castanho', 'Jade', 'Azul', 'Verde', 'Violeta']);
+      set('Marcas', 'mark', ['Nenhuma', 'Sardas', 'Cicatriz', 'Pintura', 'Runa'], 5);
+    } else if (tab === 1) {
+      set('Corte', 'model', [
+        'Afro',
+        'Coque',
+        'Franja',
+        'Tranças',
+        'Liso longo',
+        'Degradê',
+        'Cacheado',
+        'Liso curto',
+        'Espetado',
+        'Chanel',
+        'Moicano',
+        'Rabo alto',
+      ]);
+      swatches(
+        'Cor do cabelo',
+        'hairTint',
+        ['#271e20', '#673821', '#a64621', '#e4b875', '#dfdfe7', '#854081', '#447799', '#cf4571'],
+        ['Preto', 'Castanho', 'Cobre', 'Loiro', 'Prata', 'Ameixa', 'Azul', 'Rosa'],
+        true,
+      );
+      button(options, 'Cor natural', !draft.hairTint, () => change('hairTint', null));
+    } else if (tab === 2) {
+      set(
+        'Barba',
+        'beard',
+        [
+          'Sem barba',
+          'Curta',
+          'Cavanhaque',
+          'Cheia',
+          'Bigode',
+          'Por fazer',
+          'Contornada',
+          'Viking',
+          'Bode',
+          'Costeletas',
+        ],
+        5,
+      );
+      set('Sobrancelhas', 'brow', ['Fina', 'Arqueada', 'Cheia', 'Angular']);
+      swatches('Barba e sobrancelhas', 'fuzz', pigments, [
+        'Preto',
+        'Castanho',
+        'Ruivo',
+        'Dourado',
+        'Prata',
+        'Ameixa',
+      ]);
+    } else if (tab === 3) {
+      set('Adorno', 'jewel', [
+        'Nenhum',
+        'Coroa',
+        'Flor',
+        'Brincos',
+        'Mago',
+        'Valquíria',
+        'Caçador',
+        'Auréola',
+        'Viking',
+        'Pirata',
+        'Orelhas',
+        'Tiara',
+        'Cavaleiro',
+        'Faixa',
+        'Rei de ferro',
+        'Aviador',
+        'Boina',
+        'Gorro',
+        'Samurai',
+        'Boné',
+      ]);
+      adjust('jewel', 'Adorno');
+      swatches('Cor do adorno', 'hatColor', colors, null, true);
+      set('Óculos', 'frame', ['Sem óculos', 'Redondo', 'Retangular', 'Gatinho']);
+      adjust('frame', 'Óculos');
+      swatches('Armação e joias', 'rim', palette, null, true);
+    } else if (tab === 4) {
+      set('Traje de aventura', 'job', ['Viajante', 'Mago', 'Guerreiro', 'Arqueiro', 'Monge'], 3);
+      if (!draft.job)
+        swatches(
+          'Capa',
+          'dye',
+          ['#194f31', '#269780', '#447ad8', '#bd3545', '#835dc7'],
+          ['Original', 'Jade', 'Azul', 'Carmim', 'Violeta'],
+        );
+      else {
+        swatches('Tecido', 'cloth', colors, null, true);
+        swatches(
+          'Bordados e metal',
+          'trim',
+          ['#efbb55', '#f2e7d4', '#af6845', '#8baed9', '#e17181', '#694228', '#494c5a', '#72dcaa'],
+          null,
+          true,
+        );
+      }
+    } else if (tab === 5) {
+      set(
+        'Equipamento',
+        'weapon',
+        [
+          'Desarmado',
+          'Espada real',
+          'Montante',
+          'Katana',
+          'Gélida',
+          'Cajado',
+          'Machado',
+          'Arco',
+          'Lança',
+        ],
+        3,
+      );
+      swatches('Cristais e efeitos', 'edge', colors, null, true);
+    } else {
+      set(
+        'Movimento',
+        'emote',
+        ['Aleatório', 'Orbe arcano', 'Corte', 'Proteção', 'Giro de lâmina', 'Relâmpago'],
+        3,
+      );
+      swatches('Cor dos efeitos', 'edge', colors, null, true);
+      button(options, draft.auto ? '✓ Automático ligado' : 'Automático desligado', draft.auto, () =>
+        change('auto', !draft.auto),
+      );
+      let note = document.createElement('p');
+      note.textContent =
+        'Quando o avatar está parado, um emote pode aparecer a cada 18 a 41 segundos. Use Emote no salão para disparar na hora.';
+      options.append(note);
+    }
+  }
+  edit.onclick = () => {
+    tab = 0;
+    draft = { ...player };
+    view = 0;
+    historyList = [];
+    render();
+    editor.showModal();
+  };
+  editor.onclose = () => {
+    historyList = [];
+    draft = undefined;
+    options.replaceChildren();
+    trimArt(12);
+  };
+  closeBtn.onclick = () => editor.close();
+  undo.onclick = () => {
+    draft = historyList.pop();
+    render();
+  };
+  reset.onclick = () => {
+    rememberEdit(draft);
+    draft = { ...init };
+    render();
+  };
+
+  save.onclick = () => {
+    player = { ...draft };
+    const original = loadSavedHallAvatar(accountId);
+    appearance = sanitizeHallAvatar({ ...original, ...pack(player) });
+    saveHallAvatar(accountId, appearance);
+    persist(
+      '.editor',
+      JSON.stringify({ auto: player.auto, emote: player.emote, fits: player.fits }),
+    );
+    schedule();
+    editor.close();
+  };
+  const g = world.getContext('2d');
+  g.scale(1.5, 1.5);
+  let x = 692,
+    y = 685,
+    back = false,
+    sitting = false,
+    path = [],
+    t = 0,
+    leaving = false;
+  function box(x, y, w, h, c, s, l = 6) {
+    g.beginPath();
+    g.roundRect(x, y, w, h, l);
+    g.fillStyle = c;
+    g.fill();
+    if (s) {
+      g.strokeStyle = s;
+      g.lineWidth = 1.3;
+      g.stroke();
+    }
+  }
+  function oval(x, y, w, h, c) {
+    g.fillStyle = c;
+    g.beginPath();
+    g.ellipse(x, y, w, h, 0, 0, 7);
+    g.fill();
+  }
+  function text(str, x, y, n = 13, color = '#ffedcc') {
+    g.textAlign = 'center';
+    g.fillStyle = color;
+    g.font = '600 ' + n + 'px system-ui';
+    g.fillText(str, x, y);
+  }
+  function glow(x, y, w, c) {
+    let a = g.createRadialGradient(x, y, 0, x, y, w);
+    a.addColorStop(0, c);
+    a.addColorStop(1, 'transparent');
+    oval(x, y, w, w, a);
+  }
+
+  function chair(x, y) {
+    oval(x, y - 3, 46, 9, '#180b08a6');
+    g.drawImage(bench, x - 52, y - 84, 104, 91);
+  }
+  let stride = 0,
+    dir = 0;
+  function walkBody(a, side, phase) {
+    let key = 'walk' + [a.dye, side, phase, !!a.job];
+    if (cache.has(key)) return recent(cache, key);
+    let part = document.createElement('canvas');
+    part.width = 362;
+    part.height = 362;
+    let c = part.getContext('2d');
+    if (side >= 3) c.drawImage(rest, phase * 512, (side - 3) * 512, 512, 512, 0, 0, 362, 362);
+    else c.drawImage(steps, phase * 362, side * 362, 362, 362, 0, 0, 362, 362);
+    let dye = a.dye;
+    if (dye) {
+      let im = c.getImageData(0, 0, 362, 362),
+        d = im.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (!d[i + 3] || d[i + 1] <= d[i] || d[i + 1] < d[i + 2] * 0.95) continue;
+        let l = d[i + 1] * 1.55,
+          col = [
+            [],
+            [0.21, 0.85, 0.74],
+            [0.37, 0.62, 1],
+            [1, 0.28, 0.37],
+            [0.74, 0.46, 1],
+            [1.35, 0.83, 0.28],
+          ][dye];
+        for (let j = 0; j < 3; j++) d[i + j] = l * col[j];
+      }
+      c.putImageData(im, 0, 0);
+    }
+    if (a.job) {
+      c.globalCompositeOperation = 'destination-in';
+      c.beginPath();
+      let h = side < 3 ? 187 : [191, 216, 238][phase];
+
+      let center = side < 3 ? 182 : [199, 180, 159][phase],
+        span = side === 1 ? 67 : side < 3 ? 53 : phase === 2 ? 53 : 44;
+      c.moveTo(center - span, h - 19);
+      c.lineTo(center + span, h - 19);
+      if (side === 1) {
+        c.lineTo(244, 228);
+        c.lineTo(330, 342);
+        c.lineTo(330, 362);
+        c.lineTo(0, 362);
+        c.lineTo(0, 288);
+        c.lineTo(128, 232);
+      } else {
+        c.lineTo(center + span, 280);
+        c.lineTo(center + span + 16, 362);
+        c.lineTo(center - span - 16, 362);
+        c.lineTo(center - span, 280);
+      }
+      c.fill();
+    }
+    return remember(cache, key, part, 26);
+  }
+  function drawStep(g, x, y, a, art, dir, rev, phase) {
+    let side = dir ? 1 : rev ? 2 : 0;
+    let cx = [
+      [192, 184, 184, 182],
+      [201, 193, 198, 191],
+      [188, 181, 181, 181],
+    ][side][phase];
+    let bob = phase % 2 ? 0 : 2;
+    g.save();
+    g.translate(x, y);
+    if (dir < 0) g.scale(-1, 1);
+    rack(g, a, rev, bob);
+    g.drawImage(walkBody(a, side, phase), -cx * 0.431, -148 + bob, 156, 156);
+    garment(g, a, rev ? 1 : dir ? 2 : 0, bob, dir ? 3 : 0);
+    drawHead(g, a, art, dir, rev, bob);
+    g.restore();
+  }
+  function drawHead(g, a, art, dir, rev, bob) {
+    let cut = a.model >= 4 ? 190 : 161;
+    if (a.jewel === 4) {
+      let { left, y, w, h } = mount(a, rev);
+      g.drawImage(piece(2, 8, a.hatColor), left + (dir ? 4 : 0), y - 196 + bob, w, h);
+    }
+
+    g.drawImage(art, 140, 0, 488, cut * 2, -48 + (dir ? 4 : 0), -196 + bob, 96, cut * 0.4);
+    if (!rev && a.model === 3) {
+      g.save();
+      g.translate(-48 + (dir ? 4 : 0), -196 + bob);
+      g.scale(96 / 244, 0.4);
+      g.translate(-70, 0);
+      g.clip(
+        new Path2D(
+          'M115 125L145 138L123 262L110 248L101 217L81 222L76 190ZM269 125L239 138L261 262L274 248L283 217L303 222L308 190Z',
+        ),
+      );
+      g.drawImage(art, 0, 0, 384, 512);
+      g.restore();
+    }
+    if (rev && a.model === 3) {
+      g.save();
+      g.translate(-75, -196 + bob);
+      g.scale(0.392, 0.4);
+      g.clip(new Path2D('M103 128L263 128L280 230L252 285L213 283L197 314L163 303L128 264Z'));
+      g.drawImage(art, 0, 0, 384, 512);
+      g.restore();
+    }
+    g.save();
+    g.translate(dir ? 4 : 0, -196 + bob);
+    hat(g, a, rev);
+    g.restore();
+  }
+  let speaking = false,
+    muted = true,
+    pose = 0,
+    goal = 0,
+    returning = false;
+  function faceAt(a, time, voice) {
+    let blink = (time + a.model * 0.84) % 4.33 < 0.125;
+    let mouth = voice ? [2, 1, 2, 3, 0, 1, 2, 3, 3, 1, 2, 0, 3, 3][Math.floor(time * 9) % 14] : 0;
+    return blink || mouth ? { ...a, blink, mouth } : a;
+  }
+  function seatedArt(ctx, x, y, a, rev, amount, clock) {
+    let phase = amount < 0.23 ? 0 : amount < 0.73 ? 1 : 2;
+    let center = [282, 766 - 512, 1248 - 1024][phase],
+      height = [198, 179, 164][phase];
+    ctx.save();
+    ctx.translate(x, y);
+    rack(ctx, a, rev, 198 - height);
+    ctx.drawImage(walkBody(a, rev ? 4 : 3, phase), -center * 0.303, -149, 155, 155);
+    garment(ctx, a, rev ? 1 : phase === 2 ? 3 : 0, 198 - height);
+    drawHead(ctx, a, sprite(a, rev), 0, rev, 196 - height + Math.sin(clock * 2.7) * 0.7);
+    ctx.restore();
+  }
+  function person(x, y, a, name, rev = false, amount = 1, walk = false) {
+    let mine = a === player,
+      voice = mine ? speaking && sitting : !!a.voice;
+    const fx = mine && !walk ? effect : null;
+    let yy = y - 198 + 34 * amount - above(a),
+      actor = { ...(rev ? a : faceAt(a, t, voice)), perform: fx?.k || 0 };
+    oval(x, y - 2, 48, 9, '#0e090bbb');
+
+    if (walk)
+      drawStep(
+        g,
+        x,
+        y,
+        actor,
+        sprite(actor, rev),
+        a.remote ? a.dir : dir,
+        rev,
+        Math.floor((a.remote ? a.stride : stride) / 29) % 4,
+      );
+    else seatedArt(g, x, y, actor, fx ? false : rev, amount, t);
+    if (fx) {
+      g.save();
+      g.translate(x, y - 134 + 34 * amount);
+      motion(g, a, fx, performance.now());
+      g.restore();
+    }
+    if (name) {
+      if ((mine && muted && !speaking) || a.quiet) name += ' · Mudo';
+      if (amount > 0 && y > 554) yy = y + 17;
+      if (amount > 0 && name.length > 13) name = name.slice(0, 12) + '…';
+      let l = 28 + name.length * 7 + (voice ? 18 : 0);
+      box(
+        x - l / 2,
+        yy - 28,
+        l,
+        23,
+        '#091a19f5',
+        voice ? '#60ed97' : mine ? '#f1ba65' : '#807153',
+        11,
+      );
+      text(name, x - (voice ? 10 : 0), yy - 12, 12);
+      if (voice)
+        for (let j = 0; j < 4; j++) {
+          let h = 5 + 9 * Math.abs(Math.sin(t * 10 + j));
+          box(x + l / 2 - 29 + j * 4, yy - 16 - h / 2, 2, h, '#69e69b', null, 1);
+        }
+    }
+  }
+  function table(x, y, w, h) {
+    oval(x, y + h - 12, w / 2 + 10, 22, '#09090b88');
+    g.drawImage(oak, x - w / 2, y, w, h);
+    glow(x, y + 12, 38 + Math.sin(t * 5) * 4, '#ffbc4659');
+  }
+  function me() {
+    person(x, y - 19 * pose, player, actions.name, back, pose, path.length > 0 && pose === 0);
+  }
+  function paint() {
+    g.drawImage(night ? dark : light, 0, 0, 1280, 720);
+    for (let j = 0; j < 3; j++) wallTV(j);
+    drawGlass();
+    ambience();
+    box(43, 352, 136, 26, '#241309eb', '#cc8c42');
+    text('Configurações', 111, 370);
+    drawChairs(false);
+    renderMembers(false);
+    if (y < 554) me();
+    table(390, 434, visibleSeats.has(2) || visibleSeats.has(5) ? 498 : 433, 181);
+    table(947, 445, visibleSeats.has(8) || visibleSeats.has(9) ? 367 : 331, 167);
+    drawChairs(true);
+    renderMembers(true);
+    if (y >= 554) me();
+  }
+  let lastPose = -1;
+
+  function frame(ms) {
+    if (signal.aborted) return;
+    if (
+      (gate.open || prefs.open || guide.open || actions.covered()) &&
+      !path.length &&
+      goal === pose
+    )
+      delay = setTimeout(() => {
+        raf = requestAnimationFrame(frame);
+      }, 80);
+    else raf = requestAnimationFrame(frame);
+    if (gate.open || document.hidden) {
+      publish(ms);
+      t = ms / 1000;
+      return;
+    }
+    tickEffects(ms);
+    publish(ms);
+    if (editor.open) {
+      if (view >= 4) {
+        let key = Math.floor(ms / 70);
+        if (key !== lastPose) {
+          lastPose = key;
+          let clock = ms / 1000;
+          if (view === 6) {
+            let ctx = preview.getContext('2d'),
+              age = ms - previewStart;
+            ctx.clearRect(0, 0, 720, 780);
+            ctx.save();
+            ctx.translate(278, 720);
+            ctx.scale(2.54, 2.54);
+            seatedArt(
+              ctx,
+              0,
+              0,
+              { ...draft, perform: draft.emote || 1 + (Math.floor(age / 2400) % 5) },
+              false,
+              0,
+              clock,
+            );
+            ctx.translate(0, -134);
+            action(
+              ctx,
+              draft,
+              draft.emote || 1 + (Math.floor(age / 2400) % 5),
+              (age % 2400) / 2100,
+            );
+            ctx.restore();
+          } else if (view === 5) portrait(preview, faceAt(draft, clock, true), 0);
+          else {
+            let ctx = preview.getContext('2d');
+            ctx.clearRect(0, 0, 720, 780);
+            ctx.save();
+            let z = Math.min(3.12, 720 / (198 + above(draft)));
+            ctx.translate(360 - 104 * z, 735 - 211 * z);
+            ctx.scale(z, z);
+            ctx.drawImage(bench, 52, 127, 104, 91);
+            seatedArt(
+              ctx,
+              104,
+              211,
+              faceAt(draft, clock, false),
+              false,
+              Math.min(1, Math.max(0, 0.5 - Math.cos(clock * 2) * 1.2)),
+              clock,
+            );
+            ctx.restore();
+          }
+        }
+      } else if (view === 3) {
+        let pose = Math.floor(ms / 145) % 16;
+        if (pose !== lastPose) {
+          let ctx = preview.getContext('2d'),
+            dir = [1, 0, -1, 0][pose >> 2],
+            rev = pose >= 12;
+          ctx.clearRect(0, 0, 720, 780);
+          ctx.save();
+          let z = Math.min(3.12, 720 / (198 + above(draft)));
+          ctx.translate(360 - 104 * z, 735 - 211 * z);
+          ctx.scale(z, z);
+          drawStep(ctx, 104, 211, draft, sprite(draft, rev), dir, rev, pose % 4);
+          ctx.restore();
+          lastPose = pose;
+        }
+      }
+      return;
+    }
+    if (ms / 1000 - t < 0.032) return;
+    let dt = Math.min(0.07, ms / 1000 - t);
+    t = ms / 1000;
+    if (goal !== pose) {
+      pose += Math.sign(goal - pose) * Math.min(Math.abs(goal - pose), dt / 0.52);
+      if (Math.abs(pose - goal) < 0.001) pose = goal;
+      if (pose === 1) {
+        returning = false;
+
+        update();
+      }
+    }
+    if (path.length && pose === 0) {
+      let [u, v] = path[0],
+        dx = u - x,
+        dy = v - y,
+        d = Math.hypot(dx, dy);
+      dir = Math.abs(dx) > Math.abs(dy) * 1.2 ? Math.sign(dx) : 0;
+      back = !dir && dy < -2;
+      stride += Math.min(d, dt * 195);
+      if (d < dt * 195) {
+        x = u;
+        y = v;
+        path.shift();
+        if (!path.length) {
+          leaving = false;
+          if (returning) {
+            back = y > 554;
+            goal = 1;
+          }
+          update();
+        }
+      } else {
+        x += (dx / d) * dt * 195;
+        y += (dy / d) * dt * 195;
+      }
+    }
+    drawScene(ms);
+  }
+
+  let state = actions.read();
+  function walkHome() {
+    const spot = COURT_SEATS[home];
+    returning = true;
+    goal = 0;
+    path = route(spot.x, spot.y);
+  }
+  function confirmSeat(m) {
+    if (!sitting || m.courtTable !== tableRequest) return;
+    awaitingSeat = false;
+    const slot = Number.isInteger(m.courtSeat) ? COURT_SEATS[m.courtSeat] : null;
+    if (!slot) {
+      if (home !== null) {
+        home = null;
+        returning = false;
+        goal = 0;
+        path = route(692, 685);
+      }
+      return;
+    }
+    if (slot.table !== tableRequest) {
+      tell(
+        home === null
+          ? 'Mesa cheia. Reservamos um lugar na outra mesa.'
+          : 'Mesa cheia. Seu lugar foi mantido.',
+      );
+      tableRequest = slot.table;
+    }
+    if (home === m.courtSeat) return;
+    home = m.courtSeat;
+    walkHome();
+  }
+  function isSeated() {
+    return sitting && home !== null && goal === 1 && pose === 1 && !awaitingSeat;
+  }
+  function update() {
+    const { buttons } = state;
+    muted = buttons.muteMicBtn.active;
+    speaking = state.participants.some((m) => m.self && m.speaking);
+    voiceLabel.textContent = sitting ? 'Em chamada' : 'Fora da voz';
+    rebuildSeats();
+    world.dataset.courtSeat = home === null ? '' : String(home);
+    world.dataset.seated = String(isSeated());
+    status.textContent = awaitingSeat
+      ? 'Reservando lugar…'
+      : sitting && home === null
+        ? 'Em chamada · aguardando vaga'
+        : sitting
+          ? isSeated()
+            ? '● ' + state.room
+            : '● Explorando'
+          : 'Fora da chamada';
+    linkState.textContent = members.size + 1 + ' no salão';
+    seat.disabled =
+      state.pending || leaving || returning || (sitting && buttons.joinVoiceBtn.disabled);
+    seat.textContent = state.pending
+      ? 'Aguarde…'
+      : leaving
+        ? 'Saindo…'
+        : returning
+          ? 'Sentando…'
+          : sitting
+            ? 'Levantar'
+            : 'Sentar';
+    swapTable.disabled = !sitting || seat.disabled || awaitingSeat || home === null;
+    swapTable.textContent = tableRequest === 'small' ? 'Mesa maior' : 'Mesa menor';
+    returnBtn.hidden = home === null || awaitingSeat || !sitting || returning || goal === 1;
+    for (const [el, key, label] of [
+      [mic, 'muteMicBtn', muted ? 'Mudo' : 'Mic'],
+      [sound, 'deafenVoiceBtn', 'Áudio'],
+      [cam, 'cameraBtn', 'Câmera'],
+      [share, 'screenShareBtn', 'Transmitir TV'],
+    ]) {
+      const button = buttons[key];
+      el.disabled = button.disabled || !sitting;
+      el.textContent = label;
+      el.setAttribute('aria-pressed', String(button.active));
+      el.classList.toggle('active', button.active);
+      el.onclick = () => actions.activate(key);
+    }
+  }
+  seat.onclick = () => {
+    if (!seat.disabled) actions.voice(!sitting);
+  };
+  chat.onclick = actions.chat;
+  games.onclick = actions.games;
+  back3d.onclick = actions.back;
+  callOptions.onclick = () => {
+    prefs.close();
+    actions.settings();
+  };
+  tvs.forEach(
+    (el, i) =>
+      (el.onclick = () => {
+        if (!state.screens[i]) return tell('TV livre. Entre na chamada e use Transmitir TV.');
+        actions.watch(i);
+      }),
+  );
+  function route(u, v) {
+    let lanes = [108, 692, 1180];
+    let lane = lanes.sort(
+      (a, b) => Math.abs(x - a) + Math.abs(u - a) - Math.abs(x - b) - Math.abs(u - b),
+    )[0];
+    let middle = y > 538 && y < 657;
+    let start = middle ? [[x, v >= 554 ? 662 : 528]] : [];
+    if (middle) lane = x;
+    else if (y < 554 != v < 554) start.push([lane, y], [lane, v]);
+    return [...start, [u, v]];
+  }
+  swapTable.onclick = () => {
+    if (swapTable.disabled) return;
+    tableRequest = tableRequest === 'small' ? 'large' : 'small';
+    awaitingSeat = true;
+    update();
+  };
+  returnBtn.onclick = () => {
+    if (!returnBtn.hidden) {
+      walkHome();
+      update();
+    }
+  };
+  world.onclick = (e) => {
+    let u = (e.offsetX / world.clientWidth) * 1280,
+      v = (e.offsetY / world.clientHeight) * 720;
+    if (u > 1085 && v < 401) {
+      glassHot.click();
+      return;
+    }
+    if (v < 392 || leaving || returning) return;
+    u = Math.min(1220, Math.max(60, u));
+    v = Math.max(441, Math.min(700, v));
+    if (v > 538 && v < 657) v = 663;
+    goal = 0;
+    path = route(u, v);
+    update();
+  };
+  function tell(msg) {
+    clearTimeout(toastTimer);
+    notice.textContent = msg;
+    notice.hidden = false;
+    toastTimer = setTimeout(() => (notice.hidden = true), 4200);
+  }
+  const hairs = ['afro', 'manbun', 'messy-med', 'box-braids'],
+    faces6 = ['square', 'oval', 'long', 'round'],
+    brows6 = ['thin', 'arched', 'thick', 'medium'],
+    beards = ['none', 'stubble', 'goatee', 'full'],
+    lenses = ['none', 'round', 'rect', 'shades'],
+    cloaks = ['#194f31', '#269780', '#447ad8', '#bd3545', '#835dc7'];
+  function pack(a) {
+    const { fits, auto, emote, ...outfit } = a;
+    return {
+      court: { ...outfit, v: 1, jewelFit: fit(a, 'jewel'), frameFit: fit(a, 'frame') },
+      headgear:
+        {
+          1: 'crown',
+          4: 'wizard',
+          7: 'halo',
+          13: 'bandana',
+          14: 'crown',
+          16: 'cap',
+          17: 'beanie',
+          19: 'cap',
+        }[a.jewel] || 'none',
+      headgearColor: a.hatColor,
+      hairStyle: hairs[a.model] || 'side-part',
+      skin: skins[a.skin],
+      faceShape: faces6[a.face % 4],
+      brows: brows6[a.brow],
+      beard: beards[a.beard] || 'mustache',
+      glasses: lenses[a.frame],
+      glassesColor: a.rim,
+      eyeColor: irises[a.iris],
+      cloak: cloaks[a.dye],
+    };
+  }
+  function unpack(a) {
+    const clean = a.court;
+    if (clean) {
+      const { v, jewelFit, frameFit, ...look } = clean;
+      return {
+        ...init,
+        ...look,
+        fits: { [fitID(look, 'jewel')]: jewelFit, [fitID(look, 'frame')]: frameFit },
+      };
+    }
+    return {
+      ...init,
+      jewel: { wizard: 4, crown: 1, halo: 7, bandana: 13, beanie: 17, cap: 19 }[a.headgear] || 0,
+      hatColor: a.headgearColor,
+      model: Math.max(0, hairs.indexOf(a.hairStyle)),
+      face: Math.max(0, faces6.indexOf(a.faceShape)),
+      brow: Math.max(0, brows6.indexOf(a.brows)),
+      skin: Math.max(0, skins.indexOf(a.skin)),
+      iris: Math.max(0, irises.indexOf(a.eyeColor)),
+      frame: Math.max(0, lenses.indexOf(a.glasses)),
+      beard: Math.max(0, beards.indexOf(a.beard)),
+      dye: Math.max(0, cloaks.indexOf(a.cloak)),
+      rim: a.glassesColor,
+    };
+  }
+  function fitVideo(v, cx, cy, w, h) {
+    if (v.readyState < 2 || !v.videoWidth) return;
+    const z = Math.min(w / v.videoWidth, h / v.videoHeight);
+    const a = v.videoWidth * z,
+      b = v.videoHeight * z;
+    g.drawImage(v, cx - a / 2, cy - b / 2, a, b);
+  }
+  function wallTV(i) {
+    const cx = 459 + i * 184,
+      f = feeds[i];
+    if (!f) {
+      box(cx - 14, 94, 28, 18, '#101d29', '#dab57a', 3);
+      box(cx - 7, 115, 14, 2, '#dab57a');
+      text('+', cx, 108, 15, '#dab57a');
+      text('TV ' + (i + 1) + '   ·   Livre', cx, 139, 14);
+    } else {
+      box(cx - 77, 75, 154, 88, '#030807');
+      fitVideo(f.preview, cx, 119, 154, 87);
+      box(cx - 74, 78, 56, 16, '#92242c', null, 4);
+      text('AO VIVO', cx - 46, 90, 10, 'white');
+    }
+  }
+  function mirrorFigure(ctx, a, cx, cy, z, turned, voice) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(-z, z);
+    seatedArt(ctx, 0, 0, faceAt(a, t, voice), turned, 0, t);
+    ctx.restore();
+  }
+  function drawGlass() {
+    const friend = peer?.avatar;
+    const talkSelf = sitting && speaking;
+    g.save();
+    g.beginPath();
+    g.moveTo(1115, 355);
+    g.lineTo(1127, 237);
+    g.bezierCurveTo(1134, 183, 1203, 186, 1196, 248);
+    g.lineTo(1183, 362);
+    g.closePath();
+    g.clip();
+    g.fillStyle = '#1b353960';
+    g.fillRect(1100, 180, 105, 200);
+    mirrorFigure(g, player, friend ? 1169 : 1151, 365, friend ? 0.32 : 0.49, false, talkSelf);
+    if (friend) mirrorFigure(g, friend, 1135, 353, 0.3, false, peer.voice);
+    g.restore();
+    if (!glassBox.open || t - lastGlass < 0.06) return;
+    lastGlass = t;
+    const ctx = reflection.getContext('2d');
+    ctx.drawImage(night ? dark : light, 0, 0, 980, 720);
+    ctx.fillStyle = '#05191dcc';
+    ctx.fillRect(0, 0, 980, 720);
+    function figure(a, pos, name, voice, turned) {
+      mirrorFigure(ctx, a, pos, 630, Math.min(2.45, 555 / (198 + above(a))), turned, voice);
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 26px Georgia';
+      ctx.fillStyle = '#ffe0a0';
+      ctx.fillText(name, pos, 680);
+    }
+    figure(player, friend ? 690 : 490, 'Você', talkSelf, reverseGlass);
+    if (friend) figure(friend, 290, peer.name, peer.voice, peer.facingY < 0);
+  }
+  glassHot.onclick = () => {
+    reverseGlass = false;
+    turnGlass.textContent = 'Ver costas';
+    glassBox.showModal();
+    lastGlass = -1;
+    drawGlass();
+  };
+  turnGlass.onclick = () => {
+    reverseGlass = !reverseGlass;
+    turnGlass.textContent = reverseGlass ? 'Ver frente' : 'Ver costas';
+  };
+  closeGlass.onclick = () => glassBox.close();
+  styleGlass.onclick = () => {
+    glassBox.close();
+    edit.click();
+  };
+
+  const quality = quality14;
+  const gateKey = 'mn.court.330.' + accountId;
+  function pref(k, fallback) {
+    try {
+      return localStorage.getItem(gateKey + k) ?? fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  function persist(k, v) {
+    try {
+      localStorage.setItem(gateKey + k, v);
+    } catch {}
+  }
+  const quietMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let guideIndex = 0,
+    gateFrame = 0;
+  skyMode.value = pref('.sky', 'auto');
+  effectsToggle.checked = pref('.effects', quietMotion ? 'off' : 'on') === 'on';
+  function localSky(now = new Date()) {
+    const hour = now.getHours();
+    night = skyMode.value === 'night' || (skyMode.value !== 'day' && (hour < 5 || hour >= 17));
+    day.textContent = night ? '☾ Noite' : '☀ Dia';
+    clockHint.textContent =
+      'Agora são ' +
+      now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) +
+      '. No modo automático, o dia começa às 05h e a noite às 17h.';
+  }
+  function openPrefs() {
+    localSky();
+    prefs.showModal();
+  }
+  toolsHot.onclick = day.onclick = settings13.onclick = openPrefs;
+  donePrefs.onclick = () => prefs.close();
+  skyMode.onchange = () => {
+    persist('.sky', skyMode.value);
+    localSky();
+  };
+  effectsToggle.onchange = () => persist('.effects', effectsToggle.checked ? 'on' : 'off');
+  localSky();
+  const clockInterval = setInterval(() => localSky(), 10000);
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (!document.hidden) localSky();
+    },
+    { signal },
+  );
+  function ambience() {
+    if (!effectsToggle.checked) return;
+    glow(640, 339, 106 + 8 * Math.sin(t * 4) + 5 * Math.sin(t * 8), '#ff922266');
+    for (let j = 0; j < 14; j++) {
+      const q = (t * (0.36 + j * 0.009) + j * 0.271) % 1;
+      oval(
+        641 + Math.sin(j * 4) * 34 + 10 * Math.cos(q * 8 + j),
+        353 - 79 * q,
+        1.5 - q,
+        2.2 - q,
+        'rgba(255,196,97,' + (1 - q) + ')',
+      );
+    }
+    if (!night) return;
+    g.save();
+    for (const [i, cx] of [301, 982].entries()) {
+      const time = t + i * 2.63,
+        age = time % 5;
+      if (age > 1.75) continue;
+      const cy = 149 + 16 * Math.sin(Math.floor(time / 5) * 3),
+        r = 35 * (1 - Math.exp(-age * 2.8));
+      g.save();
+      g.beginPath();
+      g.ellipse(cx, 156, 43, 66, 0, 0, Math.PI * 2);
+      g.clip();
+      g.globalAlpha = 0.94 * (1 - age / 1.75);
+      for (let j = 0; j < 26; j++) {
+        const a = j * 2.4,
+          d = r * (0.68 + 0.32 * Math.cos(j * 3));
+        const xx = cx + d * Math.cos(a),
+          yy = cy + d * Math.sin(a) + age * age * 10;
+        if (Math.abs(xx - cx) > 4 && Math.abs(yy - 160) > 4)
+          oval(xx, yy, 1.3, 1.35, i ? '#8fe8ff' : '#ffdc90');
+      }
+      g.restore();
+    }
+    g.restore();
+  }
+  function gateArt(ms) {
+    if (!gate.open) return;
+    const c = gateway.getContext('2d'),
+      k = quietMotion ? 1 : ms / 1000;
+    c.drawImage(night ? dark : light, 330, 0, 620, 720, 0, 0, 560, 700);
+    const shade = c.createLinearGradient(0, 0, 0, 700);
+    shade.addColorStop(0, '#061717d4');
+    shade.addColorStop(0.54, '#04171364');
+    shade.addColorStop(1, '#021514f7');
+    c.fillStyle = shade;
+    c.fillRect(0, 0, 560, 700);
+    const aura = c.createRadialGradient(280, 344, 16, 280, 344, 275);
+    aura.addColorStop(0, '#ffca76a8');
+    aura.addColorStop(0.72, '#65f7bc28');
+    aura.addColorStop(1, '#08251900');
+    c.fillStyle = aura;
+    c.fillRect(0, 0, 560, 700);
+    c.save();
+    c.translate(280, 619);
+    const z = Math.min(2.54, 510 / (198 + above(player)));
+    c.scale(z, z);
+    seatedArt(c, 0, 0, faceAt(player, k, false), false, 0, k);
+    c.restore();
+    for (let j = 0; j < 56; j++) {
+      const q = (k * 0.112 + j * 0.731) % 1;
+      c.fillStyle = 'rgba(255,225,150,' + Math.sin(q * Math.PI) + ')';
+      c.beginPath();
+      c.arc(280 + 250 * Math.sin(j * 3.87 + q * 0.53), 700 - q * 700, 1 + (j % 3), 0, 7);
+      c.fill();
+    }
+    if (!quietMotion) gateFrame = setTimeout(() => gateArt(performance.now()), 65);
+  }
+  function showGate() {
+    prefs.close();
+    gate.showModal();
+    gateArt(performance.now());
+  }
+
+  function setMode(compact) {
+    persist('.mode', 'hall');
+    actions.selectHall();
+    if (compact) actions.classic();
+  }
+  modeBtn.onclick = actions.classic;
+  classicBtn.onclick = () => {
+    prefs.close();
+    modeBtn.click();
+  };
+  replayGate.onclick = showGate;
+  gate.oncancel = (e) => {
+    e.preventDefault();
+    enterMode(false, false);
+  };
+  function enterMode(compact, tour) {
+    clearTimeout(gateFrame);
+    gate.close();
+    setMode(compact);
+    if (tour) startTour();
+  }
+  plain.onclick = () => enterMode(true, false);
+  enterHall.onclick = () => enterMode(false, true);
+  jumpHall.onclick = () => enterMode(false, false);
+  /** @type {Array<[HTMLElement[],string,string]>} */
+  const stops = [
+    [
+      [toolsHot],
+      'A bancada de configurações',
+      'As configurações mudaram de lugar. Clique na engrenagem para ajustar a iluminação, reduzir os efeitos ou rever o portal.',
+    ],
+    [
+      [glassHot],
+      'Seu reflexo',
+      'Veja seu personagem de frente e de costas. Em dupla, o espelho também mostra seu amigo. Clique em Personalizar avatar para mudar o visual.',
+    ],
+    [
+      [seat],
+      'Entrar e sair da chamada',
+      'Clique em Sentar para entrar na chamada. Levantar desconecta você e leva seu avatar para fora do tapete.',
+    ],
+    [
+      [swapTable],
+      'Duas mesas, uma chamada',
+      'Clique no piso para explorar ou use este botão para trocar de mesa. A conversa continua enquanto você anda.',
+    ],
+    [
+      [mic, sound],
+      'Voz e áudio',
+      'Use os controles da chamada para silenciar o microfone ou o áudio.',
+    ],
+    [
+      tvs,
+      'As três TVs',
+      'Clique em uma TV ocupada para assistir ou use Transmitir TV para compartilhar sua tela.',
+    ],
+    [
+      [modeBtn],
+      'Seu jeito de usar',
+      'O modo clássico reúne os controles em uma lista. Você pode voltar ao salão sem interromper a conversa.',
+    ],
+  ];
+  function placeGuide() {
+    if (!guide.open) return;
+    const rects = stops[guideIndex][0].map((e) => e.getBoundingClientRect());
+    const edge = (key, fn) => fn(...rects.map((r) => r[key]));
+    const l = edge('left', Math.min) - 3,
+      r = edge('right', Math.max) + 3,
+      u = edge('top', Math.min) - 3,
+      b = edge('bottom', Math.max) + 3;
+    const center = (l + r) / 2,
+      h = tip.offsetHeight,
+      w = tip.offsetWidth;
+    Object.assign(spot.style, {
+      left: l + 'px',
+      top: u + 'px',
+      width: r - l + 'px',
+      height: b - u + 'px',
+    });
+    const below = innerHeight - b >= u;
+    const leftPos = Math.max(10, Math.min(center - w / 2, innerWidth - w - 10));
+    const topPos = Math.max(4, Math.min(innerHeight - h - 4, below ? b + 29 : u - h - 29));
+    Object.assign(tip.style, { left: leftPos + 'px', top: topPos + 'px' });
+    pointer.textContent = below ? '↑' : '↓';
+    Object.assign(pointer.style, { left: center + 'px', top: (below ? b + 1 : u - 27) + 'px' });
+  }
+  function guideTo(i) {
+    if (i >= stops.length) {
+      guide.close();
+      return;
+    }
+    guideIndex = i;
+    const [targets, title, body] = stops[i];
+    progressText.textContent = 'Tour da Corte  ·  ' + (i + 1) + ' / ' + stops.length;
+    stepTitle.textContent = title;
+    explain.textContent = body;
+    prevStep.disabled = !i;
+    nextStep.textContent = i === stops.length - 1 ? 'Concluir' : 'Avançar';
+    if (document.documentElement.scrollHeight > innerHeight)
+      targets[0].scrollIntoView({ block: 'center' });
+    placeGuide();
+    nextStep.focus({ preventScroll: true });
+  }
+  function startTour() {
+    prefs.close();
+
+    guide.showModal();
+    guideTo(0);
+  }
+  tourBtn.onclick = replayTour.onclick = startTour;
+  skipStep.onclick = () => guide.close();
+  nextStep.onclick = () => guideTo(guideIndex + 1);
+  prevStep.onclick = () => guideTo(Math.max(0, guideIndex - 1));
+  guide.onkeydown = (e) => {
+    if (e.key === 'ArrowRight') nextStep.click();
+    if (e.key === 'ArrowLeft') prevStep.click();
+  };
+  window.addEventListener('resize', placeGuide, { signal });
+  window.addEventListener('scroll', placeGuide, { signal });
+  quality.value = pref('.quality', 'auto');
+  function resizeScene() {
+    const logical = world.clientWidth || innerWidth;
+    const w =
+      quality.value === 'high'
+        ? 1920
+        : Math.min(
+            quality.value === 'eco' ? 960 : 1920,
+            Math.max(720, Math.ceil((logical * devicePixelRatio) / 16) * 16),
+          );
+    if (w !== world.width) {
+      world.width = w;
+      world.height = (w * 9) / 16;
+      g.setTransform(w / 1280, 0, 0, w / 1280, 0, 0);
+    }
+  }
+  quality.onchange = () => {
+    persist('.quality', quality.value);
+    resizeScene();
+    if (t) paint();
+  };
+  window.addEventListener('resize', resizeScene, { signal });
+  resizeScene();
+  function releaseCanvas(map, key) {
+    const canvas = map.get(key);
+    map.delete(key);
+    // Drop the pixel buffer immediately, including on repeated color changes.
+    canvas.width = 0;
+  }
+  function trimArt(keep) {
+    for (const map of [cache, catalog]) {
+      while (map.size > keep) releaseCanvas(map, map.keys().next().value);
+    }
+  }
+  function remember(map, key, el, max) {
+    if (map.size >= max) releaseCanvas(map, map.keys().next().value);
+    map.set(key, el);
+    return el;
+  }
+  function recent(map, key) {
+    const item = map.get(key);
+    map.delete(key);
+    map.set(key, item);
+    return item;
+  }
+  let lastScene = -Infinity;
+  function drawScene(ms) {
+    if (
+      gate.open ||
+      editor.open ||
+      document.hidden ||
+      prefs.open ||
+      guide.open ||
+      actions.covered()
+    )
+      return;
+    let moving = path.length || pose !== goal || effect;
+    let talking = speaking;
+    for (const member of members.values()) {
+      moving ||= member.walk;
+      talking ||= member.voice;
+    }
+    // A speaking indicator or a wall thumbnail doesn't require a full-rate room.
+    const fps =
+      quality.value === 'high'
+        ? 30
+        : moving
+          ? quality.value === 'eco'
+            ? 18
+            : 30
+          : quality.value === 'eco'
+            ? 6
+            : feeds.some(Boolean)
+              ? 15
+              : talking
+                ? 12
+                : 8;
+    if (ms - lastScene < 1000 / fps - 1) return;
+    lastScene = ms;
+    paint();
+  }
+  const saved = loadSavedHallAvatar(accountId);
+  let appearance = saved;
+  player = unpack(saved);
+  if (!saved.court) appearance = sanitizeHallAvatar({ ...saved, ...pack(player) });
+  try {
+    const prefs = JSON.parse(pref('.editor', '{}'));
+    if (typeof prefs.auto === 'boolean') player.auto = prefs.auto;
+    if (Number.isInteger(prefs.emote) && prefs.emote >= 0 && prefs.emote <= 5)
+      player.emote = prefs.emote;
+    for (const [key, value] of Object.entries(prefs.fits || {})) {
+      if (
+        /^(frame|jewel):\d{1,2}:\d{1,2}$/.test(key) &&
+        Array.isArray(value) &&
+        value[0] >= 80 &&
+        value[0] <= 120 &&
+        Math.abs(value[1]) <= 7
+      ) {
+        player.fits ??= {};
+        player.fits[key] = value.map(Number);
+      }
+    }
+  } catch {}
+  let lastSent = -Infinity,
+    previous = '';
+  // A socket can be open before account authentication has finished.
+  // Retry until the server echoes this connection's presence.
+  let confirmed = false,
+    nextSync = 0;
+  let lastAvatar;
+  function publish(ms) {
+    if (ms - lastSent < 85 || !state.connected) return;
+    lastSent = ms;
+    const data = {
+      x: Math.round(x),
+      y: Math.round(y),
+      facingX: dir,
+      facingY: back ? -1 : 1,
+      courtTable: tableRequest,
+      seated: isSeated(),
+      seatIdx: isSeated() ? home : null,
+      avatar: appearance,
+    };
+    const key = [data.x, data.y, dir, back, data.seated, data.seatIdx, data.courtTable].join();
+    if (!confirmed && ms >= nextSync) {
+      actions.snapshot();
+      previous = '';
+      nextSync = ms + 1500;
+    }
+    if (previous !== key || lastAvatar !== appearance) {
+      lastAvatar = appearance;
+      actions.publish(data);
+      previous = key;
+    }
+  }
+  function renderMembers(front) {
+    for (const member of members.values()) {
+      if (member.py >= 554 !== front) continue;
+      const dx = member.x - member.px,
+        dy = member.y - member.py;
+      member.walk = Math.abs(dx) + Math.abs(dy) > 1;
+      member.px += dx * 0.41;
+      member.py += dy * 0.41;
+      member.stride += Math.hypot(dx, dy) * 0.41;
+      const participant = state.participants.find((p) => p.accountId === member.accountId);
+      member.voice = !!participant?.speaking;
+      person(
+        member.px,
+        member.py - (member.seated ? 19 : 0),
+        {
+          ...member.avatar,
+          remote: true,
+          dir: member.facingX,
+          stride: member.stride,
+          voice: member.voice,
+          quiet: participant?.muted,
+        },
+        member.name + (participant?.deafened ? ' · Sem áudio' : ''),
+        member.facingY < 0,
+        member.seated ? 1 : 0,
+        member.walk && !member.seated,
+      );
+    }
+  }
+  function apply(m) {
+    if (!m || typeof m.clientId !== 'string' || typeof m.accountId !== 'string' || !state.connected)
+      return;
+    if (m.clientId === state.clientId) {
+      confirmed = true;
+      confirmSeat(m);
+      return;
+    }
+    if (m.accountId === accountId) return;
+    const safe = sanitizeHallStatePayload(m),
+      old = members.get(m.clientId);
+    const slot = Number.isInteger(m.courtSeat) ? COURT_SEATS[m.courtSeat] : null;
+    if (safe.seated && slot) {
+      safe.x = slot.x;
+      safe.y = slot.y;
+      safe.facingY = slot.y > 554 ? -1 : 1;
+    }
+    members.set(m.clientId, {
+      ...safe,
+      courtSeat: slot ? m.courtSeat : null,
+      accountId: m.accountId,
+      avatar: unpack(safe.avatar),
+      name: String(m.name || 'Membro').slice(0, 22),
+      px: old?.px ?? safe.x,
+      py: old?.py ?? safe.y,
+      stride: old?.stride ?? 0,
+      walk: !!old,
+    });
+  }
+  function receive(msg) {
+    if (signal.aborted || !state.connected) return;
+    if (msg.type === 'hall-update') apply(msg.member);
+    else if (msg.type === 'hall-leave') members.delete(msg.clientId);
+    else if (msg.type === 'hall-snapshot' && Array.isArray(msg.members)) {
+      const live = new Set(msg.members.map((m) => m?.clientId));
+      for (const id of members.keys()) if (!live.has(id)) members.delete(id);
+      msg.members.forEach(apply);
+    } else return;
+    peer = members.values().next().value || null;
+    update();
+  }
+  function detach(i) {
+    const video = feeds[i]?.preview;
+    if (video) {
+      video.pause();
+      video.srcObject = null;
+    }
+    feeds[i] = null;
+  }
+
+  function sync() {
+    if (signal.aborted) return;
+    const next = actions.read();
+    if (!next.connected || next.clientId !== state.clientId) {
+      confirmed = false;
+      nextSync = 0;
+      if (sitting) awaitingSeat = true;
+      members.clear();
+      peer = null;
+      previous = '';
+    }
+    state = next;
+
+    if (sitting !== state.joined) {
+      sitting = state.joined;
+      returning = false;
+      leaving = !sitting;
+      goal = 0;
+      home = null;
+      tableRequest = sitting ? 'large' : null;
+      awaitingSeat = sitting;
+      path = sitting ? [] : route(x < 408 ? 108 : x < 936 ? 692 : 1180, 685);
+    }
+    for (let i = 0; i < 3; i++) {
+      const source = state.screens[i];
+      if (!source) {
+        detach(i);
+        continue;
+      }
+      const media = source.watching ? source.screenStream : null;
+      if (feeds[i]?.preview.srcObject === media) continue;
+      detach(i);
+      const preview = document.createElement('video');
+      preview.muted = true;
+      preview.playsInline = true;
+      preview.srcObject = media;
+      if (media) preview.play().catch(() => {});
+      feeds[i] = { preview };
+    }
+    update();
+  }
+  const off = actions.subscribe(receive);
+  sync();
+  Promise.all(images.map((img) => img.decode()))
+    .then(() => {
+      if (signal.aborted) return;
+      paint();
+      if (!pref('.mode', '')) showGate();
+      raf = requestAnimationFrame(frame);
+    })
+    .catch(() => {
+      if (!signal.aborted) actions.failed();
+    });
+  function dispose() {
+    lifecycle.abort();
+    off();
+    if (state.connected) actions.publish({ leaveHall: true });
+    clearInterval(clockInterval);
+    clearTimeout(gateFrame);
+    clearTimeout(delay);
+    clearTimeout(toastTimer);
+    cancelAnimationFrame(raf);
+    feeds.forEach((_, i) => detach(i));
+    trimArt(0);
+    members.clear();
+    root.replaceChildren();
+  }
+  return { sync, dispose };
+}

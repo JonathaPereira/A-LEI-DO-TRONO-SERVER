@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '3.2.5';
+export const APP_RELEASE_VERSION = '3.3.0';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -19,28 +19,28 @@ export interface ReleaseNotesEntry {
 export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
-  subtitle: 'Personagens em 3D, duas mesas e uma chamada para todo o Salão.',
+  subtitle: 'Conheça o Salão ilustrado e crie seu personagem.',
   items: Object.freeze([
     Object.freeze({
-      id: 'salao-2027-3d',
+      id: 'court-330-portal',
       tag: 'Salão',
-      title: 'Duas mesas na mesma chamada',
+      title: 'Atravesse o portal',
       description:
-        'As cadeiras ficaram mais baixas e os nomes deixam os personagens à vista. As janelas acompanham o horário local e mostram fogos à noite.',
+        'Faça o tour ou entre direto. Use Salão 3D ou Clássico para voltar à interface anterior.',
     }),
     Object.freeze({
-      id: 'salao-2027-call-presenca-tv',
-      tag: 'Chamada',
-      title: 'Veja seus amigos andando pelo Salão',
-      description:
-        'Caminhe sem sair da chamada e abra a biblioteca pelo botão Jogos. Para sair da voz, clique em Levantar. O tour agora destaca as três TVs.',
-    }),
-    Object.freeze({
-      id: 'salao-2027-customizacao-expandida',
+      id: 'court-330-avatar',
       tag: 'Avatar',
-      title: 'Personagens articulados em 3D',
+      title: 'Crie seu personagem',
       description:
-        'Escolha as cores dos óculos e acessórios, confira o resultado de frente e de costas e veja seu reflexo junto ao dos amigos no espelho.',
+        'Combine rostos, cabelos e barbas. Escolha cores para o traje e os acessórios, equipe uma arma e experimente os emotes.',
+    }),
+    Object.freeze({
+      id: 'court-330-tables',
+      tag: 'Chamada',
+      title: 'Dez lugares em duas mesas',
+      description:
+        'Explore o salão ou troque de mesa sem sair da chamada. Seu banco fica reservado enquanto você caminha. Use Levantar para sair da voz.',
     }),
   ]),
 });

@@ -10,6 +10,22 @@ export const NEW_YEAR_2027_HALL_ENABLED = true;
 export const HALL_EVENT_STORAGE_KEY = 'mnHallEvent2027Mode';
 export const HALL_AVATAR_STORAGE_PREFIX = 'mnHallAvatar2027:';
 
+export function courtEnabled(accountId: string) {
+  try {
+    return localStorage.getItem('mn.court.330.enabled.' + accountId) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+export function needsCourtUpgrade(accountId: string) {
+  try {
+    return courtEnabled(accountId) && !localStorage.getItem('mn.court.330.' + accountId + '.mode');
+  } catch {
+    return false;
+  }
+}
+
 export const VIEW_W = 1260;
 export const VIEW_H = 720;
 export const WORLD_W = VIEW_W;
@@ -241,6 +257,7 @@ export type BackItemStyleId = (typeof BACK_ITEM_STYLES)[number]['id'];
 export type HeadgearStyleId = (typeof HEADGEAR_STYLES)[number]['id'];
 
 export interface HallAvatarConfig {
+  readonly court?: NonNullable<ReturnType<typeof sanitizeCourtAvatar>>;
   readonly height: number;
   readonly build: number;
   readonly faceShape: FaceShapeId;
@@ -282,7 +299,25 @@ export const DEFAULT_HALL_AVATAR: HallAvatarConfig = Object.freeze({
   hairColor: '#171412',
 });
 
+export type CourtTable = 'large' | 'small';
+
+// Stable indices let the room add chairs without moving existing occupants.
+export const COURT_SEATS = [
+  { table: 'large', x: 248, y: 528 },
+  { table: 'large', x: 532, y: 528 },
+  { table: 'large', x: 390, y: 528 },
+  { table: 'large', x: 248, y: 665 },
+  { table: 'large', x: 532, y: 665 },
+  { table: 'large', x: 390, y: 665 },
+  { table: 'small', x: 865, y: 528 },
+  { table: 'small', x: 1030, y: 528 },
+  { table: 'small', x: 865, y: 665 },
+  { table: 'small', x: 1030, y: 665 },
+] as const;
+
 export interface HallPresenceMember {
+  readonly courtTable: CourtTable | null;
+  readonly courtSeat: number | null;
   readonly clientId: string;
   readonly accountId: string;
   readonly name: string;
@@ -318,10 +353,53 @@ function pickHex(value: unknown, fallback: string): string {
   return typeof value === 'string' && HEX_COLOR.test(value) ? value : fallback;
 }
 
+// The v1 sprite indices are stable. Only send the two equipped adjustments.
+function sanitizeCourtAvatar(raw: unknown) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+  const data = raw as Record<string, unknown>;
+  if (data.v !== 1) return;
+  function within(value: unknown, min: number, max: number, fallback = 0) {
+    return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
+      ? value
+      : fallback;
+  }
+  function adjustment(pair: unknown) {
+    const values = Array.isArray(pair) ? pair : [];
+    return Object.freeze([within(values[0], 80, 120, 100), within(values[1], -7, 7)] as const);
+  }
+  return Object.freeze({
+    v: 1,
+    model: within(data.model, 0, 11),
+    face: within(data.face, 0, 11),
+    skin: within(data.skin, 0, 5),
+    mark: within(data.mark, 0, 4),
+    iris: within(data.iris, 0, 4),
+    beard: within(data.beard, 0, 9),
+    brow: within(data.brow, 0, 3),
+    fuzz: within(data.fuzz, 0, 5),
+    tone: within(data.tone, 0, 5),
+    dye: within(data.dye, 0, 5),
+    job: within(data.job, 0, 4),
+    weapon: within(data.weapon, 0, 8),
+    jewel: within(data.jewel, 0, 19),
+    frame: within(data.frame, 0, 3),
+    hairTint: pickHex(data.hairTint, '') || null,
+    hatColor: pickHex(data.hatColor, '#3458c7'),
+    rim: pickHex(data.rim, '#47c2ad'),
+    cloth: pickHex(data.cloth, '#3458c7'),
+    trim: pickHex(data.trim, '#f3b653'),
+    edge: pickHex(data.edge, '#55d6ff'),
+    jewelFit: adjustment(data.jewelFit),
+    frameFit: adjustment(data.frameFit),
+  });
+}
+
 export function sanitizeHallAvatar(raw: unknown): HallAvatarConfig {
   const input =
     raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const court = sanitizeCourtAvatar(input.court);
   return Object.freeze({
+    ...(court ? { court } : {}),
     height: clampNum(input.height, 0.86, 1.14, DEFAULT_HALL_AVATAR.height),
     build: clampNum(input.build, 0.78, 1.36, DEFAULT_HALL_AVATAR.build),
     faceShape: pickId(input.faceShape, FACE_SHAPES, DEFAULT_HALL_AVATAR.faceShape),
@@ -563,6 +641,10 @@ export function sanitizeHallStatePayload(raw: unknown) {
     y: clampNum(input.y, WALL_Y + 34, WORLD_H - 36, 650),
     facingX: clampNum(input.facingX, -1, 1, 0),
     facingY: clampNum(input.facingY, -1, 1, -1),
+    courtTable:
+      input.courtTable === 'small' || input.courtTable === 'large'
+        ? (input.courtTable as CourtTable)
+        : null,
     seated: input.seated === true,
     seatIdx: input.seated === true ? seatIdx : null,
     avatar: sanitizeHallAvatar(input.avatar),

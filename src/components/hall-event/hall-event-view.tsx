@@ -41,6 +41,8 @@ import { triggerHallCinematicReplay } from '../../lib/hall-event/intro-cinematic
 import { readHallTourSeen } from '../../lib/hall-event/tour';
 import { HallAvatarCustomizer } from './avatar-customizer';
 import { HallGuidedTour } from './hall-tour';
+import { courtEnabled } from '../../lib/hall-event/model';
+import { CourtView } from './court-view';
 import { HallTvViewer } from './tv-viewer';
 import styles from './hall-event.module.css';
 
@@ -84,15 +86,44 @@ interface CameraBubbleOverlay {
   readonly stream: MediaStream;
 }
 
-export function HallEventView({
+type HallProps = {
+  runtime: ApplicationServices;
+  catalog: React.ReactNode;
+  onSelectHall(): void;
+  onSwitchClassic(): void;
+};
+
+export function HallEventView(props: HallProps) {
+  const auth = useModel(props.runtime.TronoAuth);
+  const account = auth.user || auth.guest;
+  if (!account) return null;
+  return <HallChoice key={account.id} {...props} accountId={account.id} name={account.nickname} />;
+}
+
+function HallChoice({
+  accountId,
+  name,
+  ...props
+}: HallProps & { accountId: string; name: string }) {
+  const key = 'mn.court.330.enabled.' + accountId;
+  const [enabled, setEnabled] = useState(() => courtEnabled(accountId));
+  function choose(value: boolean) {
+    setEnabled(value);
+    try {
+      localStorage.setItem(key, value ? '1' : '0');
+    } catch {}
+  }
+  if (enabled)
+    return <CourtView {...props} accountId={accountId} name={name} back={() => choose(false)} />;
+  return <OriginalHall {...props} openCourt={() => choose(true)} />;
+}
+
+function OriginalHall({
   runtime,
   catalog,
   onSwitchClassic,
-}: {
-  runtime: ApplicationServices;
-  catalog: React.ReactNode;
-  onSwitchClassic(): void;
-}) {
+  openCourt,
+}: HallProps & { openCourt(): void }) {
   const auth = useModel(runtime.TronoAuth);
   const channels = useModel(runtime.TronoChannels);
   const callStage = useModel(runtime.TronoCallStage);
@@ -464,6 +495,7 @@ export function HallEventView({
     }
     return () => {
       unsubscribe();
+      if (runtime.TronoNetwork.connected) runtime.TronoNetwork.sendHallState({ leaveHall: true });
     };
   }, [runtime, network.connected, broadcastHallState, releaseEntitySeat]);
 
@@ -1483,6 +1515,14 @@ export function HallEventView({
             }}
           >
             Jogos
+          </button>
+          <button
+            type="button"
+            className={styles.roomSwitchBtn}
+            data-open-court
+            onClick={openCourt}
+          >
+            Salão ilustrado
           </button>
           {engineMode === 'hybrid-3d' && (
             <button

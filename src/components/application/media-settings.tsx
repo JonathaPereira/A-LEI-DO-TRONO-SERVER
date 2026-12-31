@@ -123,7 +123,8 @@ export function MediaSettings({ runtime }: { runtime: ApplicationServices }) {
             <ResourceSettings />
           </section>
           <section hidden={selected !== 'game'} aria-label="Jogos">
-            <GameSettings runtime={runtime} />
+            {/* Audio can be disposed before the last call update during pagehide. */}
+            {runtime.TronoAudio && <GameSettings runtime={runtime} />}
           </section>
           {desktop && (
             <section hidden={selected !== 'privacy'} aria-label="Privacidade">

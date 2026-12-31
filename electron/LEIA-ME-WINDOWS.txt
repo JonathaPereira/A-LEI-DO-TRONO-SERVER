@@ -1,3 +1,10 @@
+M&N · A Lei do Trono — Windows 3.3.0
+
+Novidades 3.3.0
+- Portal para o Salão ilustrado com tour opcional e retorno ao modo clássico ou 3D.
+- Personalização de rosto, cabelo, barba, trajes, armas e acessórios com cores e emotes.
+- Duas mesas com dez lugares. Explore o salão sem perder o banco ou sair da chamada.
+
 M&N · A Lei do Trono — Windows 3.2.5
 
 Novidades 3.2.5

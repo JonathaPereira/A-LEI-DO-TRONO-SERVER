@@ -449,3 +449,101 @@ test('Three.js courtier has articulated joints and supports every wearable from 
     actor.dispose();
   }
 });
+
+test('court avatar survives presence updates and late join with bounded equipment', async () => {
+  const { createHallEventService } = await loadServerService();
+  const a = { clientId: 'a', guest: { id: 'a', nickname: 'A' } };
+  const b = { clientId: 'b', guest: { id: 'b', nickname: 'B' } };
+  let last;
+  const service = createHallEventService({
+    wss: { clients: [a, b] },
+    send(client, message) {
+      if (client === b) last = message;
+    },
+  });
+  const court = {
+    v: 1,
+    model: 11,
+    jewel: 18,
+    hatColor: '#123456',
+    jewelFit: [94, -3],
+    frameFit: [120, 7],
+    frame: 2,
+    hairTint: null,
+    weapon: 8,
+    face: 11,
+    beard: 9,
+  };
+  service.handleState(a, { avatar: { court } });
+  const saved = last.member.avatar.court;
+  for (const [key, value] of Object.entries(court)) assert.deepEqual(saved?.[key], value);
+  service.sendSnapshot(b);
+  assert.deepEqual(last.members[0].avatar.court, saved);
+  service.handleState(a, {
+    avatar: {
+      court: { ...court, jewel: 20, hatColor: 'bad', fits: { extra: true }, frameFit: [0, -99] },
+    },
+  });
+  const clean = last.member.avatar.court;
+  assert.equal(clean.jewel, 0);
+  assert.equal(clean.fits, undefined);
+  assert.equal(clean.hatColor, '#3458c7');
+  assert.deepEqual(clean.frameFit, [100, 0]);
+  for (const avatar of [{}, { court: { v: 2 } }]) {
+    service.handleState(a, { avatar });
+    assert.equal('court' in last.member.avatar, false);
+  }
+});
+
+test('court reservations serialize competing arrivals, moves, full tables and departures', async () => {
+  const { createHallEventService } = await loadServerService();
+  const { COURT_SEATS } = await loadModel();
+  const clients = Array.from({ length: 12 }, (_, i) => ({
+    clientId: String(i),
+    account: { id: 'u' + i, nickname: 'Person ' + i },
+  }));
+  let last;
+  const hall = createHallEventService({
+    wss: { clients },
+    send(ws, m) {
+      if (ws === clients[11]) last = m;
+    },
+  });
+  function state(i, table = 'large', extra = {}) {
+    hall.handleState(clients[i], { courtTable: table, seatIdx: 0, seated: false, ...extra });
+  }
+  function snapshot() {
+    hall.sendSnapshot(clients[11]);
+    return Object.fromEntries(last.members.map((m) => [m.clientId, m]));
+  }
+  for (let i = 0; i < 12; i++) state(i);
+  const initial = snapshot();
+  const seats = Object.values(initial)
+    .map((m) => m.courtSeat)
+    .filter((n) => Number.isInteger(n));
+  assert.equal(seats.length, 10);
+  assert.equal(new Set(seats).size, 10);
+  assert.equal(new Set(COURT_SEATS.map((s) => [s.x, s.y].join())).size, 10);
+  assert.equal(seats.filter((n) => COURT_SEATS[n].table === 'large').length, 6);
+  assert.equal(initial[10].courtSeat, null);
+  state(0, 'small', { seated: true, courtSeat: initial[6].courtSeat });
+  assert.equal(snapshot()[0].courtSeat, initial[0].courtSeat);
+  state(0, 'large', { x: 1050, y: 650 });
+  assert.equal(snapshot()[0].courtSeat, initial[0].courtSeat);
+  hall.disconnect(clients[7]);
+  assert.equal(snapshot()[10].courtSeat, initial[7].courtSeat);
+  state(2, null);
+  assert.equal(snapshot()[11].courtSeat, initial[2].courtSeat);
+  state(6, null, { leaveHall: true });
+  assert.equal(snapshot()[6], undefined);
+  state(0, 'small');
+  const after = snapshot();
+  assert.equal(after[0].courtSeat, initial[6].courtSeat);
+  for (const i of [1, 3, 4, 5, 8, 9]) assert.equal(after[i].courtSeat, initial[i].courtSeat);
+  state(2, 'invalid', { courtSeat: 1 });
+  assert.equal(snapshot()[2].courtSeat, null);
+  // A client in the original 3D hall keeps its own index and gets a free illustrated seat.
+  hall.handleState(clients[2], { seated: true, seatIdx: 9 });
+  assert.equal(snapshot()[2].seatIdx, 9);
+  assert.equal(snapshot()[2].courtSeat, initial[0].courtSeat);
+});
