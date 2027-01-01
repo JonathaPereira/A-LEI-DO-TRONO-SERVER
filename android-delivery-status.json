@@ -1,17 +1,17 @@
 {
-  "checkedAt": "2027-01-01T01:30:58.114Z",
+  "checkedAt": "2027-01-01T01:40:45.932Z",
   "source": "ffab4f24ba08b844a3aa35e6fe6c0daded65d464",
-  "runId": 53068768061,
-  "runUrl": "https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/actions/runs/53068768061",
+  "runId": 53069710874,
+  "runUrl": "https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/actions/runs/53069710874",
   "shared": "success",
   "device": "success",
   "package": "success",
   "published": "success",
-  "apkUrl": "https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/releases/download/android-preview-v3.4.0-run-53068768061/MN-Trono-3.4.0-Android.apk",
-  "releaseUrl": "https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/releases/tag/android-preview-v3.4.0-run-53068768061",
+  "apkUrl": "https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/releases/download/android-v3.4.0/MN-Trono-3.4.0-Android.apk",
+  "releaseUrl": "https://github.com/JonathaPereira/A-LEI-DO-TRONO-SERVER/releases/tag/android-v3.4.0",
   "apkName": "MN-Trono-3.4.0-Android.apk",
-  "sha256": "a887e2333a50bc29f6275100c5b2a28a738bdef90609385e277c8e22bae97771",
+  "sha256": "cebf059e231fd02df25a93247ee21862409a3aa30770a9e5e75eff9a59575ccd",
   "signed": true,
   "firebaseConfigured": false,
-  "mainPreserved": true
+  "mainPreserved": false
 }
