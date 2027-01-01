@@ -1,5 +1,17 @@
 # Reconstrução do frontend e Infraestrutura MeN Games
 
+## Salão ilustrado 3.4.0
+
+No computador, o personagem anda com WASD ou com um clique no piso. A linha
+dourada acompanha o tamanho da mesa e indica onde começa a chamada de voz.
+Entrar nessa área, clicar em um banco livre ou usar Sentar solicita a chamada.
+A saída por Levantar desliga a voz e afasta o personagem sem reativar a entrada.
+Meu avatar permanece disponível durante a conversa.
+
+O servidor aceita uma preferência de banco e mantém a reserva por conexão.
+Clientes antigos continuam recebendo o lugar atribuído. Na ausência de confirmação,
+a cena estima o lugar pela lista de participantes até receber a reserva do servidor.
+
 ## Salão ilustrado 3.3.1
 
 O Salão ilustrado é o único cenário no computador. A opção Clássico permanece

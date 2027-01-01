@@ -91,6 +91,7 @@ export function CourtView({
         scene.current = mountCourt(host.current, accountId, {
           name,
           voice,
+          primeAudio: () => runtime.TronoSocial.primeVoiceGesture(),
           failed,
           selectHall: () => latest.current.onSelectHall(),
           classic: () => latest.current.onSwitchClassic(),

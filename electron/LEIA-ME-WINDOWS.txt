@@ -1,3 +1,10 @@
+M&N · A Lei do Trono — Windows 3.4.0
+
+Novidades 3.4.0
+- Ande com WASD ou clique no chão. A linha dourada delimita a entrada na chamada.
+- Aproximar-se da mesa, escolher um banco ou clicar em Sentar conecta a voz.
+- Abra Meu avatar sem sair da chamada. Levantar desconecta e afasta o personagem.
+
 M&N · A Lei do Trono — Windows 3.3.1
 
 Novidades 3.3.1

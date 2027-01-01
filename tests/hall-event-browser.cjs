@@ -84,6 +84,17 @@ test(
             if (classicMode) localStorage.setItem('mnHallEvent2027Mode', 'classic');
 
             window.WebSocket = class extends WebSocket {
+              send(data) {
+                if (typeof data === 'string' && data.includes('"hall-state"')) {
+                  const msg = JSON.parse(data);
+                  window.__pose = msg;
+                  if (window.__dropReservation && msg.courtTable) {
+                    window.__dropReservation = false;
+                    return;
+                  }
+                }
+                return super.send(data);
+              }
               constructor(...args) {
                 super(...args);
                 if (new URL(this.url).pathname === '/ws') window.__hallSocket = this;
@@ -233,6 +244,27 @@ test(
         );
         await court.locator('#closeBtn').click();
       });
+      const walkTo = async (x, y) => {
+        const bounds = await world.boundingBox();
+        await world.click({
+          position: { x: (x * bounds.width) / 1280, y: (y * bounds.height) / 720 },
+        });
+      };
+      await t.test(
+        'mouse and WASD can interrupt one another without joining far from the table',
+        async () => {
+          await walkTo(300, 480);
+          await p.waitForFunction(() => window.__pose?.y < 565);
+          await p.keyboard.down('d');
+          await p.waitForFunction(() => window.__pose?.x > 200);
+          await walkTo(130, 620);
+          await p.keyboard.up('d');
+          await p.waitForFunction(
+            () => Math.abs(window.__pose.x - 130) < 3 && Math.abs(window.__pose.y - 620) < 3,
+          );
+          assert.equal(await p.evaluate(() => window.TronoSocial.voiceJoined), false);
+        },
+      );
       const bot2 = await spawnClient({ index: 2, nickname: 'Bot Cavaleiro', toneHz: 550 });
       const remote = bot2.page.locator('[data-court]'),
         other = remote.locator('#world');
@@ -282,6 +314,7 @@ test(
       await t.test(
         'two simultaneous arrivals have separate chairs and open voice without PTT',
         async () => {
+          await p.evaluate(() => (window.__dropReservation = true));
           await Promise.all([court, remote].map((c) => c.locator('#seat').click()));
           await Promise.all([seated(world), seated(other)]);
           assert.notEqual(
@@ -336,6 +369,11 @@ test(
         await p.waitForTimeout(900);
         for (const canvas of [world, other])
           await expect(canvas).toHaveAttribute('data-seated', 'true');
+        await p.keyboard.down('a');
+        await court.locator('#edit').click();
+        await p.keyboard.up('a');
+        await court.locator('#closeBtn').click();
+        await seated(world);
         assert.equal(await world.getAttribute('data-court-seat'), hostSeat);
         assert.equal(await p.evaluate(() => window.TronoSocial.voiceJoined), true);
       });
@@ -492,6 +530,35 @@ test(
         await p.locator('[data-return-hall-event="true"]').click();
         await expect(court.locator('#world')).toBeVisible();
       });
+      await t.test(
+        'approach by mouse or keyboard joins once and Levantar walks clear without rejoining',
+        async () => {
+          const leave = async () => {
+            await court.locator('#seat').click();
+            await expect(court.locator('#seat')).toHaveText('Sentar', { timeout: 12000 });
+            await p.waitForTimeout(500);
+            assert.equal(await p.evaluate(() => window.TronoSocial.voiceJoined), false);
+          };
+          await walkTo(420, 520);
+          await seated(world);
+          await expect.poll(() => p.evaluate(() => window.__pose?.seated)).toBe(true);
+          assert.equal(await p.evaluate(() => window.TronoSocial.voiceJoined), true);
+          await leave();
+          const key = await p.evaluate(() => (window.__pose.x < 640 ? 'd' : 'a'));
+          await p.keyboard.down(key);
+          try {
+            await seated(world);
+          } finally {
+            await p.keyboard.up(key);
+          }
+          await leave();
+          await walkTo(725, 603);
+          await seated(world);
+          await expect(world).toHaveAttribute('data-court-seat', '3');
+          await shot('08-banco-escolhido');
+          await leave();
+        },
+      );
       assert.deepEqual(errors, [], 'Zero uncaught page errors expected');
     } finally {
       for (const ctx of openContexts) {

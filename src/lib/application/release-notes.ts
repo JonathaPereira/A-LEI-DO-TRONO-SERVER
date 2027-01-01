@@ -1,4 +1,4 @@
-export const APP_RELEASE_VERSION = '3.3.1';
+export const APP_RELEASE_VERSION = '3.4.0';
 export const RELEASE_NOTES_STORAGE_KEY = 'trono:release-notes:seen';
 export const RELEASE_NOTES_OPEN_EVENT = 'trono:open-release-notes';
 
@@ -19,27 +19,28 @@ export interface ReleaseNotesEntry {
 export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
   version: APP_RELEASE_VERSION,
   heading: `Novidades da versão ${APP_RELEASE_VERSION}`,
-  subtitle: 'Uma mesa para toda a turma no Salão ilustrado.',
+  subtitle: 'Caminhe até a mesa para conversar.',
   items: Object.freeze([
     Object.freeze({
-      id: 'court-331-table',
-      tag: 'Chamada',
-      title: 'Até dez lugares',
-      description:
-        'A mesa cresce com a turma. Clique em Levantar para sair da chamada. O botão Clássico continua disponível.',
-    }),
-    Object.freeze({
-      id: 'court-331-face',
-      tag: 'Avatar',
-      title: 'Novos rostos',
-      description:
-        'Escolha traços masculinos ou femininos e combine formatos de rosto, olhos e sobrancelhas. Aproxime-se do espelho para ver seu reflexo.',
-    }),
-    Object.freeze({
-      id: 'court-331-celebration',
+      id: 'court-340-movement',
       tag: 'Salão',
-      title: 'Feliz Ano Novo',
-      description: 'Veja os fogos nas janelas da meia-noite às duas da manhã pelo horário local.',
+      title: 'WASD e mouse',
+      description:
+        'Use WASD para andar ou clique no chão. Você pode mudar de direção durante o caminho.',
+    }),
+    Object.freeze({
+      id: 'court-340-seat',
+      tag: 'Voz aberta',
+      title: 'Entrada automática',
+      description:
+        'Ao cruzar a linha dourada, você entra na chamada e ocupa um banco livre. Também pode clicar no banco ou em Sentar.',
+    }),
+    Object.freeze({
+      id: 'court-340-leave',
+      tag: 'Chamada',
+      title: 'Levantar encerra a voz',
+      description:
+        'Use Meu avatar para se personalizar sem sair da mesa. Levantar desconecta a voz e leva você para fora da área.',
     }),
   ]),
 });

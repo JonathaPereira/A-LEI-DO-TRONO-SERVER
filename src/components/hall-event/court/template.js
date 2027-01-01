@@ -86,9 +86,9 @@ export const template = `<style>
 </style>
 
 <dialog id="gate" aria-labelledby="gateTitle"><article>
-<div class="crest">M&amp;N　 ✦　 Salão 3.3.0</div>
+<div class="crest">M&amp;N　 ✦　 Salão 3.4.0</div>
 <div id="arch"><canvas id="gateway" width="560" height="700"></canvas></div>
-<h1 id="gateTitle">Salão da Corte</h1><p>Explore o salão e sente-se à mesa para conversar. Use Levantar para sair da chamada.</p>
+<h1 id="gateTitle">Salão da Corte</h1><p>Use WASD ou clique para andar. Ao cruzar a linha dourada, você entra na chamada com voz aberta. Use Levantar para sair.</p>
 <nav><button class="gold" id="enterHall">Entrar e ver o tour →</button><button id="jumpHall">Pular tour</button></nav>
 <button id="plain">Usar modo clássico</button>
 </article></dialog>

@@ -527,3 +527,46 @@ test('court reservations serialize competing arrivals, moves, full tables and de
   assert.equal(snapshot()[2].seatIdx, 9);
   assert.equal(snapshot()[2].courtSeat, initial[0].courtSeat);
 });
+
+test('clicking a bench requests that free place without taking another caller’s seat', async () => {
+  const { courtLayout } = await loadModel();
+  const { createHallEventService } = await loadServerService();
+  const clients = ['a', 'b'].map((clientId) => ({
+    clientId,
+    account: { id: clientId, nickname: clientId },
+  }));
+  const updates = new Map();
+  const hall = createHallEventService({
+    wss: { clients },
+    send(_, msg) {
+      updates.set(msg.member.clientId, msg.member.courtSeat);
+    },
+  });
+  for (const client of clients) hall.handleState(client, { courtTable: 'large', preferredSeat: 3 });
+  assert.equal(updates.get('a'), 3);
+  assert.notEqual(updates.get('b'), 3);
+  assert.deepEqual(courtLayout([3]).byId.get(3), { x: 725, y: 665 });
+  assert.deepEqual(courtLayout([3, 0]).byId.get(3), { x: 725, y: 665 });
+});
+
+test('automatic entry follows the adaptive table but excludes exits and mirror', async () => {
+  const { courtLayout, nearCourtTable } = await loadModel();
+  for (const n of [4, 6, 8, 10]) {
+    const { width } = courtLayout(Array.from({ length: n }, (_, i) => i));
+    for (const [x, y] of [
+      [640, 680],
+      [640, 441],
+      [640 - width / 2 - 35, 540],
+      [640 + width / 2 + 35, 540],
+    ])
+      assert.equal(nearCourtTable(x, y, width), true);
+    for (const [x, y] of [
+      [116, 635],
+      [88, 675],
+      [1192, 675],
+      [1064, 451],
+      [1220, 451],
+    ])
+      assert.equal(nearCourtTable(x, y, width), false);
+  }
+});

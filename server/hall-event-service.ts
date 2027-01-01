@@ -26,7 +26,7 @@ export function createHallEventService({ wss, send }: HallEventServiceOptions) {
   const waiting = new Set<string>();
   const owners = COURT_SEATS.map((): string | null => null);
 
-  function reserve(id: string, table: CourtTable | null) {
+  function reserve(id: string, table: CourtTable | null, preferred: number | null = null) {
     const old = owners.indexOf(id);
     if (!table) {
       waiting.delete(id);
@@ -34,7 +34,10 @@ export function createHallEventService({ wss, send }: HallEventServiceOptions) {
       return null;
     }
     if (old !== -1 && COURT_SEATS[old].table === table) return old;
-    let slot = owners.findIndex((owner, i) => !owner && COURT_SEATS[i].table === table);
+    let slot =
+      old === -1 && preferred !== null && owners[preferred] === null
+        ? preferred
+        : owners.findIndex((owner, i) => !owner && COURT_SEATS[i].table === table);
     // Never give up an occupied seat for a failed transfer.
     if (slot === -1 && old !== -1) return old;
     if (slot === -1) slot = owners.indexOf(null);
@@ -92,7 +95,9 @@ export function createHallEventService({ wss, send }: HallEventServiceOptions) {
       prior &&
       prior.courtTable === clean.courtTable &&
       (clean.courtTable || prior.seated === clean.seated);
-    const courtSeat = unchanged ? prior.courtSeat : reserve(ws.clientId, table);
+    const courtSeat = unchanged
+      ? prior.courtSeat
+      : reserve(ws.clientId, table, clean.preferredSeat);
     const member: HallPresenceMember = Object.freeze({
       clientId: ws.clientId,
       accountId: identity.id,

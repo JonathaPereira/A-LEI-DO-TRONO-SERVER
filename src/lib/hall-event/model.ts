@@ -314,8 +314,19 @@ export function courtLayout(ids: Iterable<number>) {
     x: 640 + (Math.floor(i / 2) - (columns - 1) / 2) * spacing,
     y: i % 2 ? 665 : 528,
   }));
-  const byId = new Map(occupied.map((id, i) => [id, spots[i]] as const));
+  // Preserve clicked chairs. Only remap IDs outside the smaller table after a contraction.
+  const free = spots.filter((_, i) => !occupied.includes(i));
+  const byId = new Map(occupied.map((id) => [id, spots[id] ?? free.shift()!] as const));
   return { tier, width, spots, byId };
+}
+export const COURT_ZONE = { top: 482, bottom: 613, marginX: 52, marginY: 76 };
+export function nearCourtTable(x: number, y: number, width: number) {
+  // Distance to the tabletop, in logical scene pixels, independent of display scale.
+  const dx = Math.max(0, Math.abs(x - 640) - width / 2);
+  const dy = Math.max(0, COURT_ZONE.top - y, y - COURT_ZONE.bottom);
+  return (
+    Math.hypot(dx / COURT_ZONE.marginX, dy / COURT_ZONE.marginY) <= 1 && !nearCourtMirror(x, y)
+  );
 }
 export function nearCourtMirror(x: number, y: number) {
   return Math.hypot(x - 1150, y - 443) <= 95;
@@ -570,6 +581,12 @@ export function sanitizeHallStatePayload(raw: unknown) {
     courtTable:
       input.courtTable === 'small' || input.courtTable === 'large'
         ? (input.courtTable as CourtTable)
+        : null,
+    preferredSeat:
+      typeof input.preferredSeat === 'number' &&
+      Number.isInteger(input.preferredSeat) &&
+      COURT_SEATS[input.preferredSeat]
+        ? input.preferredSeat
         : null,
     seatPose: clampNum(input.seatPose, 0, 1, input.seated === true ? 1 : 0),
     seated: input.seated === true,

@@ -3,8 +3,10 @@ import { template } from './template';
 import {
   defaultAvatarForId,
   COURT_SEATS,
+  COURT_ZONE,
   courtLayout,
   nearCourtMirror,
+  nearCourtTable,
   fireworksActive,
   loadSavedHallAvatar,
   saveHallAvatar,
@@ -113,7 +115,10 @@ export function mountCourt(host, accountId, actions) {
   crest.src = '/assets/court-crown.svg';
   let tableRequest = null,
     home = null,
-    awaitingSeat = false;
+    preferredSeat = null,
+    awaitingSeat = false,
+    fallbackAt = Infinity,
+    localSeats = false;
   let layout = courtLayout([]);
   // Voice-only clients have no illustrated presence. Fill unreserved places
   // locally, without writing synthetic accounts into the presence service.
@@ -861,10 +866,10 @@ export function mountCourt(host, accountId, actions) {
     schedule();
   }
   function tickEffects(ms) {
-    if (effect && (ms - effect.start > 2100 || path.length)) effect = null;
+    if (effect && (ms - effect.start > 2100 || walking() || goal !== pose)) effect = null;
     if (
       !editor.open &&
-      !path.length &&
+      !walking() &&
       goal === pose &&
       ms > nextEffect &&
       player.auto &&
@@ -1715,8 +1720,13 @@ export function mountCourt(host, accountId, actions) {
     }
     glow(x, y + 12, 38 + Math.sin(t * 5) * 4, '#ffbc4659');
   }
+  const keys = new Set();
+  let approach = false;
+  function walking() {
+    return (keys.size > 0 || path.length > 0) && pose === 0;
+  }
   function me() {
-    person(x, y - 12 * pose, player, actions.name, back, pose, path.length > 0 && pose === 0);
+    person(x, y - 12 * pose, player, actions.name, back, pose, walking());
   }
   function banner() {
     g.save();
@@ -1757,6 +1767,23 @@ export function mountCourt(host, accountId, actions) {
     banner();
     box(43, 352, 136, 26, '#241309eb', '#cc8c42');
     text('Configurações', 111, 370);
+    if (!sitting && !leaving) {
+      const { top, bottom, marginX, marginY } = COURT_ZONE;
+      g.save();
+      g.beginPath();
+      g.roundRect(
+        640 - layout.width / 2 - marginX,
+        top - marginY,
+        layout.width + 2 * marginX,
+        bottom - top + 2 * marginY,
+        { x: marginX, y: marginY },
+      );
+      g.setLineDash([9, 7]);
+      g.lineWidth = 2;
+      g.strokeStyle = '#ffe495aa';
+      g.stroke();
+      g.restore();
+    }
     drawChairs(false);
     renderMembers(false);
     if (y < 554) me();
@@ -1769,6 +1796,15 @@ export function mountCourt(host, accountId, actions) {
 
   function frame(ms) {
     if (signal.aborted || document.hidden) return;
+    if (keys.size && !canWalk()) keys.clear();
+    if (approach && !canWalk()) {
+      approach = false;
+      path = [];
+    }
+    if (sitting && awaitingSeat && ms >= fallbackAt) {
+      localSeats = true;
+      update();
+    }
     if (
       (gate.open || prefs.open || guide.open || actions.covered()) &&
       !path.length &&
@@ -1866,7 +1902,19 @@ export function mountCourt(host, accountId, actions) {
         update();
       }
     }
-    if (path.length && pose === 0) {
+    if (keys.size && pose === 0) {
+      const dx = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
+      const dy = Number(keys.has('KeyS')) - Number(keys.has('KeyW'));
+      const step = (dt * 195) / (Math.hypot(dx, dy) || 1);
+      const u = clampX(x + dx * step),
+        v = clampY(y + dy * step);
+      dir = dx;
+      back = !dx && dy < 0;
+      stride += Math.hypot(u - x, v - y);
+      x = u;
+      y = v;
+      if (nearCourtTable(x, y, layout.width)) requestSeat();
+    } else if (path.length && pose === 0) {
       let [u, v] = path[0],
         dx = u - x,
         dy = v - y,
@@ -1892,6 +1940,8 @@ export function mountCourt(host, accountId, actions) {
         y += (dy / d) * dt * 195;
       }
     }
+    if (approach && canWalk() && nearCourtTable(x, y, layout.width)) requestSeat();
+    if (!path.length) approach = false;
     drawScene(ms);
   }
 
@@ -1904,9 +1954,19 @@ export function mountCourt(host, accountId, actions) {
     path = route(spot.x, spot.y);
   }
   function confirmSeat(m) {
-    if (!sitting || m.courtTable !== tableRequest) return;
+    if (!sitting) return;
+    // Older presence relays echo seatIdx but have no reservation fields.
+    if (!('courtSeat' in m) && !('courtTable' in m)) {
+      localSeats = true;
+      return;
+    }
+    if (m.courtTable !== tableRequest) return;
+    localSeats = false;
+    assignSeat(m.courtSeat);
+  }
+  function assignSeat(id) {
     awaitingSeat = false;
-    const slot = Number.isInteger(m.courtSeat) ? COURT_SEATS[m.courtSeat] : null;
+    const slot = Number.isInteger(id) ? COURT_SEATS[id] : null;
     if (!slot) {
       if (home !== null) {
         home = null;
@@ -1916,8 +1976,8 @@ export function mountCourt(host, accountId, actions) {
       }
       return;
     }
-    if (home === m.courtSeat) return;
-    home = m.courtSeat;
+    if (home === id) return;
+    home = id;
     walkHome();
   }
   function isSeated() {
@@ -1927,6 +1987,13 @@ export function mountCourt(host, accountId, actions) {
     const { buttons } = state;
     muted = buttons.muteMicBtn.active;
     speaking = state.participants.some((m) => m.self && m.speaking);
+    if (sitting && localSeats) {
+      const accounts = new Set([accountId]);
+      for (const peer of state.participants)
+        if (!peer.self && peer.accountId) accounts.add(peer.accountId);
+      const rank = [...accounts].sort().indexOf(accountId);
+      assignSeat(rank);
+    }
     voiceLabel.textContent = sitting ? 'Em chamada' : 'Fora da voz';
     rebuildSeats();
     world.dataset.courtSeat = home === null ? '' : String(home);
@@ -1939,7 +2006,7 @@ export function mountCourt(host, accountId, actions) {
           ? isSeated()
             ? '● ' + state.room
             : 'A caminho da mesa'
-          : 'Fora da chamada';
+          : 'WASD ou clique · Área dourada ativa a voz';
     linkState.textContent = members.size + 1 + ' no salão';
     seat.disabled =
       state.pending || leaving || returning || (sitting && buttons.joinVoiceBtn.disabled);
@@ -1966,8 +2033,23 @@ export function mountCourt(host, accountId, actions) {
       el.onclick = () => actions.activate(key);
     }
   }
+  function requestSeat(index = null) {
+    if (seat.disabled || sitting) return;
+    keys.clear();
+    path = [];
+    approach = false;
+    const taken = new Set(layout.byId.values());
+    const available = layout.spots.filter((spot) => !taken.has(spot));
+    const distance = (spot) =>
+      Math.hypot(x - spot.x, y - spot.y) + (spot.y > 554 !== y > 554 ? 600 : 0);
+    const closest = available.sort((a, b) => distance(a) - distance(b))[0];
+    preferredSeat = index ?? (closest ? layout.spots.indexOf(closest) : null);
+    actions.voice(true);
+  }
   seat.onclick = () => {
-    if (!seat.disabled) actions.voice(!sitting);
+    if (seat.disabled) return;
+    if (sitting) actions.voice(false);
+    else requestSeat();
   };
   chat.onclick = actions.chat;
   games.onclick = actions.games;
@@ -1986,29 +2068,94 @@ export function mountCourt(host, accountId, actions) {
         actions.watch(i);
       }),
   );
+  const clampX = (value) => Math.min(1220, Math.max(60, value));
+  const clampY = (value) => Math.min(700, Math.max(441, value));
+  function canWalk() {
+    return (
+      !sitting &&
+      !leaving &&
+      !returning &&
+      !state.pending &&
+      !pose &&
+      !document.hidden &&
+      !gate.open &&
+      !prefs.open &&
+      !guide.open &&
+      !glassBox.open &&
+      !editor.open &&
+      !actions.covered() &&
+      !document.querySelector('dialog[open], [data-hall-drawer]')
+    );
+  }
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (
+        !['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code) ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.metaKey ||
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.repeat ||
+        !canWalk() ||
+        e
+          .composedPath()
+          .some(
+            (node) =>
+              node instanceof HTMLElement &&
+              (node.isContentEditable || node.matches('input,textarea,select,[role=textbox]')),
+          )
+      )
+        return;
+      e.preventDefault();
+      if (!keys.size) actions.primeAudio();
+      keys.add(e.code);
+      path = [];
+      approach = false;
+      effect = null;
+    },
+    { signal },
+  );
+  window.addEventListener('keyup', (e) => keys.delete(e.code), { signal });
+  window.addEventListener('blur', () => keys.clear(), { signal });
   function route(u, v) {
-    let lanes = [108, 1172];
-    let lane = lanes.sort(
-      (a, b) => Math.abs(x - a) + Math.abs(u - a) - Math.abs(x - b) - Math.abs(u - b),
-    )[0];
-    let middle = y > 538 && y < 657;
-    let start = middle ? [[x, v >= 554 ? 662 : 528]] : [];
-    if (middle) lane = x;
-    else if (y < 554 != v < 554) start.push([lane, y], [lane, v]);
+    // Only take a detour if the segment crosses the table, never for a short
+    // click on the same side. Keep aisles aligned with the current table size.
+    const half = layout.width / 2 + COURT_ZONE.marginX + 6;
+    const start = [];
+    if (y < 554 !== v < 554 && Math.min(x, u) < 640 + half && Math.max(x, u) > 640 - half) {
+      const lane = 640 + (x + u < 1280 ? -half : half);
+      if (Math.abs(x - 640) < half) start.push([lane, y]);
+      start.push([Math.abs(x - 640) < half ? lane : x, v]);
+    }
     return [...start, [u, v]];
   }
   world.onclick = (e) => {
-    let u = (e.offsetX / world.clientWidth) * 1280,
-      v = (e.offsetY / world.clientHeight) * 720;
+    if (!canWalk()) return;
+    const bounds = world.getBoundingClientRect();
+    let u = ((e.clientX - bounds.left) / bounds.width) * 1280,
+      v = ((e.clientY - bounds.top) / bounds.height) * 720;
     if (u > 1085 && v < 401) {
       glassHot.click();
       return;
     }
-    if (v < 392 || leaving || returning || sitting || state.pending) return;
-    u = Math.min(1220, Math.max(60, u));
-    v = Math.max(441, Math.min(700, v));
-    if (v > 538 && v < 657 && Math.abs(u - 640) < layout.width / 2 + 30) v = 680;
-    goal = 0;
+    if (v < 392) return;
+    const index = layout.spots.findIndex(
+      (spot) => spot.y > 554 && Math.abs(u - spot.x) <= 48 && v >= spot.y - 85 && v <= spot.y,
+    );
+    if (index !== -1) {
+      if ([...layout.byId.values()].includes(layout.spots[index]))
+        return tell('Este banco já está ocupado.');
+      requestSeat(index);
+      return;
+    }
+    keys.clear();
+    u = clampX(u);
+    v = clampY(v);
+    approach = !nearCourtMirror(u, v);
+    if (approach) actions.primeAudio();
+    if (v > 530 && v < 657 && Math.abs(u - 640) < layout.width / 2 + 30) v = y < 554 ? 528 : 665;
     path = route(u, v);
     update();
   };
@@ -2165,6 +2312,8 @@ export function mountCourt(host, accountId, actions) {
         const leftBusy = [...members.values()].some(
           (m) => m.px < 1150 && nearCourtMirror(m.px, m.py),
         );
+        keys.clear();
+        approach = false;
         path = route(leftBusy ? 1220 : 1064, 451);
         tell('Clique no espelho ao chegar para ampliar.');
       }
@@ -2233,6 +2382,7 @@ export function mountCourt(host, accountId, actions) {
   document.addEventListener(
     'visibilitychange',
     () => {
+      keys.clear();
       cancelAnimationFrame(raf);
       clearTimeout(delay);
       clearTimeout(gateFrame);
@@ -2385,7 +2535,7 @@ export function mountCourt(host, accountId, actions) {
     [
       [seat],
       'Entrar e sair da chamada',
-      'A mesa cresce até dez lugares. Sentar entra na chamada. Use Levantar para sair da voz e voltar a andar.',
+      'Use WASD ou clique no chão. Chegar à mesa, clicar em um banco livre ou usar Sentar conecta a voz. Levantar sai da chamada.',
     ],
     [
       [mic, sound],
@@ -2516,7 +2666,7 @@ export function mountCourt(host, accountId, actions) {
       actions.covered()
     )
       return;
-    let moving = path.length || pose !== goal || effect;
+    let moving = walking() || pose !== goal || effect;
     let talking = speaking;
     for (const member of members.values()) {
       moving ||= member.walk || member.amount !== member.seatPose;
@@ -2579,6 +2729,7 @@ export function mountCourt(host, accountId, actions) {
       facingX: dir,
       facingY: back ? -1 : 1,
       courtTable: tableRequest,
+      preferredSeat: sitting ? preferredSeat : null,
       seatPose: Math.round(pose * 20) / 20,
       seated: isSeated(),
       seatIdx: isSeated() ? home : null,
@@ -2594,7 +2745,7 @@ export function mountCourt(host, accountId, actions) {
       data.seatIdx,
       data.courtTable,
     ].join();
-    if (!confirmed && ms >= nextSync) {
+    if ((!confirmed || awaitingSeat) && ms >= nextSync) {
       actions.snapshot();
       previous = '';
       nextSync = ms + 1500;
@@ -2666,10 +2817,10 @@ export function mountCourt(host, accountId, actions) {
     if (m.accountId === accountId) return;
     const safe = sanitizeHallStatePayload(m),
       old = members.get(m.clientId);
-    const slot = Number.isInteger(m.courtSeat) ? COURT_SEATS[m.courtSeat] : null;
+    const id = 'courtSeat' in m ? m.courtSeat : safe.seatIdx;
     members.set(m.clientId, {
       ...safe,
-      courtSeat: slot ? m.courtSeat : null,
+      courtSeat: Number.isInteger(id) && COURT_SEATS[id] ? id : null,
       accountId: m.accountId,
       avatar: unpack(safe.avatar),
       name: String(m.name || 'Membro').slice(0, 22),
@@ -2707,7 +2858,10 @@ export function mountCourt(host, accountId, actions) {
     if (!next.connected || next.clientId !== state.clientId) {
       confirmed = false;
       nextSync = 0;
-      if (sitting) awaitingSeat = true;
+      if (sitting && !awaitingSeat && !localSeats) {
+        awaitingSeat = true;
+        fallbackAt = performance.now() + 1800;
+      }
       members.clear();
 
       previous = '';
@@ -2716,10 +2870,16 @@ export function mountCourt(host, accountId, actions) {
 
     if (sitting !== state.joined) {
       sitting = state.joined;
+      localSeats = false;
+      keys.clear();
+      approach = false;
+      fallbackAt = sitting ? performance.now() + 1800 : Infinity;
       returning = false;
       leaving = !sitting;
       goal = 0;
       home = null;
+      nextSync = 0;
+      if (!sitting) preferredSeat = null;
       tableRequest = sitting ? 'large' : null;
       awaitingSeat = sitting;
       path = sitting ? [] : route(x < 640 ? 88 : 1192, 675);

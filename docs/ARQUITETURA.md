@@ -30,7 +30,7 @@ existentes. `TronoNetwork` continua dono da conexão. Os vídeos da parede receb
 fluxos emprestados de `TronoCallStage`. Ao desmontar, a cena cancela animações,
 temporizadores e assinaturas e solta os vídeos sem parar as faixas da chamada.
 O serviço de presença em `server/hall-event-service.ts` recebe
-`courtTable` e devolve `courtSeat` em `hall-update` e `hall-snapshot`. O índice
+`courtTable` e a preferência opcional `preferredSeat` e devolve `courtSeat` em `hall-update` e `hall-snapshot`. O índice
 aponta para `COURT_SEATS`. A reserva por conexão independe da pose ilustrada.
 A geometria de `courtLayout` remapeia as reservas para uma única mesa. O protocolo mantém os identificadores antigos para compatibilidade. O cliente aplica `seatPose` também aos avatares remotos.
 O cliente solicita uma nova lista após a reconexão e repete a presença até receber a própria confirmação.

@@ -6,13 +6,15 @@ Atualizado em 25/10/2026. Contrato aprovado para a reconstrução. Plano e andam
 Os três marcos receberam aceite visual humano na conversa em 25/10/2026.
 O aceite não substitui as verificações técnicas registradas na migração.
 
-## Salão ilustrado 3.3.1
+## Salão ilustrado 3.4.0
 
 O portal oferece tour opcional, entrada direta e acesso ao modo clássico. Entrar
-no cenário não inicia uma chamada. Antes de sentar, clique no piso para andar ou
-no espelho para se aproximar. O vidro reflete apenas pessoas próximas.
+no cenário não inicia uma chamada. Use WASD ou clique no piso para andar.
+Ao atravessar a linha dourada você entra na chamada e procura um banco livre.
+Clicar no espelho aproxima o personagem sem acionar a mesa. O vidro reflete
+apenas pessoas próximas.
 
-**Sentar** entra na chamada com voz aberta. A mesa de madeira se adapta a 4, 6,
+**Sentar** ou um clique no banco também inicia a chamada com voz aberta. A mesa de madeira se adapta a 4, 6,
 8 ou 10 lugares. O avatar vira para o centro e se acomoda no banco. Clicar fora
 não altera a pose ou a voz. **Levantar** encerra a chamada e libera o banco.
 O modo clássico continua reversível. Os controles da chamada permanecem no rodapé.
