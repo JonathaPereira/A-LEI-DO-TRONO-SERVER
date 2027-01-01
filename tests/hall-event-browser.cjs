@@ -314,6 +314,21 @@ test(
       await t.test(
         'two simultaneous arrivals have separate chairs and open voice without PTT',
         async () => {
+          for (const canvas of [world, other])
+            await canvas.evaluate((el) => {
+              window.seenPoses = new Set();
+              new MutationObserver((records) => {
+                for (const record of records)
+                  window.seenPoses.add(
+                    record.attributeName +
+                      ':' +
+                      el.getAttribute(record.attributeName).split('/')[1],
+                  );
+              }).observe(el, {
+                attributes: true,
+                attributeFilter: ['data-self-pose', 'data-peer-pose'],
+              });
+            });
           await p.evaluate(() => (window.__dropReservation = true));
           await Promise.all([court, remote].map((c) => c.locator('#seat').click()));
           await Promise.all([seated(world), seated(other)]);
@@ -358,6 +373,57 @@ test(
           }
 
           await shot('03-call-com-bot-falando');
+        },
+      );
+      await t.test(
+        'both viewers see the sit transition and the same timed effects on the same seat',
+        async () => {
+          for (const canvas of [world, other]) {
+            for (const who of ['self', 'peer'])
+              assert(
+                await canvas.evaluate(
+                  (_, tag) => window.seenPoses.has(tag),
+                  'data-' + who + '-pose:transition',
+                ),
+                who + ' did not animate sitting',
+              );
+          }
+          for (const [name, k] of [
+            ['Orbe arcano', 1],
+            ['Corte', 2],
+            ['Proteção', 3],
+            ['Giro de lâmina', 4],
+            ['Relâmpago', 5],
+            ['Fênix', 6],
+            ['Cristais de gelo', 7],
+            ['Chuva de estrelas', 8],
+            ['Cura', 9],
+          ]) {
+            await court.locator('#edit').click();
+            for (const label of ['Emotes', name])
+              await court.getByRole('button', { name: label, exact: true }).click();
+            await court.locator('#save').click();
+            await court.locator('#trigger').click();
+            await expect(world).toHaveAttribute(
+              'data-self-pose',
+              new RegExp('/seated/' + k + '/[1-9]'),
+            );
+            const pose = await world.getAttribute('data-self-pose');
+            await expect(other).toHaveAttribute('data-peer-pose', pose, { timeout: 2100 });
+            await expect(world).toHaveAttribute('data-self-pose', pose);
+            if (k === 5) {
+              await p.waitForTimeout(600);
+              await Promise.all([
+                shot('03-raio'),
+                bot2.page.screenshot({ path: path.join(ARTIFACT_DIR, '03-raio-par.png') }),
+              ]);
+            }
+          }
+          for (const [canvas, who] of [
+            [world, 'self'],
+            [other, 'peer'],
+          ])
+            await expect(canvas).toHaveAttribute('data-' + who + '-pose', /seated\/0\/0$/);
         },
       );
       const hostSeat = await world.getAttribute('data-court-seat');

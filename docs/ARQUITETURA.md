@@ -33,6 +33,7 @@ O serviço de presença em `server/hall-event-service.ts` recebe
 `courtTable` e a preferência opcional `preferredSeat` e devolve `courtSeat` em `hall-update` e `hall-snapshot`. O índice
 aponta para `COURT_SEATS`. A reserva por conexão independe da pose ilustrada.
 A geometria de `courtLayout` remapeia as reservas para uma única mesa. O protocolo mantém os identificadores antigos para compatibilidade. O cliente aplica `seatPose` também aos avatares remotos.
+A presença também transporta o quadro de caminhada (`step`) e o emote (`effect`). A origem escolhe o gesto uma única vez. O servidor valida o identificador e a duração e atualiza o tempo decorrido em cada snapshot sem depender do relógio dos computadores.
 O cliente solicita uma nova lista após a reconexão e repete a presença até receber a própria confirmação.
 A saída da cena (`leaveHall`) libera a reserva sem encerrar a voz.
 Os arquivos WebP da Proposta 14 ficam em `public/assets/court/`.

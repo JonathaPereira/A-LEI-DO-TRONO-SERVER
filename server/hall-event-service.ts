@@ -1,5 +1,6 @@
 import {
   COURT_SEATS,
+  EMOTE_MS,
   type CourtTable,
   sanitizeHallStatePayload,
   type HallPresenceMember,
@@ -22,6 +23,13 @@ interface HallEventServiceOptions {
  */
 export function createHallEventService({ wss, send }: HallEventServiceOptions) {
   const members = new Map<string, HallPresenceMember>();
+
+  // Age on the relay clock so a snapshot cannot replay a completed animation.
+  function currentEffect(member: HallPresenceMember) {
+    if (!member.effect) return null;
+    const age = member.effect.age + Math.max(0, Date.now() - member.updatedAt);
+    return age < EMOTE_MS ? { ...member.effect, age } : null;
+  }
 
   const waiting = new Set<string>();
   const owners = COURT_SEATS.map((): string | null => null);
@@ -60,7 +68,12 @@ export function createHallEventService({ wss, send }: HallEventServiceOptions) {
         continue;
       }
       const courtSeat = reserve(id, member.courtTable ?? 'large');
-      const updated = Object.freeze({ ...member, courtSeat, updatedAt: Date.now() });
+      const updated = Object.freeze({
+        ...member,
+        effect: currentEffect(member),
+        courtSeat,
+        updatedAt: Date.now(),
+      });
       members.set(id, updated);
       broadcastToIdentified({ type: 'hall-update', member: updated });
     }
@@ -102,6 +115,9 @@ export function createHallEventService({ wss, send }: HallEventServiceOptions) {
       clientId: ws.clientId,
       accountId: identity.id,
       name: identity.nickname,
+      step: clean.step,
+      effect:
+        clean.effect && prior?.effect?.id === clean.effect.id ? currentEffect(prior) : clean.effect,
       x: clean.x,
       y: clean.y,
       facingX: clean.facingX,
@@ -123,7 +139,10 @@ export function createHallEventService({ wss, send }: HallEventServiceOptions) {
     if (!isIdentified(ws)) return;
     send(ws, {
       type: 'hall-snapshot',
-      members: [...members.values()],
+      members: [...members.values()].map((member) => ({
+        ...member,
+        effect: currentEffect(member),
+      })),
     });
   }
 
@@ -132,6 +151,7 @@ export function createHallEventService({ wss, send }: HallEventServiceOptions) {
       if (entry.accountId !== account.id) continue;
       const updated: HallPresenceMember = Object.freeze({
         ...entry,
+        effect: currentEffect(entry),
         name: account.nickname,
         updatedAt: Date.now(),
       });

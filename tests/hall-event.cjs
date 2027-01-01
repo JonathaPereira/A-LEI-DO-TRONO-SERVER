@@ -570,3 +570,34 @@ test('automatic entry follows the adaptive table but excludes exits and mirror',
       assert.equal(nearCourtTable(x, y, width), false);
   }
 });
+
+test('emotes are bounded, retain elapsed time and never restart for late viewers', async (t) => {
+  const { createHallEventService } = await loadServerService();
+  const { EMOTE_MS, sanitizeHallStatePayload } = await loadModel();
+  const user = { clientId: '1', account: { id: 'a', nickname: 'Nina' } };
+  let msg,
+    now = 10000;
+  t.mock.method(Date, 'now', () => now);
+  const hall = createHallEventService({
+    wss: { clients: [user] },
+    send(_, m) {
+      msg = m;
+    },
+  });
+  const effect = { id: 55, k: 5, age: 30 };
+  hall.handleState(user, { effect, step: 2 });
+  assert.deepEqual(msg.member.effect, effect);
+  assert.equal(msg.member.step, 2);
+  now += 500;
+  hall.handleState(user, { effect });
+  assert.equal(msg.member.effect.age, 530);
+  now += 300;
+  hall.sendSnapshot(user);
+  assert.equal(msg.members[0].effect.age, 830);
+  now += EMOTE_MS;
+  hall.sendSnapshot(user);
+  assert.equal(msg.members[0].effect, null);
+  for (const bad of [{ k: 10 }, { id: -1 }, { age: EMOTE_MS }, { age: -1 }, { k: 1.5 }]) {
+    assert.equal(sanitizeHallStatePayload({ effect: { ...effect, ...bad } }).effect, null);
+  }
+});

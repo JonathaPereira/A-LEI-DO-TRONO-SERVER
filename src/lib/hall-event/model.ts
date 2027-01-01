@@ -335,7 +335,43 @@ export function fireworksActive(hour: number) {
   return hour >= 0 && hour < 2;
 }
 
+export const COURT_EMOTES = [
+  'Aleatório',
+  'Orbe arcano',
+  'Corte',
+  'Proteção',
+  'Giro de lâmina',
+  'Relâmpago',
+  'Fênix',
+  'Cristais de gelo',
+  'Chuva de estrelas',
+  'Cura',
+];
+export const EMOTE_MS = 2100;
+
+function readEffect(raw: unknown) {
+  if (!raw || typeof raw !== 'object') return null;
+  const { id, k, age } = raw as Record<string, unknown>;
+  if (
+    typeof id !== 'number' ||
+    !Number.isSafeInteger(id) ||
+    id <= 0 ||
+    typeof k !== 'number' ||
+    !Number.isInteger(k) ||
+    k < 1 ||
+    k >= COURT_EMOTES.length ||
+    typeof age !== 'number' ||
+    !Number.isFinite(age) ||
+    age < 0 ||
+    age >= EMOTE_MS
+  )
+    return null;
+  return { id, k, age };
+}
+
 export interface HallPresenceMember {
+  readonly effect: ReturnType<typeof readEffect>;
+  readonly step: number | null;
   readonly courtTable: CourtTable | null;
   readonly seatPose: number;
   readonly courtSeat: number | null;
@@ -587,6 +623,14 @@ export function sanitizeHallStatePayload(raw: unknown) {
       Number.isInteger(input.preferredSeat) &&
       COURT_SEATS[input.preferredSeat]
         ? input.preferredSeat
+        : null,
+    effect: readEffect(input.effect),
+    step:
+      typeof input.step === 'number' &&
+      Number.isInteger(input.step) &&
+      input.step >= 0 &&
+      input.step < 4
+        ? input.step
         : null,
     seatPose: clampNum(input.seatPose, 0, 1, input.seated === true ? 1 : 0),
     seated: input.seated === true,

@@ -36,6 +36,13 @@ export const CURRENT_RELEASE_NOTES: ReleaseNotesEntry = Object.freeze({
         'Ao cruzar a linha dourada, você entra na chamada e ocupa um banco livre. Também pode clicar no banco ou em Sentar.',
     }),
     Object.freeze({
+      id: 'court-340-emotes',
+      tag: 'Avatar',
+      title: 'Emotes para toda a mesa',
+      description:
+        'Relâmpago ganhou uma nova animação. Experimente também Fênix, Cristais de gelo, Chuva de estrelas e Cura em Meu Avatar.',
+    }),
+    Object.freeze({
       id: 'court-340-leave',
       tag: 'Chamada',
       title: 'Levantar encerra a voz',

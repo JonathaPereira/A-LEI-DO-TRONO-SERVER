@@ -8,6 +8,11 @@ Entrar nessa área, clicar em um banco livre ou usar Sentar solicita a chamada.
 A saída por Levantar desliga a voz e afasta o personagem sem reativar a entrada.
 Meu avatar permanece disponível durante a conversa.
 
+O salão compartilha o passo da caminhada e o emote escolhido pelo autor, inclusive
+no modo aleatório. O servidor calcula quanto tempo já passou ao enviar a cena
+para quem chega. O efeito termina após 2,1 segundos. Relâmpago ganhou ramificações
+e o editor recebeu Fênix, Cristais de gelo, Chuva de estrelas e Cura.
+
 O servidor aceita uma preferência de banco e mantém a reserva por conexão.
 Clientes antigos continuam recebendo o lugar atribuído. Na ausência de confirmação,
 a cena estima o lugar pela lista de participantes até receber a reserva do servidor.

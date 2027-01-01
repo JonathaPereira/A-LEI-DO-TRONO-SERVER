@@ -18,6 +18,7 @@ apenas pessoas próximas.
 8 ou 10 lugares. O avatar vira para o centro e se acomoda no banco. Clicar fora
 não altera a pose ou a voz. **Levantar** encerra a chamada e libera o banco.
 O modo clássico continua reversível. Os controles da chamada permanecem no rodapé.
+Em **Meu avatar → Emotes**, escolha entre nove gestos ou use a seleção aleatória. A opção automática dispara quando o avatar está parado. O botão **Emote** reproduz o gesto para todos no salão.
 
 Preservar o cenário medieval, os tons verde e dourado, as três TVs, a lareira e
 o estandarte de Ano Novo com a coroa M&N. Mostrar fogos nas janelas de 00h a 02h

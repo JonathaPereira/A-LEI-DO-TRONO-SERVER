@@ -4,6 +4,8 @@ import {
   defaultAvatarForId,
   COURT_SEATS,
   COURT_ZONE,
+  COURT_EMOTES,
+  EMOTE_MS,
   courtLayout,
   nearCourtMirror,
   nearCourtTable,
@@ -804,8 +806,7 @@ export function mountCourt(host, accountId, actions) {
       c.arc(x, y, r, start, end);
       c.stroke();
     }
-    let sword = k === 2 || k === 4,
-      angle = 0.92 - u * 1.86 + (sword ? 0.62 * Math.sin(p * 6.28) : 0);
+    const sword = k === 2 || k === 4;
     let px = a.job ? 48 : 29,
       py = a.job ? 12 : 52;
     if (k !== 3) {
@@ -820,7 +821,7 @@ export function mountCourt(host, accountId, actions) {
       }
     }
     c.globalAlpha = u;
-    if (k === 1 || k === 5) {
+    if (k === 1) {
       let X = px + 15,
         Y = py - 18 - u * 16;
       glow(X, Y, 29 * u);
@@ -828,21 +829,110 @@ export function mountCourt(host, accountId, actions) {
         let b = p * 8 + (j * 6.28) / 9;
         disk(X + Math.cos(b) * 22, Y + Math.sin(b) * 22, 2, '#fff5bb');
       }
+      ring(X, Y, 17 + 6 * u, 1.7, h);
+      ring(X, Y, 12, 1, 'white');
+    }
+    // All paths are functions of normalized time. No random sparks per frame or per viewer.
+    if (k >= 5) {
+      c.translate(px + 9, py - 9);
+      const rise = Math.min(1, p * 4),
+        release = Math.min(1, (1 - p) * 4);
+      c.globalAlpha = rise * release;
+      glow(0, 0, 13 + 7 * u);
       if (k === 5) {
-        for (let n = 0; n < 3; n++) {
-          let xx = X,
-            yy = Y;
-          for (let i = 1; i <= 7; i++) {
-            let nx = X + Math.sin(i * 3 + p * 37 + n) * 8 + i * 3,
-              ny = Y - i * 8;
-            line(xx, yy, nx, ny, 3 - n, h);
-            xx = nx;
-            yy = ny;
+        const charge = Math.max(0, Math.min(1, (p - 0.14) * 5));
+        const height = charge * (78 + 8 * u);
+        const bolt = new Path2D();
+        bolt.moveTo(0, 0);
+        for (let i = 1; i <= 10; i++) {
+          const x = charge * (i * 2.5 + (i % 2 ? 6 : -5) + 3 * Math.sin(i * 4 + p * 27));
+          const y = (-height * i) / 10;
+          bolt.lineTo(x, y);
+          if (i === 3 || i === 6 || i === 8) {
+            const d = i === 6 ? -1 : 1;
+            bolt.lineTo(x + d * 11 * charge, y - height * 0.07);
+            bolt.lineTo(x + d * 9 * charge, y - height * 0.13);
+            bolt.lineTo(x + d * 20 * charge, y - height * 0.22);
+            bolt.moveTo(x, y);
           }
         }
-      } else {
-        ring(X, Y, 17 + 6 * u, 1.7, h);
-        ring(X, Y, 12, 1, 'white');
+        c.globalAlpha *= charge;
+        for (const [w, col] of [
+          [12, h + '28'],
+          [6, h + '88'],
+          [3, h],
+          [1.35, '#fff'],
+        ]) {
+          c.strokeStyle = col;
+          c.lineWidth = w;
+          c.stroke(bolt);
+        }
+        glow(24, -height, 12 * charge);
+        for (let i = 0; i < 6; i++) {
+          const v = (p * 2 + i / 6) % 1;
+          disk(
+            24 + Math.cos(i * 5) * v * 22,
+            -height + Math.sin(i * 5) * v * 20,
+            1.9 * (1 - v),
+            '#fff',
+          );
+        }
+      } else if (k === 6) {
+        c.translate(12, -68 * p);
+        glow(0, 0, 25 * u);
+        for (const d of [-1, 1]) {
+          for (let i = 0; i < 5; i++) {
+            const wing = -24 - 14 * Math.sin(p * 14) + 8 * i;
+            c.beginPath();
+            c.moveTo(0, 6);
+            c.quadraticCurveTo(d * 12, -7, d * (30 - i * 4), wing);
+            c.quadraticCurveTo(d * 14, 14, 0, 10 + i * 2);
+            c.fillStyle = i % 2 ? h : '#fff2ad';
+            c.fill();
+          }
+        }
+        disk(0, -3, 4, '#fff');
+      } else if (k === 7) {
+        for (let i = -2; i <= 2; i++) {
+          c.save();
+          c.rotate(i * 0.34);
+          const size = (i % 2 ? 14 : 20) * u;
+          c.translate(0, -(21 + 22 * u));
+          c.beginPath();
+          c.moveTo(0, -size);
+          c.lineTo(6, 0);
+          c.lineTo(0, size * 0.62);
+          c.lineTo(-6, 0);
+          c.closePath();
+          c.fillStyle = h + 'cc';
+          c.fill();
+          c.strokeStyle = '#e6fcff';
+          c.lineWidth = 1.3;
+          c.stroke();
+          line(0, -size, 0, size * 0.62, 1, 'white');
+          c.restore();
+        }
+      } else if (k === 8) {
+        for (let i = 0; i < 6; i++) {
+          const v = (p + i / 6) % 1,
+            x = 38 - 52 * v + i * 4,
+            y = -102 + 113 * v;
+          const r = 6 * Math.sin(v * Math.PI);
+          line(x, y, x + 12, y - 26, 3, h + '88');
+          glow(x, y, 2 * r);
+          line(x - r, y, x + r, y, 1.6, 'white');
+          line(x, y - r, x, y + r, 1.6, 'white');
+        }
+      } else if (k === 9) {
+        for (let i = 0; i < 6; i++) {
+          const v = (p + i / 6) % 1,
+            x = 8 + 19 * Math.sin(v * 9),
+            y = -v * 83,
+            r = 5 * Math.sin(v * Math.PI);
+          glow(x, y, r * 3);
+          line(x - r, y, x + r, y, 2.5, '#edfff0');
+          line(x, y - r, x, y + r, 2.5, '#edfff0');
+        }
       }
     }
     if (k === 3) {
@@ -866,7 +956,10 @@ export function mountCourt(host, accountId, actions) {
     schedule();
   }
   function tickEffects(ms) {
-    if (effect && (ms - effect.start > 2100 || walking() || goal !== pose)) effect = null;
+    for (const m of members.values()) {
+      if (m.effect && ms - m.effect.start >= EMOTE_MS) m.effect = null;
+    }
+    if (effect && (ms - effect.start >= EMOTE_MS || walking() || goal !== pose)) effect = null;
     if (
       !editor.open &&
       !walking() &&
@@ -875,20 +968,20 @@ export function mountCourt(host, accountId, actions) {
       player.auto &&
       !document.hidden
     ) {
-      perform(player.emote || 1 + Math.floor(Math.random() * 5));
+      perform(player.emote || 1 + Math.floor(Math.random() * (COURT_EMOTES.length - 1)));
     }
   }
   function motion(c, a, fx, now) {
     if (!fx) return;
-    action(c, a, fx.k, (now - fx.start) / 2100);
+    action(c, a, fx.k, (now - fx.start) / EMOTE_MS);
   }
   schedule();
   trigger.onclick = () => {
-    if (path.length || pose !== goal) {
+    if (walking() || pose !== goal || returning || awaitingSeat) {
       tell('Espere o personagem parar.');
       return;
     }
-    perform(player.emote || 1 + Math.floor(Math.random() * 5));
+    perform(player.emote || 1 + Math.floor(Math.random() * (COURT_EMOTES.length - 1)));
   };
 
   function sprite(a, back = false) {
@@ -1412,12 +1505,7 @@ export function mountCourt(host, accountId, actions) {
       );
       swatches('Cristais e efeitos', 'edge', colors, null, true);
     } else {
-      set(
-        'Movimento',
-        'emote',
-        ['Aleatório', 'Orbe arcano', 'Corte', 'Proteção', 'Giro de lâmina', 'Relâmpago'],
-        3,
-      );
+      set('Movimento', 'emote', COURT_EMOTES, 3);
       swatches('Cor dos efeitos', 'edge', colors, null, true);
       button(options, draft.auto ? '✓ Automático ligado' : 'Automático desligado', draft.auto, () =>
         change('auto', !draft.auto),
@@ -1640,7 +1728,17 @@ export function mountCourt(host, accountId, actions) {
   function person(x, y, a, name, rev = false, amount = 1, walk = false) {
     let mine = a === player,
       voice = mine ? speaking && sitting : !!a.voice;
-    const fx = mine && !walk ? effect : null;
+    const fx = walk ? null : mine ? effect : a.effect;
+    if (mine || a.remote) {
+      const value = [
+        a.seat ?? (mine ? home : null),
+        walk ? 'walk' : amount === 1 ? 'seated' : amount > 0 ? 'transition' : 'standing',
+        fx?.k || 0,
+        fx?.id || 0,
+      ].join('/');
+      if (!mine) peerPoses.push(value);
+      else if (world.dataset.selfPose !== value) world.dataset.selfPose = value;
+    }
     let yy = y - 198 + 34 * amount - above(a),
       actor = { ...(rev ? a : faceAt(a, t, voice)), perform: fx?.k || 0 };
     oval(x, y - 2, 48, 9, '#0e090bbb');
@@ -1654,7 +1752,7 @@ export function mountCourt(host, accountId, actions) {
         sprite(actor, rev),
         a.remote ? a.dir : dir,
         rev,
-        Math.floor((a.remote ? a.stride : stride) / 29) % 4,
+        a.step ?? Math.floor((a.remote ? a.stride : stride) / 29) % 4,
       );
     else seatedArt(g, x, y, actor, fx ? false : rev, amount, t);
     if (fx) {
@@ -1759,7 +1857,9 @@ export function mountCourt(host, accountId, actions) {
     g.fillText('Feliz Ano Novo', -35, 7);
     g.restore();
   }
+  const peerPoses = [];
   function paint() {
+    peerPoses.length = 0;
     g.drawImage(night ? dark : light, 0, 0, 1280, 720);
     for (let j = 0; j < 3; j++) wallTV(j);
     drawGlass();
@@ -1791,6 +1891,8 @@ export function mountCourt(host, accountId, actions) {
     drawChairs(true);
     renderMembers(true);
     if (y >= 554) me();
+    const poses = peerPoses.join(',');
+    if (world.dataset.peerPose !== poses) world.dataset.peerPose = poses;
   }
   let lastPose = -1;
 
@@ -1838,7 +1940,10 @@ export function mountCourt(host, accountId, actions) {
               ctx,
               0,
               0,
-              { ...draft, perform: draft.emote || 1 + (Math.floor(age / 2400) % 5) },
+              {
+                ...draft,
+                perform: draft.emote || 1 + (Math.floor(age / 2400) % (COURT_EMOTES.length - 1)),
+              },
               false,
               0,
               clock,
@@ -1847,8 +1952,8 @@ export function mountCourt(host, accountId, actions) {
             action(
               ctx,
               draft,
-              draft.emote || 1 + (Math.floor(age / 2400) % 5),
-              (age % 2400) / 2100,
+              draft.emote || 1 + (Math.floor(age / 2400) % (COURT_EMOTES.length - 1)),
+              (age % 2400) / EMOTE_MS,
             );
             ctx.restore();
           } else if (view === 5) portrait(preview, faceAt(draft, clock, true), 0);
@@ -2669,7 +2774,7 @@ export function mountCourt(host, accountId, actions) {
     let moving = walking() || pose !== goal || effect;
     let talking = speaking;
     for (const member of members.values()) {
-      moving ||= member.walk || member.amount !== member.seatPose;
+      moving ||= member.effect || member.walk || member.amount !== member.seatPose;
       talking ||= member.voice;
     }
     // A speaking indicator or a wall thumbnail doesn't require a full-rate room.
@@ -2698,7 +2803,7 @@ export function mountCourt(host, accountId, actions) {
   try {
     const prefs = JSON.parse(pref('.editor', '{}'));
     if (typeof prefs.auto === 'boolean') player.auto = prefs.auto;
-    if (Number.isInteger(prefs.emote) && prefs.emote >= 0 && prefs.emote <= 5)
+    if (Number.isInteger(prefs.emote) && prefs.emote >= 0 && prefs.emote < COURT_EMOTES.length)
       player.emote = prefs.emote;
     for (const [key, value] of Object.entries(prefs.fits || {})) {
       if (
@@ -2730,6 +2835,10 @@ export function mountCourt(host, accountId, actions) {
       facingY: back ? -1 : 1,
       courtTable: tableRequest,
       preferredSeat: sitting ? preferredSeat : null,
+      effect: effect
+        ? { id: effect.id, k: effect.k, age: Math.max(0, Math.floor(ms - effect.start)) }
+        : null,
+      step: walking() ? Math.floor(stride / 29) % 4 : null,
       seatPose: Math.round(pose * 20) / 20,
       seated: isSeated(),
       seatIdx: isSeated() ? home : null,
@@ -2740,6 +2849,8 @@ export function mountCourt(host, accountId, actions) {
       data.y,
       dir,
       back,
+      data.effect?.id,
+      data.step,
       data.seatPose,
       data.seated,
       data.seatIdx,
@@ -2794,6 +2905,9 @@ export function mountCourt(host, accountId, actions) {
         {
           ...member.avatar,
           remote: true,
+          seat: member.courtSeat,
+          effect: member.effect,
+          step: member.step,
           dir: member.facingX,
           stride: member.stride,
           voice: member.voice,
@@ -2820,6 +2934,11 @@ export function mountCourt(host, accountId, actions) {
     const id = 'courtSeat' in m ? m.courtSeat : safe.seatIdx;
     members.set(m.clientId, {
       ...safe,
+      effect: safe.effect
+        ? old?.effect?.id === safe.effect.id
+          ? old.effect
+          : { ...safe.effect, start: performance.now() - safe.effect.age }
+        : null,
       courtSeat: Number.isInteger(id) && COURT_SEATS[id] ? id : null,
       accountId: m.accountId,
       avatar: unpack(safe.avatar),

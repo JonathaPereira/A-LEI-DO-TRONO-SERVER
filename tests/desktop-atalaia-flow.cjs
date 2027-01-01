@@ -33,9 +33,14 @@ async function exerciseAtalaia({ app, page }) {
     { exportRoot },
   );
   await page.locator('#gamesScreen [data-game=atalaia]').click();
-  const opened = app.waitForEvent('window');
-  await page.getByRole('button', { name: 'Jogar Atalaia', exact: true }).click();
-  const game = await opened;
+  // The library now loads the embedded edition directly. Check it first, then
+  // exercise the separate Godot window through the existing native launcher.
+  await expect(page.locator('#atalaiaFrame')).toBeVisible();
+  await expect(page.frameLocator('#atalaiaFrame').locator('#gameCanvas')).toBeAttached();
+  const [game] = await Promise.all([
+    app.waitForEvent('window', { timeout: 60000 }),
+    page.evaluate(() => window.TronoAtalaia.launch()),
+  ]);
   await game.waitForURL(url, { waitUntil: 'load', timeout: 60000 });
   await expect(game.locator('canvas')).toBeVisible();
   try {
